@@ -2,6 +2,15 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 74,
+      "date": "2026-11-28",
+      "titre": "Courbes des sauts",
+      "points": [
+        "Rejeu : courbe de chaque saut tracée jusqu'au retour sur l'eau (amorti de la réception compris).",
+        "Fiches des sauts : la fiche suivante reste à la bonne hauteur pendant le glissement."
+      ]
+    },
+    {
       "id": 73,
       "date": "2026-11-28",
       "titre": "Rejeu des sauts et vignettes",

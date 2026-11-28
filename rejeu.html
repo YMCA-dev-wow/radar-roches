@@ -888,7 +888,11 @@ function hauteurPop(s, c, hz) {
   const det = v[1] * y[2] - v[2] * y[1]; if (Math.abs(det) < 1e-12) return false;
   const c0 = (v[0] * y[2] - v[2] * y[0]) / det, c1 = (v[1] * y[0] - v[0] * y[1]) / det, z = Z.map(q => q[0] - c0 * q[1] - c1 * q[2]);
   // hauteur : celle de l'appli (courbes à 50 Hz ici, mesures complètes là-bas : ±0,1 m), profil pour le dessin
-  s.profil = z.slice(i0 - ia, i1 - ia + 1).map(x => Math.max(0, x)); s.hc = s.hInt ?? Math.round(Math.max(0, ...z) * 10) / 10;
+  // profil du pop jusqu'au retour à la hauteur de départ (amorti compris, après le pic de réception) ; nVol = points du vol,
+  // pour garder l'échelle de temps du vol (la courbe dépasse un peu la fin du vol)
+  const ip = z.indexOf(Math.max(...z)); let ie = ib - ia; for (let k = ip; k <= ib - ia; k++) if (z[k] <= 0) { ie = k; break; }
+  s.profil = z.slice(i0 - ia, Math.max(ie, i1 - ia) + 1).map(x => Math.max(0, x)); s.nVol = i1 - i0;
+  s.hc = s.hInt ?? Math.round(Math.max(0, ...z) * 10) / 10;
   s.calc = 'intégrée (pop → réception)'; return true;
 }
 function hauteurCorrigee(s) {
@@ -953,6 +957,9 @@ function suivreSaut() {
 // axe horizontal : distance parcourue (m) ou temps en l'air (s), au choix (mémorisé)
 let axeT = 'd'; try { axeT = localStorage.getItem('radar.sauts.axe') === 't' ? 't' : 'd'; } catch {}
 const ext = s => axeT === 't' ? s.vol : s.d;   // étendue horizontale d'un saut dans l'axe choisi
+// part du vol au point i du profil (un profil « pop → réception » se prolonge pendant l'amorti : au-delà de 1)
+const fP = (s, i) => i / (s.nVol || (s.profil.length - 1));
+const extP = s => ext(s) * (s.profil && s.nVol ? (s.profil.length - 1) / s.nVol : 1);   // étendue de la courbe dessinée
 function majAxeT() { [...$('axeTraj').children].forEach(b => b.classList.toggle('on', b.dataset.a === axeT)); }
 [...$('axeTraj').children].forEach(b => b.onclick = () => { axeT = b.dataset.a; try { localStorage.setItem('radar.sauts.axe', axeT); } catch {} majAxeT(); dessinerSauts(); dessinerMed(); });
 majAxeT();
@@ -960,7 +967,7 @@ function dessinerTraj(c = $('cTraj')) {
   const { g, k, W, H } = toile(c);
   if (!W || !H) return;
   const petit = W < 260 * k, txt = petit ? () => {} : g.fillText.bind(g); // médaillon : courbes seules, sans textes
-  const dmax = (axeT === 't' ? Math.max(1, ...sauts.map(ext)) : Math.max(4, ...sauts.map(ext))) * 1.08, hmax = Math.max(2, ...sauts.map(s => s.hc)) * 1.18;
+  const dmax = (axeT === 't' ? Math.max(1, ...sauts.map(extP)) : Math.max(4, ...sauts.map(extP))) * 1.08, hmax = Math.max(2, ...sauts.map(s => s.hc)) * 1.18;
   const L0 = (petit ? 8 : 34) * k, B0 = H - (petit ? 10 : 24) * k, T0 = 10 * k, R0 = W - (petit ? 8 : 16) * k;
   const X = d => L0 + d / dmax * (R0 - L0), Y = h => B0 - h / hmax * (B0 - T0);
   c._geo = { X, Y, petit };
@@ -982,7 +989,7 @@ function dessinerTraj(c = $('cTraj')) {
   const arc = (s, couleur, ep, libre) => { // profil intégré si connu, sinon parabole de la hauteur retenue (ou de chute libre)
     g.strokeStyle = couleur; g.lineWidth = ep; g.beginPath();
     const pr = !libre && s.profil, n = pr ? pr.length - 1 : 40, h = libre ? s.hLibre : s.hc;
-    for (let i = 0; i <= n; i++) { const f = i / n, x = X(f * ext(s)), y = Y(pr ? Math.max(0, pr[i]) : 4 * h * f * (1 - f)); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    for (let i = 0; i <= n; i++) { const f = pr ? fP(s, i) : i / n, x = X(f * ext(s)), y = Y(pr ? Math.max(0, pr[i]) : 4 * h * f * (1 - f)); i ? g.lineTo(x, y) : g.moveTo(x, y); }
     g.stroke();
   };
   const hm = Math.max(...sauts.map(s => s.hc), 0.1);
@@ -993,7 +1000,7 @@ function dessinerTraj(c = $('cTraj')) {
     arc(sautSel, '#0b1a1f', 5 * k); arc(sautSel, 'rgba(255,255,255,.28)', 2.5 * k);
     if (ph > 0) {
       g.save(); g.beginPath(); g.rect(0, 0, X(ph * ext(sautSel)), H); g.clip(); arc(sautSel, '#ffffff', 2.5 * k); g.restore();
-      const pr = sautSel.profil, n = pr ? pr.length - 1 : 0, hh = pr ? Math.max(0, pr[Math.round(ph * n)]) : 4 * sautSel.hc * ph * (1 - ph);
+      const pr = sautSel.profil, n = pr ? pr.length - 1 : 0, hh = pr ? Math.max(0, pr[Math.min(n, Math.round(ph * (sautSel.nVol || n)))]) : 4 * sautSel.hc * ph * (1 - ph);
       g.fillStyle = '#fff'; g.beginPath(); g.arc(X(ph * ext(sautSel)), Y(hh), 4.5 * k, 0, 7); g.fill();
     }
     g.textAlign = 'left'; return;
@@ -1001,7 +1008,7 @@ function dessinerTraj(c = $('cTraj')) {
   if (sautSel) {
     // ombre de 2 px couleur fond pour détacher la courbe choisie des autres
     arc(sautSel, '#0b1a1f', 5 * k); arc(sautSel, '#ffffff', 2.5 * k);
-    const pr = sautSel.profil, im = pr ? pr.indexOf(Math.max(...pr)) / (pr.length - 1) : 0.5;
+    const pr = sautSel.profil, im = pr ? fP(sautSel, pr.indexOf(Math.max(...pr))) : 0.5;
     const xa = X(ext(sautSel) * im), ya = Y(sautSel.hc);
     g.fillStyle = '#fff'; g.beginPath(); g.arc(xa, ya, 4 * k, 0, 7); g.fill();
     g.font = `600 ${12 * k}px system-ui`; g.textAlign = xa > W * 0.6 ? 'right' : 'left';
@@ -1016,7 +1023,7 @@ function sautTouche(c, e) {
   let mieux = null, dm = Infinity;
   for (const s of sauts) {
     const pr = s.profil, n = pr ? pr.length - 1 : 20;
-    for (let i = 0; i <= n; i++) { const f = i / n, d = Math.hypot(G.X(f * ext(s)) - px, G.Y(pr ? Math.max(0, pr[i]) : 4 * s.hc * f * (1 - f)) - py); if (d < dm) { dm = d; mieux = s; } }
+    for (let i = 0; i <= n; i++) { const f = pr ? fP(s, i) : i / n, d = Math.hypot(G.X(f * ext(s)) - px, G.Y(pr ? Math.max(0, pr[i]) : 4 * s.hc * f * (1 - f)) - py); if (d < dm) { dm = d; mieux = s; } }
   }
   return mieux && dm < 30 * k ? mieux : null;
 }
@@ -1074,7 +1081,7 @@ function detailSaut() {
     const i = sauts.indexOf(sautSel), w = el.offsetWidth;
     voisins = [[-1, i - 1], [1, i + 1]].filter(([, j]) => j >= 0 && j < sauts.length).map(([sens, j]) => {
       const v = document.createElement('div'); v.className = 'fiche';
-      v.style.cssText = `position:absolute;left:0;top:0;width:${w}px;box-sizing:border-box;pointer-events:none;transform:translateX(${sens * pas()}px)`;
+      v.style.cssText = `position:absolute;left:0;top:0;margin-top:0;width:${w}px;box-sizing:border-box;pointer-events:none;transform:translateX(${sens * pas()}px)`;
       v.innerHTML = ficheHTML(sauts[j]); vue.append(v);
       const c = v.querySelector('canvas.acc'); if (c) dessinerAcc(sauts[j], c);
       v.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
