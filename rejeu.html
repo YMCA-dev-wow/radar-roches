@@ -129,6 +129,7 @@
   #rPages { overflow: hidden; transition: height .25s ease-out; }
   #rPiste { display: flex; align-items: flex-start; transition: transform .25s ease-out; }
   #rPiste > .page { flex: 0 0 100%; min-width: 0; overflow-y: auto; max-height: calc(86vh - 60px); padding: 0 2px 4px; box-sizing: border-box; }
+  html.appli #rPiste > .page { max-height: calc(86vh - 140px); }   /* marge du bas de l'appli (barre de navigation) */
   #rPoints { display: flex; gap: 8px; justify-content: center; padding: 10px 0 2px; }
   #rPoints i { width: 8px; height: 8px; border-radius: 50%; background: #4a6168; cursor: pointer; }
   #rPoints i.on { background: #fff; }
@@ -327,7 +328,7 @@
   <h3>Classement</h3>
   <ol id="sautsListe"></ol>
   <button class="plus" id="sautsTous" hidden></button>
-  <p class="note">Hauteur : tient compte de la portance de l'aile quand l'accélération en vol est connue : double intégration de l'accélération mesurée (téléphone, montre avec données brutes), sinon accélération moyenne en vol (montre). Sans ces données : chute libre g·t²/8, surestimée quand l'aile porte. Distance = vitesse au décollage × temps de vol. Calcul en cours de calage, à comparer avec des vidéos.</p>
+  <p class="note">Hauteur : tient compte de la portance de l'aile quand l'accélération en vol est connue : double intégration de l'accélération mesurée (téléphone, montre avec données brutes), sinon accélération moyenne en vol (montre). Sans ces données : chute libre g·t²/8, surestimée quand l'aile porte. Distance = vitesse GPS moyenne pendant le vol × temps de vol (à défaut : vitesse au décollage × temps de vol). Calcul en cours de calage, à comparer avec des vidéos.</p>
   </div>
 </div>
 
@@ -803,12 +804,20 @@ function ptA(t) { // position et vitesse interpolées à l'instant t (recherche 
   const a = pts[lo], b = pts[hi], f = (t - a.t) / (b.t - a.t);
   return { lat: a.lat + f * (b.lat - a.lat), lon: a.lon + f * (b.lon - a.lon), v: a.v + f * (b.v - a.v), cap: a.cap };
 }
+// Distance d'un saut : vitesse GPS moyenne pendant le vol × temps de vol (au moins une position dans le vol ou juste autour).
+// « Vitesse d'approche (max des 1,5 s d'avant) × temps de vol » comptait trop long ; le chemin GPS (positions lissées par la
+// montre, parfois manquantes) trop court : 28/11, 3 à 6 m alors que la vitesse reste à 22-25 km/h jusqu'à la réception.
+function distVol(t0, t1) {
+  if (!pts.some(q => q.t > t0 - 1000 && q.t < t1 + 1000)) return null;
+  let sv = 0, n = 0; for (let t = t0; t <= t1; t += 250) { sv += ptA(t).v; n++; }
+  return n ? sv / n * (t1 - t0) / 1000 : null;
+}
 function preparerSauts() {
   sautsLayer.clearLayers(); sautSel = null; sautsTous = false;
   sauts = sautsJournal.filter(s => s.vol > 0 && s.h > 0).sort((a, b) => a.t - b.t).map(rognerKite).map((s, i) => {
     const t0 = s.t - s.vol * 1000, p = ptA(t0 - 500);
     const v = s.vNat ?? Math.max(ptA(t0 - 1500).v, p.v); // vitesse d'approche (la trace ralentit souvent pendant le vol)
-    const r = { ...s, n: i + 1, t0, v, d: s.dNat ?? v * s.vol, lat: p.lat, lon: p.lon };
+    const r = { ...s, n: i + 1, t0, v, d: s.dNat ?? distVol(t0, s.t) ?? v * s.vol, lat: p.lat, lon: p.lon };
     if (s.montre && !s.courbe && brutFIT.length) courbesMontre(r);
     hauteurCorrigee(r);
     return r;
@@ -864,9 +873,28 @@ function rognerKite(s) {
   const vol = s.vol - k * dt;
   return { ...s, avant: av + k * dt, vol, h: Math.round(9.81 * vol * vol / 8 * 10) / 10 };
 }
+// Règle wing « pop → réception » (appli, 28/11/2026) : double intégration de 0,5 s avant le pop à 0,4 s après la réception,
+// biais c0 + c1·t retiré pour que vitesse ET hauteur soient nulles aux deux bouts (comme hInt calculé par l'appli)
+function hauteurPop(s, c, hz) {
+  const av = s.avant ?? 2, i0 = Math.round(av * hz), i1 = Math.min(c.length - 1, i0 + Math.round(s.vol * hz));
+  const ia = Math.max(0, i0 - Math.round(0.5 * hz)), ib = Math.min(c.length - 1, i1 + Math.round(0.4 * hz)), dt = 1 / hz;
+  if (i1 - i0 < 5) return false;
+  const Z = [[0, 0, 0]], v = [0, 0, 0], y = [0, 0, 0];
+  for (let i = ia + 1; i <= ib; i++) {
+    const f = [9.81 * (c[i] - 1), 1, (i - ia) * dt];
+    for (let k = 0; k < 3; k++) { v[k] += f[k] * dt; y[k] += v[k] * dt; }
+    Z.push([...y]);
+  }
+  const det = v[1] * y[2] - v[2] * y[1]; if (Math.abs(det) < 1e-12) return false;
+  const c0 = (v[0] * y[2] - v[2] * y[0]) / det, c1 = (v[1] * y[0] - v[0] * y[1]) / det, z = Z.map(q => q[0] - c0 * q[1] - c1 * q[2]);
+  // hauteur : celle de l'appli (courbes à 50 Hz ici, mesures complètes là-bas : ±0,1 m), profil pour le dessin
+  s.profil = z.slice(i0 - ia, i1 - ia + 1).map(x => Math.max(0, x)); s.hc = s.hInt ?? Math.round(Math.max(0, ...z) * 10) / 10;
+  s.calc = 'intégrée (pop → réception)'; return true;
+}
 function hauteurCorrigee(s) {
   s.hLibre = s.h; s.hc = s.h; s.calc = 'chute libre';
   const c = s.courbeV || s.courbe;
+  if (s.regle === 'pop' && s.courbeV && s.courbeV.length > 10 && hauteurPop(s, s.courbeV, s.hz || 50)) return;
   if (c && c.length > 10) {
     // fréquence réelle des courbes : avant le 23/11, le plugin prenait un point sur deux en supposant 100 Hz (Pixel 7 : ~120 Hz)
     const hzR = c.length / ((s.avant ?? 2) + s.vol + 1), hz = s.hz === 50 && Math.abs(hzR / 50 - 1) > 0.1 ? hzR : (s.hz || 25), i0 = Math.round((s.avant ?? 2) * hz), i1 = Math.min(c.length - 1, i0 + Math.round(s.vol * hz)), dt = 1 / hz;
@@ -1441,6 +1469,13 @@ function allerPage(n, doux = true) {
   const vis = [...P.children].filter(p => !p.hidden);
   const C = $('rPages'); C.style.transition = doux ? '' : 'none'; C.style.height = vis[pageR].offsetHeight + 'px';
   majPoints(pageR);
+}
+if (window.ResizeObserver) {
+  const roR = new ResizeObserver(() => {
+    const vis = [...$('rPiste').children].filter(p => !p.hidden), C = $('rPages');
+    if (vis[pageR] && C.style.height) C.style.height = vis[pageR].offsetHeight + 'px';
+  });
+  [...$('rPiste').children].forEach(p => roR.observe(p));
 }
 function majPoints(n) { [...$('rPoints').children].forEach((d, i) => d.classList.toggle('on', i === n)); }
 $('resume').onclick = () => ouvrirResume(); $('poignee').onclick = () => ouvrirResume();

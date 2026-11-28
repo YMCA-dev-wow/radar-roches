@@ -2,6 +2,17 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 73,
+      "date": "2026-11-28",
+      "titre": "Rejeu des sauts et vignettes",
+      "points": [
+        "Rejeu : hauteur des sauts wing calculée comme dans l'appli (du pop à la réception, surface de l'eau avant et après).",
+        "Distance d'un saut : vitesse GPS moyenne pendant le vol × temps de vol (avant : vitesse d'approche, la plus forte juste avant le saut).",
+        "Bilan des sauts : le texte du bas n'est plus coupé.",
+        "Trait de côte des vignettes : estran de Cancale, Rance en amont du barrage et quelques côtes du Finistère ajoutés."
+      ]
+    },
+    {
       "id": 72,
       "date": "2026-11-28",
       "titre": "Sauts wing : nouvelle détection",
