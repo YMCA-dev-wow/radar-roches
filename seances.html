@@ -85,6 +85,15 @@
   .tab th:first-child, .tab td:first-child { text-align: left; }
   .tab tr.tot td { font-weight: 650; } .tab tr[data-i] { cursor: pointer; } .tab td.per { color: var(--ac); font-weight: 600; }
   #chargement { color: var(--mu); padding: 20px 4px; text-align: center; }
+  /* volet du bas : séances d'un jour (calendrier) ou sous le doigt (carte) */
+  .voileJ { position: fixed; inset: 0; z-index: 1500; background: #0009; }
+  .voletJ { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1501; max-width: 760px; margin: 0 auto; background: var(--p1); border: 1px solid var(--ln2); border-bottom: 0;
+    border-radius: 20px 20px 0 0; padding: 4px 12px 14px; max-height: 62vh; overflow: auto; box-shadow: 0 -10px 30px #000a; transform: translateY(105%); transition: transform .22s ease; }
+  .voletJ.on { transform: none; }
+  html.appli .voletJ { bottom: 62px; }
+  .voletJ .poigneeJ { width: 42px; height: 5px; border-radius: 3px; background: var(--ln2); margin: 6px auto 2px; }
+  .voletJ .groupe { margin-top: 8px; }
+  #calCorps { touch-action: pan-y; }
 </style>
 </head>
 <body data-onglet="seances">
@@ -111,7 +120,6 @@
     <div class="navPer"><button class="ico" id="calPrec">‹</button><b id="calTitre"></b><button class="ico" id="calSuiv">›</button></div>
     <div id="calCorps"></div>
     <div class="legende" id="calLegende"></div>
-    <div id="calJour"></div>
   </section>
 
   <section id="vCarte" hidden>
@@ -143,6 +151,8 @@
     <table class="tab" id="rTab"></table>
   </section>
 </div>
+<div class="voileJ" id="voileJ" hidden></div>
+<div class="voletJ" id="voletJ" hidden><div class="poigneeJ"></div><div class="groupe" id="voletT"></div><div id="voletL"></div></div>
 <div class="barreSel" id="barreSel" hidden><button id="bRegr">Regrouper</button><button id="bSupp" class="danger">Supprimer</button><button id="bAnnul">Annuler</button></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -275,6 +285,31 @@ $('bSupp').onclick = async () => {
   modeSel(false); await charger();
 };
 
+// ---------- volet du bas ----------
+// titre + cartes des séances ; voile : assombrit et ferme au toucher (calendrier) ; sans voile, la carte reste visible
+let auFermer = null;
+function ouvrirVolet(titre, l, voile, fermeture) {
+  const v = $('voletJ'); $('voletT').textContent = titre; const L = $('voletL'); L.innerHTML = '';
+  for (const s of l) L.append(carteSeance(s, true));
+  auFermer = fermeture || null;   // remplace la fermeture précédente (la nouvelle ouverture refait l'affichage)
+  $('voileJ').hidden = !voile; v.hidden = false; v.scrollTop = 0;
+  requestAnimationFrame(() => requestAnimationFrame(() => v.classList.add('on')));
+}
+function fermerVolet() {
+  const v = $('voletJ'); if (v.hidden) return;
+  v.classList.remove('on'); $('voileJ').hidden = true;
+  setTimeout(() => { if (!v.classList.contains('on')) v.hidden = true; }, 230);
+  const f = auFermer; auFermer = null; if (f) f();
+}
+$('voileJ').onclick = fermerVolet;
+// glisser le volet vers le bas (depuis le haut de sa liste) : fermeture
+{
+  const v = $('voletJ'); let y0 = null, dy = 0;
+  v.addEventListener('touchstart', e => { y0 = v.scrollTop <= 0 ? e.touches[0].clientY : null; dy = 0; v.style.transition = 'none'; }, { passive: true });
+  v.addEventListener('touchmove', e => { if (y0 == null) return; dy = e.touches[0].clientY - y0; if (dy > 0) v.style.transform = `translateY(${dy}px)`; }, { passive: true });
+  v.addEventListener('touchend', () => { v.style.transition = ''; v.style.transform = ''; if (y0 != null && dy > 70) fermerVolet(); y0 = null; });
+}
+
 // ---------- calendrier ----------
 let calMode = S.pref('cal.mode', 'mois'), calDate = new Date(), calJour = null;
 const parJour = () => { const m = new Map(); for (const s of toutes) { const k = jourCle(s.t0); if (!m.has(k)) m.set(k, []); m.get(k).push(s); } return m; };
@@ -310,17 +345,42 @@ function rendreCal() {
     corps.innerHTML = h + '</div>';
     corps.querySelectorAll('.m').forEach(e => e.onclick = () => { calMode = 'mois'; calDate = new Date(y, +e.dataset.m, 1); S.setPref('cal.mode', calMode); rendreCal(); });
   }
-  corps.querySelectorAll('[data-k]').forEach(e => e.onclick = () => { calJour = e.dataset.k; rendreCal(); });
+  corps.querySelectorAll('[data-k]').forEach(e => e.onclick = () => voletJour(e.dataset.k));
   // légende : sports présents
   const vus = [...new Set(toutes.map(s => s.sport))];
   $('calLegende').innerHTML = vus.map(id => { const sp = S.sport(id); return `<span><i style="background:${sp ? sp.c : '#8a9aa0'}"></i>${sp ? sp.nom : 'Sans sport'}</span>`; }).join('');
-  const j = $('calJour'); j.innerHTML = '';
-  if (calJour && calMode !== 'annee') {
-    const [y, m, d] = calJour.split('-').map(Number), l = pj.get(calJour) || [];
-    j.insertAdjacentHTML('beforeend', `<div class="groupe">${new Date(y, m - 1, d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>`);
-    if (!l.length) j.insertAdjacentHTML('beforeend', '<div class="sub">Pas de séance ce jour-là.</div>');
-    for (const s of l) j.append(carteSeance(s, true));
-  }
+}
+// toucher un jour : volet avec ses séances (même s'il n'y en a qu'une) ; jour sans séance : rien
+function voletJour(k) {
+  const l = parJour().get(k) || []; if (!l.length) return;
+  const [y, m, d] = k.split('-').map(Number), lib = new Date(y, m - 1, d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  calJour = k; rendreCal();
+  ouvrirVolet(lib[0].toUpperCase() + lib.slice(1) + ` · ${l.length} séance${l.length > 1 ? 's' : ''}`, l, true, () => { calJour = null; if (vue === 'cal') rendreCal(); });
+}
+// glisser le calendrier à gauche / à droite : période suivante / précédente (le calendrier suit le doigt)
+{
+  const C = $('calCorps'); let x0 = null, y0 = 0, dx = 0, horiz = null;
+  C.addEventListener('touchstart', e => { if (e.touches.length !== 1) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; horiz = null; C.style.transition = 'none'; }, { passive: true });
+  C.addEventListener('touchmove', e => {
+    if (x0 == null) return;
+    dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
+    if (horiz == null && Math.hypot(dx, dy) > 10) horiz = Math.abs(dx) > Math.abs(dy);
+    if (horiz) { C.style.transform = `translateX(${dx}px)`; C.style.opacity = String(Math.max(.3, 1 - Math.abs(dx) / 400)); }
+  }, { passive: true });
+  const fin = () => {
+    if (x0 == null) return; x0 = null;
+    const w = C.offsetWidth || 300;
+    if (horiz && Math.abs(dx) > Math.min(80, w / 4)) {
+      const k = dx < 0 ? 1 : -1;
+      C.style.transition = 'transform .12s ease-in, opacity .12s'; C.style.transform = `translateX(${-k * w * 0.6}px)`; C.style.opacity = '0';
+      setTimeout(() => {
+        calDate = decaler(calDate, calMode, k); rendreCal();
+        C.style.transition = 'none'; C.style.transform = `translateX(${k * w * 0.6}px)`;
+        requestAnimationFrame(() => { C.style.transition = 'transform .18s ease-out, opacity .18s'; C.style.transform = ''; C.style.opacity = ''; });
+      }, 120);
+    } else { C.style.transition = 'transform .15s, opacity .15s'; C.style.transform = ''; C.style.opacity = ''; }
+  };
+  C.addEventListener('touchend', fin); C.addEventListener('touchcancel', fin);
 }
 document.querySelectorAll('#calMode button').forEach(b => b.onclick = () => { calMode = b.dataset.v; S.setPref('cal.mode', calMode); rendreCal(); });
 const decaler = (d, mode, k) => { const x = new Date(d); if (mode === 'semaine') x.setDate(x.getDate() + 7 * k); else if (mode === 'mois') x.setMonth(x.getMonth() + k, 1); else x.setFullYear(x.getFullYear() + k); return x; };
@@ -328,7 +388,20 @@ $('calPrec').onclick = () => { calDate = decaler(calDate, calMode, -1); rendreCa
 $('calSuiv').onclick = () => { calDate = decaler(calDate, calMode, 1); rendreCal(); };
 
 // ---------- carte de toutes les traces ----------
-let carte = null, couche = null, cPer = S.pref('carte.per', 'mois'), cDate = new Date();
+let carte = null, couche = null, cPer = S.pref('carte.per', 'mois'), cDate = new Date(), lignesC = [];
+const TOUCHER = 25;   // px : rayon de la zone de toucher autour du doigt
+// séances dont une trace passe à moins de TOUCHER px du point touché (la plus récente d'abord)
+function seancesSous(pt) {
+  const r = new Set(), d2 = TOUCHER * TOUCHER;
+  const seg = (p, a, b) => { const vx = b.x - a.x, vy = b.y - a.y, l = vx * vx + vy * vy; let t = l ? ((p.x - a.x) * vx + (p.y - a.y) * vy) / l : 0; t = Math.max(0, Math.min(1, t)); const x = a.x + t * vx - p.x, y = a.y + t * vy - p.y; return x * x + y * y; };
+  for (const { s, tr } of lignesC) {
+    if (r.has(s)) continue;
+    let a = carte.latLngToContainerPoint(tr[0]);
+    for (let i = 1; i < tr.length; i++) { const b = carte.latLngToContainerPoint(tr[i]); if (seg(pt, a, b) <= d2) { r.add(s); break; } a = b; }
+  }
+  return [...r].sort((x, y) => y.t0 - x.t0);
+}
+function estomper(garder) { for (const { s, pl } of lignesC) pl.setStyle({ opacity: !garder || garder.has(s) ? .9 : .2, weight: garder && garder.has(s) ? 4 : 3 }); }
 function bornesPer(per, d) {
   if (per === 'semaine') { const a = debutSemaine(d), b = new Date(a); b.setDate(b.getDate() + 7); return [a, b]; }
   if (per === 'mois') return [new Date(d.getFullYear(), d.getMonth(), 1), new Date(d.getFullYear(), d.getMonth() + 1, 1)];
@@ -349,6 +422,12 @@ function rendreCarte() {
     couche = L.layerGroup().addTo(carte);
     $('cSport').innerHTML = '<option value="">Tous sports</option>' + S.sports().map(s => `<option value="${s.id}">${s.nom}</option>`).join('');
     $('cSport').value = S.pref('carte.sport', '');
+    carte.on('click', e => {
+      const l = seancesSous(e.containerPoint);
+      if (!l.length) return fermerVolet();
+      estomper(new Set(l));
+      ouvrirVolet(`${l.length} séance${l.length > 1 ? 's' : ''} ici`, l, false, () => estomper(null));
+    });
   }
   setTimeout(() => carte.invalidateSize(), 50);
   $('cPer').value = cPer; $('cDates').hidden = cPer !== 'dates';
@@ -356,13 +435,12 @@ function rendreCarte() {
   $('cPrec').hidden = $('cSuiv').hidden = !nav; $('cTitre').textContent = titrePer(cPer, cDate);
   const [a, b] = bornesPer(cPer, cDate), sp = $('cSport').value;
   const ss = toutes.filter(s => s.t0 >= +a && s.t0 < +b && (!sp || s.sport === sp));
-  couche.clearLayers();
+  couche.clearLayers(); fermerVolet(); lignesC = [];
   const tous = [];
   for (const s of ss) for (const tr of s.traces) {
     if (tr.length < 2) continue;
-    const pl = L.polyline(tr, { color: S.couleur(s), weight: 3, opacity: .9 }).addTo(couche); tous.push(...tr);
-    const v = S.vit(s.v2s), di = S.dist(s.dist);
-    pl.bindPopup(`<b>${S.titre(s)} · ${new Date(s.t0).toLocaleDateString('fr-FR')}</b><br>${S.duree(s.duree)} · ${di.n} ${di.u} · ${v.n} ${v.u} max${s.lieu ? '<br>' + s.lieu : ''}<br><a href="rejeu.html?seance=${encodeURIComponent(s.id)}">Ouvrir la séance ›</a>`);
+    const pl = L.polyline(tr, { color: S.couleur(s), weight: 3, opacity: .9, interactive: false }).addTo(couche); tous.push(...tr);
+    lignesC.push({ s, pl, tr });
   }
   if (tous.length) carte.fitBounds(L.latLngBounds(tous), { padding: [20, 20], maxZoom: 15 });
   const vus = [...new Set(ss.map(s => s.sport))];
@@ -430,7 +508,7 @@ $('rRaz').onclick = () => { rf = Object.assign({}, RF_DEF, { groupe: rf.groupe }
 
 // ---------- vues ----------
 function changerVue(v) {
-  vue = v; S.setPref('vue', v);
+  fermerVolet(); vue = v; S.setPref('vue', v);
   document.querySelectorAll('#onglets button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   $('vListe').hidden = v !== 'liste'; $('vCal').hidden = v !== 'cal'; $('vCarte').hidden = v !== 'carte'; $('vRecap').hidden = v !== 'recap';
   if (v === 'liste') rendreListe(); else if (v === 'cal') rendreCal(); else if (v === 'carte') rendreCarte(); else rendreRecap();

@@ -106,6 +106,8 @@ function ouvrirReglagesGeneraux() {
   f.innerHTML = '<div class="in"><h2 style="margin-top:0">Réglages généraux</h2>' +
     '<div class="ligne"><span>Vitesse</span><span class="selU" data-k="v"></span></div>' +
     '<div class="ligne"><span>Distance</span><span class="selU" data-k="d"></span></div>' +
+    '<div class="ligne"><span>Vitesse de déplacement<div class="sub" style="margin-top:2px">En dessous : à l’arrêt, au départ, après une chute, en attente de vent. Sert aux chiffres « en déplacement » et « sous le seuil » des séances (tous sports).</div></span>' +
+    '<span style="display:flex;align-items:center;gap:6px;white-space:nowrap"><button class="btn" id="seuilM" style="width:34px;height:34px;padding:0;justify-content:center">−</button><b id="seuilV" style="min-width:58px;text-align:center"></b><button class="btn" id="seuilP" style="width:34px;height:34px;padding:0;justify-content:center">+</button></span></div>' +
     '<h2>Sports</h2><div class="sub">Touche la pastille pour changer la couleur (calendrier, carte des séances).</div><div id="listeSports" style="margin-top:6px"></div>' +
     '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="ajSport" style="flex:1">＋ Ajouter un sport</button><button class="btn" id="razSports">Liste d’origine</button></div>' +
     '<button class="btn prim" style="width:100%;margin-top:16px" id="fermerReg">Fermer</button></div>';
@@ -113,7 +115,7 @@ function ouvrirReglagesGeneraux() {
   const fermer = () => { f.remove(); if (location.hash === '#reglages') history.replaceState(null, '', 'plus.html'); };
   f.querySelector('#fermerReg').onclick = fermer; f.onclick = e => { if (e.target === f) fermer(); };
   const CHOIX = { v: [['kmh', 'km/h'], ['nd', 'nœuds'], ['ms', 'm/s']], d: [['km', 'km'], ['mi', 'milles nautiques']] };
-  const unites = () => f.querySelectorAll('.selU').forEach(el => {
+  let unites = () => f.querySelectorAll('.selU').forEach(el => {
     const k = el.dataset.k, u = Seances.unites()[k]; el.innerHTML = '';
     el.style.cssText = 'display:inline-flex;background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:2px';
     for (const [v, lib] of CHOIX[k]) {
@@ -138,6 +140,11 @@ function ouvrirReglagesGeneraux() {
   };
   f.querySelector('#ajSport').onclick = () => { const n = prompt('Nom du sport'); if (!n) return; const l = Seances.sports(); l.push({ id: 's' + Date.now().toString(36), nom: n.trim(), c: Seances.PALETTE[l.length % Seances.PALETTE.length] }); Seances.setSports(l); sports(); };
   f.querySelector('#razSports').onclick = () => { if (confirm('Revenir à la liste de sports d’origine ?')) { Seances.setSports(Seances.SPORTS_DEFAUT.map(s => ({ ...s }))); sports(); } };
+  // seuil réglé en nœuds (pas de 0,5), affiché dans l'unité de vitesse choisie
+  const seuil = () => { const v = Seances.vit(Seances.seuilDepl()); f.querySelector('#seuilV').textContent = v.n.replace(/,0$/, '') + ' ' + v.u; };
+  f.querySelector('#seuilM').onclick = () => { Seances.setSeuilNd(Seances.seuilNd() - 0.5); seuil(); };
+  f.querySelector('#seuilP').onclick = () => { Seances.setSeuilNd(Seances.seuilNd() + 0.5); seuil(); };
+  const unites0 = unites; unites = () => { unites0(); seuil(); };
   unites(); sports();
 }
 if (location.hash === '#reglages') ouvrirReglagesGeneraux();

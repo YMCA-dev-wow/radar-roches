@@ -20,6 +20,10 @@ const Seances = (() => {
   const unites = () => Object.assign({ v: 'nd', d: 'km' }, lireLS('unites', {}));
   const setUnites = u => ecrireLS('unites', Object.assign(unites(), u));
   const fr = (x, n = 1) => x.toFixed(n).replace('.', ',');
+  // vitesse de déplacement (nœuds, 2 à 10 par pas de 0,5 ; 5 par défaut) : en dessous, à l'arrêt, au départ, après une chute
+  const seuilNd = () => { const v = +lireLS('seuilDepl', 5); return v >= 2 && v <= 10 ? v : 5; };
+  const setSeuilNd = v => ecrireLS('seuilDepl', Math.max(2, Math.min(10, Math.round(v * 2) / 2)));
+  const seuilDepl = () => seuilNd() / 1.94384;   // m/s
   function vit(ms, n = 1) { const u = unites().v; return u === 'kmh' ? { n: fr(ms * 3.6, n), u: 'km/h' } : u === 'ms' ? { n: fr(ms, n), u: 'm/s' } : { n: fr(ms * 1.94384, n), u: 'nd' }; }
   // distance : km ou milles nautiques (NM), jamais de « mi » ambigu (mile terrestre)
   function dist(m, n = 1) { return unites().d === 'mi' ? { n: fr(m / 1852, n), u: 'NM' } : { n: fr(m / 1000, n), u: 'km' }; }
@@ -209,6 +213,6 @@ const Seances = (() => {
   const titre = s => (sport(s.sport) || {}).nom || 'Séance';
   const couleur = s => (sport(s.sport) || {}).c || '#8a9aa0';
 
-  return { APPLI: APPLI_S, pref, setPref, unites, setUnites, vit, dist, duree, fr, sports, setSports, sport, SPORTS_DEFAUT, PALETTE,
+  return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, vit, dist, duree, fr, sports, setSports, sport, SPORTS_DEFAUT, PALETTE,
     liste, seance, contenu, nomSource, cote, ajouterFichier, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources };
 })();

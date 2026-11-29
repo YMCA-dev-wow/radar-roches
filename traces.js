@@ -168,7 +168,8 @@ const Traces = (() => {
 
   // Chiffres d'une trace : durée, distance, vitesses max (instantanée, sur 2 s, sur 100 / 250 / 500 m et 1 mille).
   // Les sauts de position aberrants (plus de 30 m/s, reprise du GPS) ne comptent pas dans la distance.
-  function chiffres(pts) {
+  // seuil (m/s, facultatif) : temps, distance et moyenne « en déplacement » (intervalles à au moins seuil, trous de plus de 10 s exclus)
+  function chiffres(pts, seuil) {
     const n = pts.length;
     if (n < 2) return null;
     // distance parcourue : intégrale de la vitesse mesurée par le GPS (effet Doppler, bien moins bruitée que l'écart entre
@@ -186,8 +187,14 @@ const Traces = (() => {
     const surDuree = s => { let m = 0; for (let i = 0, j = 0; i < n; i++) { while (j < n && pts[j].t - pts[i].t < s * 1000) j++; if (j >= n) break; const dt = (pts[j].t - pts[i].t) / 1000; if (dt <= s * 2) m = Math.max(m, (cum[j] - cum[i]) / dt); } return m; };
     const surDist = D => { let m = 0; for (let i = 0, j = 0; i < n; i++) { while (j < n && cum[j] - cum[i] < D) j++; if (j >= n) break; const dt = (pts[j].t - pts[i].t) / 1000; if (dt > 0) m = Math.max(m, (cum[j] - cum[i]) / dt); } return m; };
     const duree = pts[n - 1].t - pts[0].t;
+    let tDepl = 0, dDepl = 0;
+    if (seuil > 0) for (let i = 1; i < n; i++) {
+      const dt = (pts[i].t - pts[i - 1].t) / 1000, dd = cum[i] - cum[i - 1];
+      if (dt > 0 && dt <= 10 && dd / dt >= seuil) { tDepl += dt * 1000; dDepl += dd; }
+    }
     return { t0: pts[0].t, t1: pts[n - 1].t, duree, dist: cum[n - 1], vmoy: duree > 0 ? cum[n - 1] / (duree / 1000) : 0,
-      vInst, v2s: surDuree(2), v100: surDist(100), v250: surDist(250), v500: surDist(500), v1852: surDist(1852) };
+      vInst, v2s: surDuree(2), v100: surDist(100), v250: surDist(250), v500: surDist(500), v1852: surDist(1852),
+      seuil: seuil || 0, tDepl, dDepl, vDepl: tDepl > 0 ? dDepl / (tDepl / 1000) : 0 };
   }
 
   // Trace allégée pour les vignettes et la carte des séances : un point tous les « pas » mètres (au plus ~n points)

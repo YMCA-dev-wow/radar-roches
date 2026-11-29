@@ -139,6 +139,10 @@
   .grilleR div { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
   .grilleR b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; } .grilleR b u { text-decoration: none; font-size: 11px; color: var(--muted); font-weight: 400; margin-left: 2px; }
   .grilleR small { font-size: 11px; color: var(--muted); }
+  .barreS { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; display: flex; margin: 10px 0 4px; }
+  .barreS i { display: block; height: 100%; }
+  .legS { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; color: var(--muted); }
+  .legS span { display: inline-flex; align-items: center; gap: 5px; } .legS i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
   #settings .r { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 8px 0; flex-wrap: wrap; }
   #settings label { display: inline-flex; gap: 6px; align-items: center; }
   .legend span { display: inline-flex; gap: 4px; align-items: center; margin-right: 10px; font-size: 12px; color: var(--muted); }
@@ -248,6 +252,7 @@
   <div style="display:flex;align-items:center;gap:8px;margin:6px 0 2px"><i class="dot" id="rSportDot"></i><b id="rSport" style="flex:1;font-size:15px"></b></div>
   <div class="sub" id="rComm" style="margin-bottom:8px"></div>
   <div class="grilleR" id="rGrille"></div>
+  <div id="rBarreS"></div>
   <div class="sub" id="info" style="margin-top:10px">Charge une séance pour rejouer les alertes du radar.</div>
 </section>
 <section class="page" id="pVent">
@@ -1300,7 +1305,7 @@ async function ouvrirContenus(contenus, nom) {
   $('vRow').hidden = !sansHeure;
   dernierGPX = [contenus, nom];
   if (pts.length < 10) throw new Error('trop peu de points');
-  chiffresSeance = Traces.chiffres(pts);
+  chiffresSeance = Traces.chiffres(pts, Seances.seuilDepl());
   $('info').textContent = (sansHeure ? '⚠ trace sans heures, vitesse supposée constante · ' : '') + `${nom} · ${new Date(pts[0].t).toLocaleDateString('fr-FR')} ${heure(pts[0].t)} · ${pts.length} points${repris}`;
   majTitre();
   map.invalidateSize();
@@ -1432,7 +1437,7 @@ let chiffresSeance = null;
 function chiffresFenetre() {
   if (!estZoome()) return { c: chiffresSeance, ev: events, sa: sauts, zoom: false };
   const [a, b] = fenetre(), sel = pts.filter(p => p.t >= a && p.t <= b);
-  return { c: sel.length > 1 ? Traces.chiffres(sel) : null, ev: events.filter(e => pts[e.debut].t >= a && pts[e.debut].t <= b), sa: sauts.filter(s => s.t >= a && s.t0 <= b), zoom: true, a, b };
+  return { c: sel.length > 1 ? Traces.chiffres(sel, Seances.seuilDepl()) : null, ev: events.filter(e => pts[e.debut].t >= a && pts[e.debut].t <= b), sa: sauts.filter(s => s.t >= a && s.t0 <= b), zoom: true, a, b };
 }
 function majResume() {
   const { c, ev, zoom } = chiffresFenetre(); if (!c) return;
@@ -1451,10 +1456,16 @@ function ouvrirResume(page = 0) {
   $('rComm').textContent = [F.zoom ? `Portion ${heure(F.a).slice(0, 5)} – ${heure(F.b).slice(0, 5)} (zoom de la frise)` : '', s && s.commentaire ? '« ' + s.commentaire + ' »' : ''].filter(Boolean).join(' · ');
   const V = x => { const v = Seances.vit(x); return `${v.n}<u>${v.u}</u>`; }, D = Seances.dist(c.dist);
   const hm = sauts.length ? Math.max(...sauts.map(x => x.hc)) : 0;
-  const cases = [[Seances.duree(c.duree), 'durée'], [`${D.n}<u>${D.u}</u>`, 'distance'], [V(c.vmoy), 'moyenne'], [V(c.vInst), 'vitesse instantanée'], [V(c.v2s), 'max sur 2 s'],
-    [V(c.v100), 'max sur 100 m'], [V(c.v250), 'max sur 250 m'], [V(c.v500), 'max sur 500 m'], [c.v1852 ? V(c.v1852) : '–', 'max sur 1 mille'],
+  // en déplacement : intervalles à au moins la vitesse de déplacement (Plus → Réglages généraux) ; le reste est « sous le seuil »
+  const vs = Seances.vit(c.seuil), lS = 'sous ' + vs.n.replace(/,0$/, '') + ' ' + vs.u, tSous = Math.max(0, c.duree - c.tDepl), pS = c.duree > 0 ? Math.round(tSous / c.duree * 100) : 0;
+  const cases = [[Seances.duree(c.duree), 'durée'], [`${D.n}<u>${D.u}</u>`, 'distance'], [V(c.vmoy), 'moyenne'],
+    [Seances.duree(c.tDepl), 'en déplacement'], [c.tDepl ? V(c.vDepl) : '–', 'moyenne en déplacement'], [Seances.duree(tSous), lS + ' · ' + pS + ' %'],
+    [V(c.vInst), 'vitesse instantanée'], [V(c.v2s), 'max sur 2 s'], [V(c.v100), 'max sur 100 m'],
+    [V(c.v250), 'max sur 250 m'], [V(c.v500), 'max sur 500 m'], [c.v1852 ? V(c.v1852) : '–', 'max sur 1 mille'],
     [events.length, events.length > 1 ? 'alertes' : 'alerte'], [sauts.length, sauts.length > 1 ? 'sauts' : 'saut'], [sauts.length ? fr(hm) + '<u>m</u>' : '–', 'plus haut saut']];
   $('rGrille').innerHTML = cases.map(([b, l]) => `<div><b>${b}</b><small>${l}</small></div>`).join('');
+  $('rBarreS').innerHTML = `<div class="barreS"><i style="width:${100 - pS}%;background:var(--accent)"></i><i style="width:${pS}%;background:#4a6168"></i></div>` +
+    `<div class="legS"><span><i style="background:var(--accent)"></i>en déplacement ${Seances.duree(c.tDepl)}</span><span><i style="background:#4a6168"></i>${lS} ${Seances.duree(tSous)}</span><span class="sub">seuil : Plus → Réglages généraux</span></div>`;
   const avecVent = !!ventCourant; if (avecVent) remplirVent();
   $('pVent').hidden = !avecVent;
   const avecSauts = sauts.length > 0; $('pSauts').hidden = !avecSauts;

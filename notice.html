@@ -321,9 +321,9 @@ ou en grand (touche la barrette ou le titre « Mes roches »). Sur ordinateur, l
   <li><b>Liste</b> : une carte par séance (vignette de la trace sur le trait de côte, sport, date, commentaire, lieu, durée, distance, vitesse max sur 2 s, sauts). Les lancements du radar
     sans navigation (moins de 2 min ou de 200 m) sont masqués. <b>＋ Ouvrir un fichier</b> ajoute un FIT, un GPX ou un journal aux séances. En bas, deux <b>exemples</b>
     commentés (séances réelles au Sillon : roche évitée après une alerte, collision sans radar).</li>
-  <li><b>Calendrier</b> : semaine, mois ou année, une pastille par séance à la couleur de son sport ; touche un jour pour voir ses séances.</li>
+  <li><b>Calendrier</b> : semaine, mois ou année, une pastille par séance à la couleur de son sport ; glisse à gauche ou à droite pour changer de période ; touche un jour pour ouvrir le volet de ses séances.</li>
   <li><b>Carte</b> : toutes les traces d'une semaine, d'un mois, d'une année, de toujours ou entre deux dates, filtrées par sport ; fond de carte au choix (🗺).
-    Touche une trace pour ouvrir la séance.</li>
+    Touche la carte près d'une ou plusieurs traces : un volet liste les séances qui passent là (les autres traces s'estompent), touche-en une pour l'ouvrir.</li>
   <li><b>Récap</b> : filtres (sports, dates, distance, durée) et regroupement par séance, semaine, mois ou année : heures en barres, puis tableau (séances, durée,
     distance, vitesse max, sauts). Touche une ligne pour voir ses séances.</li>
 </ul>
@@ -351,14 +351,15 @@ redémarrage du radar) ou <b>Supprimer</b> (définitif : le journal est effacé 
   <li><b>Zoom</b> sur une portion : pince la frise à deux doigts (molette sur ordinateur), ou boutons − / + ; double toucher ou <b>Tout</b> pour toute la séance ;
     <b>↕</b> double la hauteur de la frise. Session entière : glisser déplace le curseur. Portion zoomée : glisser fait défiler, toucher place le curseur.</li>
   <li>Sous la frise, le <b>résumé</b> (durée, distance, vitesse max, alertes) : balaie-le vers le haut (ou touche-le) pour tous les chiffres, dont les vitesses max
-    instantanée, sur 2 s, 100 m, 250 m, 500 m et 1 mille, et le plus haut saut ; balaie la feuille vers le bas pour la fermer. Quand la frise est <b>zoomée</b>, les chiffres
+    instantanée, sur 2 s, 100 m, 250 m, 500 m et 1 mille, le temps et la moyenne <b>en déplacement</b>, le temps sous la vitesse de déplacement (5 nd par défaut,
+    réglable dans Plus → Réglages généraux) et le plus haut saut ; balaie la feuille vers le bas pour la fermer. Quand la frise est <b>zoomée</b>, les chiffres
     portent sur la portion affichée (en turquoise, « portion ») et la trace hors de cette portion est grisée sur la carte.</li>
   <li>Menu <b>⋮</b> : <b>Modifier</b> (sport, commentaire, lieu), <b>Exporter</b> la trace en GPX, les <b>logs pour débug</b> (.jsonl, à joindre à un retour sur l'appli) ou le fichier d'origine, <b>Bilan des sauts</b>,
     <b>Réglages du rejeu</b> (marée mesurée, prédite ou forcée, eau minimale, anticipation, angles, sons, montre : tout est recalculé ; les réglages de la séance
     sont repris d'un journal), <b>Ouvrir un fichier</b>, <b>Séparer</b>, <b>Supprimer</b>.</li>
 </ol>
 <p>Le <b>sport</b> d'une nouvelle séance vient du profil du radar (Foil → Wingfoil, Planche → Windsurf, Kite → Kitesurf) ou du fichier FIT ; la liste des sports, leurs
-couleurs (triés par ordre alphabétique, Parawing compris) et les unités (nœuds, km/h ou m/s ; km ou milles nautiques) se règlent dans <b>Plus → Réglages généraux</b>. Après une séance de plus de 3 minutes, le radar propose
+couleurs (triés par ordre alphabétique, Parawing compris) les unités (nœuds, km/h ou m/s ; km ou milles nautiques) et la vitesse de déplacement se règlent dans <b>Plus → Réglages généraux</b>. Après une séance de plus de 3 minutes, le radar propose
 de la revoir ; <b>Plus → Journaux de session</b> garde l'envoi des journaux pour analyser un problème.</p>
 <p>Une séance qui passe d'une zone à l'autre (traversée) est calculée zone par zone : marée, relief et alertes de chaque zone. Sur la carte, le calque des roches suit la zone du centre de la carte, comme le repérage.</p>
 <h3>Vent et VMG</h3>

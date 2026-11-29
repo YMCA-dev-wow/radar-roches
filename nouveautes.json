@@ -2,6 +2,17 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 75,
+      "date": "2026-11-29",
+      "titre": "Temps en déplacement, calendrier et carte des séances",
+      "points": [
+        "Chiffres d'une séance : temps et moyenne en déplacement, temps sous le seuil (avec le pourcentage) et barre de répartition ; recalculés sur la portion quand la frise est zoomée.",
+        "Vitesse de déplacement réglable dans Plus → Réglages généraux (5 nd par défaut, de 2 à 10 nd, la même pour tous les sports).",
+        "Calendrier : glisser à gauche ou à droite pour changer de mois (ou de semaine, d'année) ; toucher un jour ouvre un volet avec ses séances.",
+        "Carte des séances : zone de toucher élargie ; un volet liste les séances qui passent à cet endroit, les autres traces s'estompent."
+      ]
+    },
+    {
       "id": 74,
       "date": "2026-11-28",
       "titre": "Courbes des sauts",
