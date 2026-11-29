@@ -93,7 +93,10 @@
   html.appli .voletJ { bottom: 62px; }
   .voletJ .poigneeJ { width: 42px; height: 5px; border-radius: 3px; background: var(--ln2); margin: 6px auto 2px; }
   .voletJ .groupe { margin-top: 8px; }
-  #calCorps { touch-action: pan-y; }
+  #vCal { overflow-x: hidden; }
+  #calCorps { touch-action: pan-y; position: relative; }
+  .calVoisin { position: absolute; top: 0; width: 100%; pointer-events: none; }
+  .annee .mA { cursor: pointer; }
 </style>
 </head>
 <body data-onglet="seances">
@@ -314,37 +317,40 @@ $('voileJ').onclick = fermerVolet;
 let calMode = S.pref('cal.mode', 'mois'), calDate = new Date(), calJour = null;
 const parJour = () => { const m = new Map(); for (const s of toutes) { const k = jourCle(s.t0); if (!m.has(k)) m.set(k, []); m.get(k).push(s); } return m; };
 const points = l => (l || []).slice(0, 3).map(s => `<i style="background:${S.couleur(s)}"></i>`).join('');
-function rendreCal() {
-  document.querySelectorAll('#calMode button').forEach(b => b.classList.toggle('on', b.dataset.v === calMode));
-  const pj = parJour(), corps = $('calCorps'), auj = jourCle(Date.now());
-  corps.innerHTML = '';
+// contenu du calendrier pour la période contenant d (mode courant) : titre et HTML (sert aussi aux périodes voisines pendant le glissement)
+function htmlCal(d, pj) {
+  const auj = jourCle(Date.now());
   if (calMode === 'mois') {
-    const y = calDate.getFullYear(), m = calDate.getMonth(), n = new Date(y, m + 1, 0).getDate(), dec = (new Date(y, m, 1).getDay() + 6) % 7;
-    $('calTitre').textContent = MOIS[m][0].toUpperCase() + MOIS[m].slice(1) + ' ' + y;
+    const y = d.getFullYear(), m = d.getMonth(), n = new Date(y, m + 1, 0).getDate(), dec = (new Date(y, m, 1).getDay() + 6) % 7;
     let h = '<div class="mois">' + ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(j => `<div class="j">${j}</div>`).join('') + '<div class="d vide"></div>'.repeat(dec);
-    for (let d = 1; d <= n; d++) { const k = y + '-' + (m + 1) + '-' + d; h += `<div class="d${k === calJour ? ' sel' : ''}${k === auj ? ' auj' : ''}" data-k="${k}">${d}<span class="pts">${points(pj.get(k))}</span></div>`; }
-    corps.innerHTML = h + '</div>';
-  } else if (calMode === 'semaine') {
-    const d0 = debutSemaine(calDate), d6 = new Date(d0); d6.setDate(d6.getDate() + 6);
-    $('calTitre').textContent = `${d0.getDate()} ${MOISC[d0.getMonth()]} – ${d6.getDate()} ${MOISC[d6.getMonth()]} ${d6.getFullYear()}`;
+    for (let j = 1; j <= n; j++) { const k = y + '-' + (m + 1) + '-' + j; h += `<div class="d${k === calJour ? ' sel' : ''}${k === auj ? ' auj' : ''}" data-k="${k}">${j}<span class="pts">${points(pj.get(k))}</span></div>`; }
+    return { titre: MOIS[m][0].toUpperCase() + MOIS[m].slice(1) + ' ' + y, h: h + '</div>' };
+  }
+  if (calMode === 'semaine') {
+    const d0 = debutSemaine(d), d6 = new Date(d0); d6.setDate(d6.getDate() + 6);
     let h = '<div class="semaine">';
     for (let i = 0; i < 7; i++) {
-      const d = new Date(d0); d.setDate(d.getDate() + i); const k = jourCle(d), l = pj.get(k) || [];
-      h += `<div class="jour${k === calJour ? ' sel' : ''}" data-k="${k}"><b>${d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' })}</b><span class="pts">${points(l)}</span><span>${l.length ? l.map(s => S.titre(s) + ' ' + S.duree(s.duree)).join(' · ') : ''}</span></div>`;
+      const x = new Date(d0); x.setDate(x.getDate() + i); const k = jourCle(x), l = pj.get(k) || [];
+      h += `<div class="jour${k === calJour ? ' sel' : ''}" data-k="${k}"><b>${x.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' })}</b><span class="pts">${points(l)}</span><span>${l.length ? l.map(s => S.titre(s) + ' ' + S.duree(s.duree)).join(' · ') : ''}</span></div>`;
     }
-    corps.innerHTML = h + '</div>';
-  } else {
-    const y = calDate.getFullYear(); $('calTitre').textContent = y + ` · ${toutes.filter(s => new Date(s.t0).getFullYear() === y).length} séances`;
-    let h = '<div class="annee">';
-    for (let m = 0; m < 12; m++) {
-      const n = new Date(y, m + 1, 0).getDate(), dec = (new Date(y, m, 1).getDay() + 6) % 7;
-      h += `<div><div class="m" data-m="${m}">${MOIS[m][0].toUpperCase() + MOIS[m].slice(1)}</div><div class="g">` + '<i class="x"></i>'.repeat(dec);
-      for (let d = 1; d <= n; d++) { const l = pj.get(y + '-' + (m + 1) + '-' + d); h += `<i${l ? ` style="background:${S.couleur(l[0])}"` : ''}></i>`; }
-      h += '</div></div>';
-    }
-    corps.innerHTML = h + '</div>';
-    corps.querySelectorAll('.m').forEach(e => e.onclick = () => { calMode = 'mois'; calDate = new Date(y, +e.dataset.m, 1); S.setPref('cal.mode', calMode); rendreCal(); });
+    return { titre: `${d0.getDate()} ${MOISC[d0.getMonth()]} – ${d6.getDate()} ${MOISC[d6.getMonth()]} ${d6.getFullYear()}`, h: h + '</div>' };
   }
+  const y = d.getFullYear();
+  let h = '<div class="annee">';
+  for (let m = 0; m < 12; m++) {
+    const n = new Date(y, m + 1, 0).getDate(), dec = (new Date(y, m, 1).getDay() + 6) % 7;
+    h += `<div class="mA" data-m="${m}"><div class="m">${MOIS[m][0].toUpperCase() + MOIS[m].slice(1)}</div><div class="g">` + '<i class="x"></i>'.repeat(dec);
+    for (let j = 1; j <= n; j++) { const l = pj.get(y + '-' + (m + 1) + '-' + j); h += `<i${l ? ` style="background:${S.couleur(l[0])}"` : ''}></i>`; }
+    h += '</div></div>';
+  }
+  return { titre: y + ` · ${toutes.filter(s => new Date(s.t0).getFullYear() === y).length} séances`, h: h + '</div>' };
+}
+function rendreCal() {
+  document.querySelectorAll('#calMode button').forEach(b => b.classList.toggle('on', b.dataset.v === calMode));
+  const pj = parJour(), corps = $('calCorps'), r = htmlCal(calDate, pj);
+  $('calTitre').textContent = r.titre; corps.innerHTML = r.h;
+  // vue année : toucher un mois (son nom ou sa grille) ouvre ce mois
+  if (calMode === 'annee') corps.querySelectorAll('[data-m]').forEach(e => e.onclick = () => { calMode = 'mois'; calDate = new Date(calDate.getFullYear(), +e.dataset.m, 1); S.setPref('cal.mode', calMode); rendreCal(); });
   corps.querySelectorAll('[data-k]').forEach(e => e.onclick = () => voletJour(e.dataset.k));
   // légende : sports présents
   const vus = [...new Set(toutes.map(s => s.sport))];
@@ -357,32 +363,39 @@ function voletJour(k) {
   calJour = k; rendreCal();
   ouvrirVolet(lib[0].toUpperCase() + lib.slice(1) + ` · ${l.length} séance${l.length > 1 ? 's' : ''}`, l, true, () => { calJour = null; if (vue === 'cal') rendreCal(); });
 }
-// glisser le calendrier à gauche / à droite : période suivante / précédente (le calendrier suit le doigt)
+// glisser le calendrier à gauche / à droite : période suivante / précédente ; les périodes voisines suivent le doigt
 {
-  const C = $('calCorps'); let x0 = null, y0 = 0, dx = 0, horiz = null;
-  C.addEventListener('touchstart', e => { if (e.touches.length !== 1) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; horiz = null; C.style.transition = 'none'; }, { passive: true });
+  const C = $('calCorps'), ECART = 24; let x0 = null, y0 = 0, dx = 0, horiz = null, voisins = [];   // ECART : px entre deux périodes
+  const oter = () => { voisins.forEach(v => v.remove()); voisins = []; };
+  const poser = () => {
+    const pj = parJour();
+    voisins = [-1, 1].map(k => { const v = document.createElement('div'); v.className = 'calVoisin'; v.style.left = `calc(${k * 100}% + ${k * ECART}px)`; v.innerHTML = htmlCal(decaler(calDate, calMode, k), pj).h; C.append(v); return v; });
+  };
+  C.addEventListener('touchstart', e => { if (e.touches.length !== 1 || C.dataset.anim) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; horiz = null; C.style.transition = 'none'; }, { passive: true });
   C.addEventListener('touchmove', e => {
     if (x0 == null) return;
     dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
-    if (horiz == null && Math.hypot(dx, dy) > 10) horiz = Math.abs(dx) > Math.abs(dy);
-    if (horiz) { C.style.transform = `translateX(${dx}px)`; C.style.opacity = String(Math.max(.3, 1 - Math.abs(dx) / 400)); }
+    if (horiz == null && Math.hypot(dx, dy) > 10) { horiz = Math.abs(dx) > Math.abs(dy); if (horiz) poser(); }
+    if (horiz) C.style.transform = `translateX(${dx}px)`;
   }, { passive: true });
   const fin = () => {
     if (x0 == null) return; x0 = null;
+    if (!horiz) return;
     const w = C.offsetWidth || 300;
-    if (horiz && Math.abs(dx) > Math.min(80, w / 4)) {
+    C.dataset.anim = '1'; C.style.transition = 'transform .2s ease-out';
+    if (Math.abs(dx) > Math.min(70, w / 5)) {
       const k = dx < 0 ? 1 : -1;
-      C.style.transition = 'transform .12s ease-in, opacity .12s'; C.style.transform = `translateX(${-k * w * 0.6}px)`; C.style.opacity = '0';
-      setTimeout(() => {
-        calDate = decaler(calDate, calMode, k); rendreCal();
-        C.style.transition = 'none'; C.style.transform = `translateX(${k * w * 0.6}px)`;
-        requestAnimationFrame(() => { C.style.transition = 'transform .18s ease-out, opacity .18s'; C.style.transform = ''; C.style.opacity = ''; });
-      }, 120);
-    } else { C.style.transition = 'transform .15s, opacity .15s'; C.style.transform = ''; C.style.opacity = ''; }
+      C.style.transform = `translateX(${-k * (w + ECART)}px)`;
+      setTimeout(() => { C.style.transition = 'none'; C.style.transform = ''; oter(); calDate = decaler(calDate, calMode, k); rendreCal(); delete C.dataset.anim; }, 200);
+    } else {
+      C.style.transform = '';
+      setTimeout(() => { oter(); delete C.dataset.anim; }, 200);
+    }
   };
   C.addEventListener('touchend', fin); C.addEventListener('touchcancel', fin);
 }
-document.querySelectorAll('#calMode button').forEach(b => b.onclick = () => { calMode = b.dataset.v; S.setPref('cal.mode', calMode); rendreCal(); });
+// toucher le mode déjà choisi : retour à la période contenant aujourd'hui
+document.querySelectorAll('#calMode button').forEach(b => b.onclick = () => { if (b.dataset.v === calMode) calDate = new Date(); calMode = b.dataset.v; S.setPref('cal.mode', calMode); rendreCal(); });
 const decaler = (d, mode, k) => { const x = new Date(d); if (mode === 'semaine') x.setDate(x.getDate() + 7 * k); else if (mode === 'mois') x.setMonth(x.getMonth() + k, 1); else x.setFullYear(x.getFullYear() + k); return x; };
 $('calPrec').onclick = () => { calDate = decaler(calDate, calMode, -1); rendreCal(); };
 $('calSuiv').onclick = () => { calDate = decaler(calDate, calMode, 1); rendreCal(); };

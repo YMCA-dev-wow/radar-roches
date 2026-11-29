@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 76,
+      "date": "2026-11-29",
+      "titre": "Calendrier des séances",
+      "points": [
+        "En glissant, le mois (ou la semaine, l'année) suivant apparaît pendant le mouvement.",
+        "Vue année : toucher la grille d'un mois l'ouvre (pas seulement son nom).",
+        "Toucher de nouveau Semaine, Mois ou Année ramène à la période d'aujourd'hui."
+      ]
+    },
+    {
       "id": 75,
       "date": "2026-11-29",
       "titre": "Temps en déplacement, calendrier et carte des séances",
