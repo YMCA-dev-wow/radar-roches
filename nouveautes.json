@@ -2,6 +2,14 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 77,
+      "date": "2026-11-29",
+      "titre": "Cumuls sous le calendrier",
+      "points": [
+        "Sous le calendrier (semaine, mois ou année) : durée, distance et nombre de séances de la période, tous sports confondus, puis par sport avec une barre de durée."
+      ]
+    },
+    {
       "id": 76,
       "date": "2026-11-29",
       "titre": "Calendrier des séances",

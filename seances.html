@@ -94,6 +94,15 @@
   .voletJ .poigneeJ { width: 42px; height: 5px; border-radius: 3px; background: var(--ln2); margin: 6px auto 2px; }
   .voletJ .groupe { margin-top: 8px; }
   #vCal { overflow-x: hidden; }
+  /* récap sous le calendrier */
+  #calRecap { margin-top: 14px; }
+  .totC { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; padding: 12px 0; border-top: 1px solid var(--ln); border-bottom: 1px solid var(--ln); margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+  .totC b { display: block; font-size: 22px; } .totC small { font-size: 11px; color: var(--mu); }
+  .sportC { display: flex; gap: 12px; align-items: center; padding: 8px 2px; }
+  .sportC .rond { width: 34px; height: 34px; border-radius: 50%; flex: none; }
+  .sportC .in { flex: 1; min-width: 0; } .sportC .nom { font-size: 14px; font-weight: 600; }
+  .barC { height: 6px; border-radius: 3px; background: var(--ln); margin: 5px 0 6px; overflow: hidden; } .barC i { display: block; height: 100%; border-radius: 3px; }
+  .sportC .chiffres { justify-content: space-between; }
   #calCorps { touch-action: pan-y; position: relative; }
   .calVoisin { position: absolute; top: 0; width: 100%; pointer-events: none; }
   .annee .mA { cursor: pointer; }
@@ -122,7 +131,7 @@
     <div class="sel" id="calMode"><button data-v="semaine">Semaine</button><button data-v="mois">Mois</button><button data-v="annee">Année</button></div>
     <div class="navPer"><button class="ico" id="calPrec">‹</button><b id="calTitre"></b><button class="ico" id="calSuiv">›</button></div>
     <div id="calCorps"></div>
-    <div class="legende" id="calLegende"></div>
+    <div id="calRecap"></div>
   </section>
 
   <section id="vCarte" hidden>
@@ -352,9 +361,20 @@ function rendreCal() {
   // vue année : toucher un mois (son nom ou sa grille) ouvre ce mois
   if (calMode === 'annee') corps.querySelectorAll('[data-m]').forEach(e => e.onclick = () => { calMode = 'mois'; calDate = new Date(calDate.getFullYear(), +e.dataset.m, 1); S.setPref('cal.mode', calMode); rendreCal(); });
   corps.querySelectorAll('[data-k]').forEach(e => e.onclick = () => voletJour(e.dataset.k));
-  // légende : sports présents
-  const vus = [...new Set(toutes.map(s => s.sport))];
-  $('calLegende').innerHTML = vus.map(id => { const sp = S.sport(id); return `<span><i style="background:${sp ? sp.c : '#8a9aa0'}"></i>${sp ? sp.nom : 'Sans sport'}</span>`; }).join('');
+  recapCal();
+}
+// sous le calendrier : cumuls de la période affichée (tous sports), puis par sport (couleurs = légende des pastilles)
+function recapCal() {
+  const [a, b] = bornesPer(calMode, calDate), l = toutes.filter(s => s.t0 >= +a && s.t0 < +b);
+  const D = m => S.dist(m, m < 10000 ? 1 : 0), cum = x => ({ n: x.length, t: x.reduce((k, s) => k + s.duree, 0), d: x.reduce((k, s) => k + s.dist, 0) });
+  const T = cum(l), dT = D(T.d);
+  const parSport = new Map(); for (const s of l) { if (!parSport.has(s.sport)) parSport.set(s.sport, []); parSport.get(s.sport).push(s); }
+  const lignes = [...parSport].map(([id, x]) => ({ sp: S.sport(id), ...cum(x) })).sort((p, q) => q.t - p.t), tm = Math.max(1, ...lignes.map(x => x.t));
+  $('calRecap').innerHTML = `<div class="totC"><span><b>${S.duree(T.t)}</b><small>durée h</small></span><span><b>${dT.n}</b><small>distance ${dT.u}</small></span><span><b>${T.n}</b><small>séance${T.n > 1 ? 's' : ''}</small></span></div>` +
+    (l.length ? '' : '<div class="sub" style="text-align:center">Pas de séance sur cette période.</div>') +
+    lignes.map(x => { const c = x.sp ? x.sp.c : '#8a9aa0', d = D(x.d);
+      return `<div class="sportC"><i class="rond" style="background:${c}"></i><div class="in"><div class="nom">${x.sp ? x.sp.nom : 'Sans sport'}</div><div class="barC"><i style="width:${x.t / tm * 100}%;background:${c}"></i></div>` +
+        `<div class="chiffres"><span><b>${S.duree(x.t)}</b><small>durée h</small></span><span><b>${d.n}</b><small>${d.u}</small></span><span><b>${x.n}</b><small>séance${x.n > 1 ? 's' : ''}</small></span></div></div></div>`; }).join('');
 }
 // toucher un jour : volet avec ses séances (même s'il n'y en a qu'une) ; jour sans séance : rien
 function voletJour(k) {
