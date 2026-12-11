@@ -81,6 +81,10 @@ public class SautPlugin extends Plugin implements SensorEventListener {
     private long caseDeb = -1; private double caseSom = 0; private int caseN = 0;
     private int etatW = 0; private long wPop = -1, wLeger = -1; private double wSom = 0; private int wN = 0;
     private static final double K_BAS = 0.7, K_PIC = 1.6, K_POP = 1.4, H_KITE = 1.0;   // règles kite (g, g, g, m)
+    // règle kite « impact » (11/12/2026) : pop cherché en arrière depuis la réception, vol porté contrôlé sur la verticale
+    private static final double I_POP = 1.8, I_MOY = 0.95, I_LEGER = 0.85, I_FRAC = 0.4;
+    private final float[] accV25 = new float[N];     // moyenne de la verticale sur 0,25 s
+    private long dernierImpact = 0;
     private boolean kite = false, rotation = false;
     private float qx = 0, qy = 0, qz = 0, qw = 1;   // orientation fusionnée (vecteur de rotation « jeu »)
     private long debK = -1, finK = -1;
@@ -166,6 +170,13 @@ public class SautPlugin extends Plugin implements SensorEventListener {
         double m = 0; int n = Math.min(HZ / 10, nAcc);
         for (int i = 0; i < n; i++) m += acc[(nAcc - 1 - i) % N];
         m /= n; acc10[k] = (float) m;
+        double mv25 = 0; int n25 = Math.min(HZ / 4, nAcc);
+        for (int i = 0; i < n25; i++) mv25 += accV[(nAcc - 1 - i) % N];
+        accV25[k] = (float) (mv25 / n25);
+        if (kite && m > K_PIC && t - dernierImpact > 1500) {   // réception possible : vérifiée 1,6 s plus tard (courbes après l'impact)
+            dernierImpact = t; final long tc = t;
+            hFil.postDelayed(() -> verifierImpact(tc), 1600);
+        }
         if (kite && detecterKite(t, g)) return;
         caseWing(t, g);
         if (g > CHOC && t - dernierChoc > 3000 && t - dernierSaut > 2000) { // choc sans phase allégée : candidat saut de kite
@@ -245,14 +256,50 @@ public class SautPlugin extends Plugin implements SensorEventListener {
         return false;
     }
 
-    private void signaler(long t0, long t1, double vol, boolean regleKite) {
-        if (regleKite) { t0 = debutMontee(t0, t1); vol = (t1 - t0) / 1000.0; }
+    // Règle kite « impact » : la phase allégée d'un grand saut de kite est hachée (le rider se balance sous l'aile, la verticale
+    // remonte à 1 g par moments), la règle précédente la ratait (Woo 10/12 : 7 sauts de 4,1 à 7,4 m sur 18 manqués).
+    // Réception = |a| moyen 0,1 s au maximum dans les 0,5 s après le passage de 1,6 g ; pop = maximum de |a| moyen 0,1 s
+    // (au moins 1,8 g) entre 5,5 s et 0,8 s avant ; vol porté entre pop + 0,3 s et réception − 0,3 s : verticale moyenne sous
+    // 0,95 g et au moins 40 % du temps sous 0,85 g (moyenne 0,25 s) ; hauteur intégrée du pop à la réception, signalé si >= 1 m.
+    // Rejoué hors ligne (scratchpad k10/sim3.py, union.py) : avec la règle précédente, Woo 10/12 18/18, Woo 22/11 10/14.
+    private void verifierImpact(long tc) {
+        int n0 = Math.min(nAcc, N); long ti = -1; float pic = 0;
+        for (int i = 0; i < n0; i++) {
+            int kk = (nAcc - 1 - i) % N; long tk = tAcc[kk];
+            if (tk < tc) break;
+            if (tk <= tc + 500 && acc10[kk] > pic) { pic = acc10[kk]; ti = tk; }
+        }
+        if (ti < 0) return;
+        long tPop = -1; float pop = 0;
+        for (int i = 0; i < n0; i++) {
+            int kk = (nAcc - 1 - i) % N; long tk = tAcc[kk];
+            if (tk > ti - 800) continue;
+            if (tk < ti - 5500) break;
+            if (acc10[kk] > pop) { pop = acc10[kk]; tPop = tk; }
+        }
+        if (tPop < 0 || pop < I_POP) return;
+        double somV = 0; int nV = 0, nLeger = 0;
+        for (int i = 0; i < n0; i++) {
+            int kk = (nAcc - 1 - i) % N; long tk = tAcc[kk];
+            if (tk >= ti - 300) continue;
+            if (tk <= tPop + 300) break;
+            somV += accV[kk]; nV++; if (accV25[kk] < I_LEGER) nLeger++;
+        }
+        if (nV <= 20 || somV / nV >= I_MOY || nLeger < I_FRAC * nV) return;
+        if (hauteurIntegree(tPop, ti) < H_KITE) return;   // seulement les vrais sauts : chaque impact au-dessus de 1,6 g passe ici
+        dernierSaut = Math.max(dernierSaut, ti);
+        signaler(tPop, ti, (ti - tPop) / 1000.0, true, true);
+    }
+
+    private void signaler(long t0, long t1, double vol, boolean regleKite) { signaler(t0, t1, vol, regleKite, false); }
+    private void signaler(long t0, long t1, double vol, boolean regleKite, boolean impact) {
+        if (regleKite && !impact) { t0 = debutMontee(t0, t1); vol = (t1 - t0) / 1000.0; }
         double hi = regleKite ? hauteurIntegree(t0, t1) : hauteurPop(t0 - 500, t1 + 400);
         boolean vrai = hi >= (regleKite ? H_KITE : H_WING);
         if (vrai) nSauts++;
         JSObject o = new JSObject();
         o.put("vrai", vrai);
-        if (regleKite) { o.put("regle", "kite"); o.put("montee", true); } else o.put("regle", "pop");
+        if (regleKite) { o.put("regle", "kite"); o.put("montee", true); if (impact) o.put("detection", "impact"); } else o.put("regle", "pop");
         o.put("t", t1); o.put("vol", Math.round(vol * 100) / 100.0);
         o.put("h", Math.round(G * vol * vol / 8 * 10) / 10.0);
         // baromètre : altitude moyenne des 2 s avant le saut, puis maximum pendant le vol

@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 79,
+      "date": "2026-12-11",
+      "titre": "Sauts de kite : grands sauts mieux détectés",
+      "points": [
+        "Nouvelle détection en kite, en plus de l'ancienne : à chaque réception, l'appli cherche le décollage dans les secondes d'avant et vérifie que le rider était porté par l'aile entre les deux.",
+        "Les grands sauts où le rider se balance sous l'aile ne sont plus ratés : sur la séance du 10/12, les 18 sauts mesurés par Woo sont retrouvés (11 avant).",
+        "La hauteur est calculée du décollage à la réception, plus proche des mesures de référence."
+      ]
+    },
+    {
       "id": 78,
       "date": "2026-12-11",
       "titre": "Hauteur des sauts dans la liste",
