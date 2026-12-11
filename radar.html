@@ -554,8 +554,8 @@ function tick() {
       if (voixActive && !gpsMuetAnnonce) { gpsMuetAnnonce = true; parler('Pas de position GPS : radar et trace inactifs'); }
     }
   } else if (analysis) {
-    const b = analysis.best, armed = fix.speed >= vmin;
-    const p = analysis.pre, coupe = armed ? '' : ' (alertes coupées sous ' + $('vmin').value + ' km/h)';
+    const b = analysis.best, sec = aTerre(analysis), armed = fix.speed >= vmin && !sec;
+    const p = analysis.pre, coupe = armed ? '' : sec ? ' (alertes coupées à terre)' : ' (alertes coupées sous ' + $('vmin').value + ' km/h)';
     if (b) message = texteMenace(b) + coupe; else if (p) message = textePre(p) + coupe; else if (analysis.lat) message = texteVeille(analysis.lat) + coupe;
     sonnerMenace(b, analysis.horizon, armed, p);
     annoncer(b, p, armed, Date.now(), analysis.horizon, fix.speed);
@@ -563,7 +563,7 @@ function tick() {
     relaisPas(t, analysis, fix.course, armed, tt => niveauCourant(fix.lon, tt, fix.lat), true);
   }
   // trace : chaque nouvelle position, avec ou sans calcul du radar
-  if (fix && gpsAge <= 5 && fix.t !== fixJournal) { fixJournal = fix.t; journalPosition(fix, analysis || {}, fix.speed >= vmin); }
+  if (fix && gpsAge <= 5 && fix.t !== fixJournal) { fixJournal = fix.t; journalPosition(fix, analysis || {}, fix.speed >= vmin && !aTerre(analysis)); }
   // aucune position 20 s après le départ : noté au journal avec l'erreur du GPS (diagnostic)
   if (!fix && !sim && !gpsMuetJournal && t - debutSeance > 20000) { gpsMuetJournal = true; JournalSession.ev('gps', { aucunePosition: true, positions: gpsStats.n, erreur: gpsStats.erreur || null }); }
   if (gpsAge > 5 && fix) relaisPas(t, analysis, 0, false, tt => niveauCourant(fix.lon, tt, fix.lat), false);
@@ -572,6 +572,11 @@ function tick() {
 }
 // Une ligne par position : lieu, précision, vitesse (km/h), cap, eau, alertes armées, danger [d, gisement, niveau],
 // pré-alerte [d, gisement], veille [d, gisement]
+// À terre : position au moins 3 m au-dessus de l'eau d'après le relevé (plage, cale, parking). Alertes coupées même au-dessus
+// de la vitesse mini : le 10/12, marche rapide sur la plage (8,1 km/h, profil Foil dès 8 km/h) et position GPS aberrante après la
+// séance (précision 100 à 300 m) donnaient des alertes « collision » à terre. Pas plus bas : le 19/11, un kite passé sur un
+// haut-fond découvert à 1,7 m au-dessus de l'eau (erreur du relevé ou de la marée) devait garder son alerte.
+const aTerre = an => !!(an && an.fond && an.fond.cote !== -Infinity && an.W - an.fond.cote < -3);
 let gpsMuetAnnonce = false, fixJournal = null, gpsPerduJournal = false, gpsMuetJournal = false, erreurCalcul = null, dernierPrechargement = null;
 function journalPosition(f, an, armed) {
   if (!JournalSession.ouvert) return;

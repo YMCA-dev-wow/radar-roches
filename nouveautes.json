@@ -2,6 +2,15 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 80,
+      "date": "2026-12-11",
+      "titre": "Plus d'alertes à terre",
+      "points": [
+        "Les alertes sont coupées quand la position est à terre (au moins 3 m au-dessus de l'eau d'après le relevé) : marche rapide sur la plage ou position GPS aberrante ne déclenchent plus l'alarme.",
+        "Le rejeu des séances applique la même règle."
+      ]
+    },
+    {
       "id": 79,
       "date": "2026-12-11",
       "titre": "Sauts de kite : grands sauts mieux détectés",
