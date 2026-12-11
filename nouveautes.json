@@ -2,6 +2,14 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 78,
+      "date": "2026-12-11",
+      "titre": "Hauteur des sauts dans la liste",
+      "points": [
+        "La hauteur max affichée dans la liste et le calendrier des séances est maintenant celle du rejeu (hauteur calculée), et non plus une estimation en chute libre, très exagérée en kite."
+      ]
+    },
+    {
       "id": 77,
       "date": "2026-11-29",
       "titre": "Cumuls sous le calendrier",

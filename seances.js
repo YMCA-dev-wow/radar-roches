@@ -8,7 +8,7 @@ const Seances = (() => {
   const APPLI_S = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   let nj = null;
   const NJ = () => nj || (nj = (typeof Natif !== 'undefined' && Natif && Natif.journal) || window.Capacitor.registerPlugin('Journal'));
-  const VERSION_RESUME = 2; // à augmenter quand le calcul des chiffres change (résumés recalculés)
+  const VERSION_RESUME = 3; // à augmenter quand le calcul des chiffres change (résumés recalculés)
 
   // ---------- préférences et réglages (localStorage) ----------
   const lireLS = (k, d) => { try { const v = localStorage.getItem('radar.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
@@ -122,7 +122,7 @@ const Seances = (() => {
   async function calculerResume(s) {
     const R = Traces.lire(await contenu(s.src), s.nom), c = Traces.chiffres(R.pts);
     const r = { v: VERSION_RESUME, taille: s.taille, nom: s.nom, type: R.type, nPos: R.pts.length, nSauts: R.sauts.length,
-      hMax: R.sauts.reduce((m, x) => Math.max(m, x.h || 0), 0), profil: R.profil, sportAuto: PROFIL_SPORT[R.profil] || FIT_SPORT[R.sportFIT] || null };
+      hMax: R.sauts.reduce((m, x) => Math.max(m, x.hInt ?? x.h ?? 0), 0) /* hauteur intégrée (celle du rejeu), pas la chute libre */, profil: R.profil, sportAuto: PROFIL_SPORT[R.profil] || FIT_SPORT[R.sportFIT] || null };
     if (c) Object.assign(r, c, { trace: Traces.alleger(R.pts), lieu: await lieuDe(R.pts[0].lat, R.pts[0].lon) });
     return r;
   }
