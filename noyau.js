@@ -209,7 +209,7 @@ function loadTile(x, y) {
   const sansDelai = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error('délai')), ms))]);
   const navigateur = () => Relief.pixels(zt.dossier, meta.zoom, k);
   const p = (APPLI && Natif.tuiles ? sansDelai(parNatif(), 8000).catch(e => navigateur().catch(e2 => { if (window.journalTuile) journalTuile(k, e.message + ' / réseau : ' + e2.message); throw e2; })) : navigateur())
-    .then(d => { if (zone === zt) tiles.set(k, d); }, () => { if (zone === zt) tiles.set(k, null); }); // zone changée pendant le chargement : on jette
+    .then(d => { if (zone === zt) { marquerRoches(d, mPerPx(lat2(k))); tiles.set(k, d); } }, () => { if (zone === zt) tiles.set(k, null); }); // zone changée pendant le chargement : on jette
   tiles.set(k, p);
   return p;
 }
@@ -221,6 +221,52 @@ function prechargerTuiles(lat, lon, rayon = 1500) {
   for (let tx = Math.floor((px - r) / 256); tx <= Math.floor((px + r) / 256); tx++)
     for (let ty = Math.floor((py - r) / 256); ty <= Math.floor((py + r) / 256); ty++) loadTile(tx, ty);
 }
+// Roche ou sable (14/12/2026) : le relief local des tuiles (G = max − min sur 3 × 3 m) dépasse 0,30 m sur les rides de
+// sable, les bords de baïnes et toute pente de plus de 10 % (fausses roches sur les plages de Crozon les 12 et 13/12).
+// On retire la pente : plan des moindres carrés des cotes sur 5 × 5 pixels (≈ 8 m), écart maximal au plan (« rugosité »).
+// Mesuré : sable 0,07 à 0,26 m (Crozon, Saint-Malo), roches 0,40 à 1,67 m. Roche si relief ≥ 0,30 m et : rugosité ≥ 0,30 m
+// (au pixel ou à un voisin), ou relief ≥ 0,70 m (dalle lisse mais marquée), ou pente ≥ 6 % (bord de banc, de chenal).
+// Résultat dans le canal B de la tuile (1 = roche), inutilisé jusque-là. Même règle : outils/rugosite.py (montre).
+const ROCHE_RELIEF = 0.30, ROCHE_RUG = 0.30, ROCHE_FORT = 0.70, ROCHE_PENTE = 0.06;
+const lat2 = k => { const y = (+k.split('/')[1] + 0.5) * 256; return Math.atan(Math.sinh(Math.PI * (1 - 2 * y / WORLD))) * 180 / Math.PI; };
+function marquerRoches(d, mpp) {
+  if (!d || !meta) return;
+  const N = 256, K = 2, rug = new Float32Array(N * N), pente = new Float32Array(N * N);
+  const z = i => { const R = d[i * 4]; return R >= 1 && R <= 231 ? meta.cote_min + (R - 1) * meta.pas_cote : null; };
+  const g = i => d[i * 4 + 1] * meta.pas_relief;
+  const besoin = new Uint8Array(N * N);                 // rugosité utile : pixels à relief ≥ 0,30 m et leurs voisins
+  for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) if (g(v * N + u) >= ROCHE_RELIEF - 1e-6 && z(v * N + u) != null)
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const x = u + i, y = v + j; if (x >= 0 && y >= 0 && x < N && y < N) besoin[y * N + x] = 1; }
+  for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) {
+    const c = v * N + u; if (!besoin[c] || z(c) == null) continue;
+    let n = 0, si = 0, sj = 0, sii = 0, sjj = 0, sij = 0, sz = 0, siz = 0, sjz = 0;
+    for (let j = -K; j <= K; j++) for (let i = -K; i <= K; i++) {
+      const x = u + i, y = v + j; if (x < 0 || y < 0 || x >= N || y >= N) continue;
+      const w = z(y * N + x); if (w == null) continue;
+      n++; si += i; sj += j; sii += i * i; sjj += j * j; sij += i * j; sz += w; siz += i * w; sjz += j * w;
+    }
+    if (n < 6) continue;
+    const det = (a, b, c2, d2, e, f, g2, h, k2) => a * (e * k2 - f * h) - b * (d2 * k2 - f * g2) + c2 * (d2 * h - e * g2);
+    const D = det(n, si, sj, si, sii, sij, sj, sij, sjj); if (Math.abs(D) < 1e-9) continue;
+    const a = det(sz, si, sj, siz, sii, sij, sjz, sij, sjj) / D, b = det(n, sz, sj, si, siz, sij, sj, sjz, sjj) / D,
+      cc = det(n, si, sz, si, sii, siz, sj, sij, sjz) / D;
+    let m = 0;
+    for (let j = -K; j <= K; j++) for (let i = -K; i <= K; i++) {
+      const x = u + i, y = v + j; if (x < 0 || y < 0 || x >= N || y >= N) continue;
+      const w = z(y * N + x); if (w != null) m = Math.max(m, Math.abs(w - (a + b * i + cc * j)));
+    }
+    rug[c] = m; pente[c] = Math.hypot(b, cc) / mpp;
+  }
+  for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) {
+    const c = v * N + u; let r = 0;
+    const rel = g(c);
+    if (rel >= ROCHE_RELIEF - 1e-6 && z(c) != null) {
+      let r3 = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const x = u + i, y = v + j; if (x >= 0 && y >= 0 && x < N && y < N) r3 = Math.max(r3, rug[y * N + x]); }
+      r = r3 >= ROCHE_RUG - 1e-6 || rel >= ROCHE_FORT - 1e-6 || pente[c] >= ROCHE_PENTE ? 1 : 0;
+    }
+    d[c * 4 + 2] = r;
+  }
+}
 // Fond au point, d'après les tuiles déjà chargées : { cote (m ZH), nature } ; nature : 'roche' (relief marqué),
 // 'lisse' (sable, vase), 'terre', 'profond' (plus profond que le relevé, cote -Infinity) ; null sans mesure
 function fondA(lat, lon) {
@@ -231,7 +277,7 @@ function fondA(lat, lon) {
   if (Rc === 255) return null;
   if (Rc === 0) return { cote: -Infinity, nature: 'profond' };
   if (Rc === 254) return { cote: 99, nature: 'terre' };
-  return { cote: meta.cote_min + (Rc - 1) * meta.pas_cote, nature: d[i + 1] * meta.pas_relief >= 0.30 ? 'roche' : 'lisse' };
+  return { cote: meta.cote_min + (Rc - 1) * meta.pas_cote, nature: d[i + 2] === 1 ? 'roche' : 'lisse' };
 }
 function coteA(lat, lon) { const f = fondA(lat, lon); return f ? f.cote : null; }
 const WORLD = 256 * 2 ** 16;
@@ -294,9 +340,9 @@ function analyser(pos, course, speed, W, opts) {
       for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) {
         const i = (v * 256 + u) * 4, Rc = d[i];
         if (Rc === 0 || Rc === 255) continue;
-        const rock = Rc === 254 || d[i + 1] * meta.pas_relief >= 0.30;
-        if (!rock && !smooth) continue;
+        const rock = Rc === 254 || d[i + 2] === 1;
         const cote = Rc === 254 ? 99 : meta.cote_min + (Rc - 1) * meta.pas_cote, eau = W - cote;
+        if (!rock && !smooth) continue;
         const lvl = eau < 0 ? 3 : eau < seuil ? 2 : eau < seuil + 1 ? 1 : 0;
         if (!lvl) continue;
         const dx = (tx * 256 + u + 0.5 - px) * mpp, dy = (ty * 256 + v + 0.5 - py) * mpp, dist = Math.hypot(dx, dy);

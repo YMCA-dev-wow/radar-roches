@@ -8,7 +8,7 @@ const Seances = (() => {
   const APPLI_S = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   let nj = null;
   const NJ = () => nj || (nj = (typeof Natif !== 'undefined' && Natif && Natif.journal) || window.Capacitor.registerPlugin('Journal'));
-  const VERSION_RESUME = 3; // à augmenter quand le calcul des chiffres change (résumés recalculés)
+  const VERSION_RESUME = 4; // à augmenter quand le calcul des chiffres change (résumés recalculés)
 
   // ---------- préférences et réglages (localStorage) ----------
   const lireLS = (k, d) => { try { const v = localStorage.getItem('radar.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
@@ -111,12 +111,14 @@ const Seances = (() => {
   // ---------- résumés ----------
   let zonesP = null;
   const zones = () => zonesP || (zonesP = fetch('donnees/zones.json').then(r => r.json()).catch(() => []));
-  // lieu : port de la zone le plus proche en longitude du départ
+  // lieu : port de la zone le plus proche du départ (à vol d'oiseau ; en longitude jusqu'au 14/12/2026 : juste sur la côte
+  // nord, faux en rade de Brest où les ports sont étagés nord-sud, Kerloc'h affiché « Le Dellec »)
   async function lieuDe(lat, lon) {
     const zs = await zones(); let z = null, bd = Infinity;
     for (const c of zs) { const [a, b, cc, d] = c.bornes, dd = Math.max(0, a - lat, lat - cc) + Math.max(0, b - lon, lon - d); if (dd < bd) { bd = dd; z = c; } }
     if (!z || bd > 0.2) return '';
-    let p = null, pd = Infinity; for (const q of z.ports || []) if (Math.abs(q.lon - lon) < pd) { pd = Math.abs(q.lon - lon); p = q; }
+    const kx = Math.cos(lat * Math.PI / 180);
+    let p = null, pd = Infinity; for (const q of z.ports || []) { const dq = Math.hypot((q.lon - lon) * kx, q.lat == null ? 0 : q.lat - lat); /* ports de Saint-Malo : longitude seule */ if (dq < pd) { pd = dq; p = q; } }
     return p ? p.nom : z.nom;
   }
   async function calculerResume(s) {

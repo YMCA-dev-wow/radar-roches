@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 81,
+      "date": "2026-12-14",
+      "titre": "Moins de fausses roches sur le sable",
+      "points": [
+        "Les rides de sable et les bords de trous d'eau ne sont plus pris pour des roches : la pente du fond est retirée avant de mesurer le relief. Sur deux séances sur les plages de Crozon, les alertes passent de 68 à 4 et de 23 à 5 ; les roches de Saint-Malo sont toutes gardées.",
+        "Les bords de bancs et de chenaux en pente restent signalés.",
+        "Le lieu d'une séance est le port le plus proche à vol d'oiseau (une séance à Crozon n'est plus rangée au Dellec)."
+      ]
+    },
+    {
       "id": 80,
       "date": "2026-12-11",
       "titre": "Plus d'alertes à terre",
