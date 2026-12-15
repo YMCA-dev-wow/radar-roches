@@ -2,6 +2,14 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 83,
+      "date": "2026-12-15",
+      "titre": "Récap : contacts avec tes roches",
+      "points": [
+        "Les contacts possibles du récap de l'année tiennent compte de Mes roches et des jeux partagés téléchargés, pas seulement du relevé. Une roche absente des cartes et du lidar, comme la roche Duhayon à Lancieux, compte dès qu'elle est ajoutée, y compris pour les séances passées."
+      ]
+    },
+    {
       "id": 82,
       "date": "2026-12-15",
       "titre": "Ton année sur l'eau",

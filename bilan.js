@@ -9,6 +9,10 @@ const Bilan = (() => {
   // ---------- réglages du rejeu par défaut (repris du journal quand il les donne) ----------
   const DEFAUT = { seuil: 2, vmin: 8, antic: 7, coneAlerte: 50, conePre: 10, coneVeille: 110, preAlerte: true, veille: false, smooth: false };
   const mesRoches = (() => { try { return JSON.parse(localStorage.getItem('radar.roches')) || []; } catch { return []; } })();
+  // « Mes roches » (saisies ou jeux partagés téléchargés) comptent comme le relevé ; leur empreinte invalide les bilans
+  // gardés quand la liste change (une roche ajoutée après la séance compte aussi : ex. roche Duhayon, sondée le 20/07/2026)
+  const rochesUtiles = mesRoches.filter(f => !f.test);
+  const SIG_ROCHES = (() => { let h = 0; const t = JSON.stringify(rochesUtiles); for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return rochesUtiles.length + ':' + h; })();
 
   // Contact possible (règle validée le 15/12/2026 sur le choc du Sillon du 30/11/2025) : à 12 km/h au moins, la vitesse
   // tombe de moitié en 6 s au plus, une roche est sous moins de 2 m d'eau à 10 m au plus de la trace, et le rider a encore
@@ -35,10 +39,18 @@ const Bilan = (() => {
     }
     return seg;
   }
-  // eau minimale (m) au-dessus des roches (relief marqué ou terre) à moins de R m du point, d'après les tuiles chargées
+  // eau minimale (m) au-dessus des roches (relief marqué ou terre des tuiles chargées, et mes roches) à moins de R m du point
   function eauRoche(p, R) {
-    const [x0, y0] = toPx(p.lat, p.lon), m = mPerPx(p.lat), r = Math.ceil(R / m);
     let best = Infinity;
+    const kx = 111320 * Math.cos(p.lat * Math.PI / 180), ky = 110540;
+    for (const f of rochesUtiles) {
+      let d;
+      if (f.kind === 'point') d = Math.max(0, Math.hypot((f.lon - p.lon) * kx, (f.lat - p.lat) * ky) - (f.r || 0));
+      else if (f.ring) d = nearestOnPoly(f.ring.map(([la, lo]) => [(lo - p.lon) * kx, -(la - p.lat) * ky])).d;
+      else continue;
+      if (d <= R) best = Math.min(best, p.W - (f.z ?? 0));
+    }
+    const [x0, y0] = toPx(p.lat, p.lon), m = mPerPx(p.lat), r = Math.ceil(R / m);
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
       if ((dx * dx + dy * dy) * m * m > R * R) continue;
       const x = x0 + dx, y = y0 + dy, d = tiles.get(Math.floor(x / 256) + '/' + Math.floor(y / 256));
@@ -130,11 +142,11 @@ const Bilan = (() => {
   async function source(s) {
     const k = 'bilan:' + s.src, c = await Seances.cacheLire(k);
     // marée prédite faute de réseau : recalculé avec la marée mesurée quand le réseau revient (au plus une fois par heure)
-    if (c && c.v === VERSION && c.taille === s.taille && !(c.maree === 'predite' && navigator.onLine && Date.now() - (c.calcule || 0) > 3600e3)) return c;
+    if (c && c.v === VERSION && c.taille === s.taille && c.roches === SIG_ROCHES && !(c.maree === 'predite' && navigator.onLine && Date.now() - (c.calcule || 0) > 3600e3)) return c;
     await pret;
     const R = Traces.lire(await Seances.contenu(s.src), s.nom);
     const pts = Traces.completer(R.pts.slice().sort((a, b) => a.t - b.t));
-    const b = { v: VERSION, taille: s.taille, calcule: Date.now(), sauts: [], evites: [], contacts: [] };
+    const b = { v: VERSION, taille: s.taille, roches: SIG_ROCHES, calcule: Date.now(), sauts: [], evites: [], contacts: [] };
     if (pts.length >= 30) {
       b.sauts = Traces.sautsVol(R.sauts || [], pts).map(x => ({ t: x.t, vol: Math.round(x.vol * 100) / 100, d: x.d == null ? null : Math.round(x.d * 10) / 10, h: x.h }));
       Object.assign(b, await securite(pts, R.reglages));
