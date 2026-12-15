@@ -214,18 +214,24 @@ const Annee = (() => {
   const dU = (m, n = 0) => { const x = S.dist(m, n); return [x.n, x.u]; };
   const article = nom => { const n = nom.split(',')[0].toLowerCase(); return (/^[aeiouyéh]/.test(n) ? "l'" : 'le ') + n; };
 
+  // équivalences de la distance totale : aller de référence selon la zone, part d'une traversée Brest – New York
+  function equivalence(C) {
+    const km = C.dist / 1000, x = km / C.ref[1], ny = km / BREST_NY * 100;
+    const xr = x < 10 ? Math.round(x * 10) / 10 : Math.round(x); // accord sur la valeur affichée (1,96 → « 2,0 allers »)
+    return { x, ny, xT: S.fr(x, x < 10 ? 1 : 0), nyT: S.fr(ny, ny < 10 ? 1 : 0), aller: xr >= 2 ? 'allers' : 'aller' };
+  }
   function ecrans(C, meteo) {
     const E = [];
     // 1. volume
     {
       const [dn, du] = dU(C.dist), [ln, lu] = dU(C.loin.dist, 1), km = C.dist / 1000, x = km / C.ref[1];
       const acc = C.n >= 40 ? 'Une saison bien remplie.' : C.n >= 20 ? 'Une belle saison.' : C.n >= 8 ? 'De belles sorties.' : 'Chaque séance compte.';
-      const eq = x >= 1 ? `<b>${S.fr(x, x < 10 ? 1 : 0)} ${x < 2 ? 'aller' : 'allers'}</b> ${esc(C.ref[0])}` : `<b>${Math.round(x * 100)} %</b> d'un ${esc(C.ref[0])}`;
+      const eq = x >= 1 ? `<b>${equivalence(C).xT} ${equivalence(C).aller}</b> ${esc(C.ref[0])}` : `<b>${Math.round(x * 100)} %</b> d'un ${esc(C.ref[0])}`;
       E.push({ k: 'Sur l\'eau', h: `<p class="anTitre">${acc}</p><div class="anGeant">${C.n}<small>séance${C.n > 1 ? 's' : ''}</small></div>
         <div class="anGrille">${tuile(hm(C.duree), '', 'sur l\'eau')}${tuile(dn, du, 'parcourus')}${tuile(hm(C.moy), '', 'par séance en moyenne')}
         ${tuile(hm(C.longue.duree), '', 'la plus longue · ' + dateC(C.longue.t0), 'anLien" data-s="' + esc(C.longue.id))}
         ${tuile(ln, lu, 'la plus grande distance · ' + esc(C.loin.lieu || '') + ', ' + dateC(C.loin.t0), 'anL2 anLien" data-s="' + esc(C.loin.id))}</div>
-        <div class="anT anEq"><span>C'est</span> ${eq}<span>,</span><br><span>et</span> <b>${S.fr(km / BREST_NY * 100, km / BREST_NY < 0.1 ? 1 : 0)} %</b> <span>d'une traversée Brest – New York.</span></div>` });
+        <div class="anT anEq"><span>C'est</span> ${eq}<span>,</span><br><span>et</span> <b>${equivalence(C).nyT} %</b> <span>d'une traversée Brest – New York.</span></div>` });
     }
     // 2. sports
     {
@@ -268,11 +274,11 @@ const Annee = (() => {
     // 5. sauts (masqué sans saut)
     if (C.nSauts > 0 && C.hMax && C.hMax.hMax > 0) {
       const hM = C.hMax, [dan, dau] = C.dAir < 1000 ? [Math.round(C.dAir), 'm'] : dU(C.dAir, C.dAir < 10000 ? 1 : 0);
-      E.push({ k: 'En l\'air', h: `<p class="anTitre">${C.nSauts} saut${C.nSauts > 1 ? 's' : ''},<br>${ms2(C.tAir)} hors de l'eau.</p>
+      E.push({ k: 'En l\'air', h: `<p class="anTitre">${C.nSauts} saut${C.nSauts > 1 ? 's' : ''},<br>${ms2(C.tAir)} hors de l'eau au total.</p>
         <svg viewBox="0 0 300 110" class="anSvg"><line x1="0" y1="100" x2="300" y2="100" stroke="#14403f"/><path d="M20,100 Q150,-20 280,100" fill="none" stroke="#5ee6d6" stroke-width="2.5" stroke-dasharray="5 5"/>
         <line x1="150" y1="40" x2="150" y2="100" stroke="#7fb8b2" stroke-dasharray="2 3"/><text x="158" y="72" fill="#d6f3f1" font-size="15" font-weight="700">${S.fr(hM.hMax, 1)} m</text>
         <text x="150" y="96" fill="#7fb8b2" font-size="10" text-anchor="middle">plus haut saut · ${esc(nomSport(hM.sport))}, ${dateC(hM.t0)}</text></svg>
-        <div class="anGrille">${tuile(dan, dau, 'parcourus en l\'air')}${tuile(ms2(C.tAir), '', 'de temps en l\'air')}
+        <div class="anGrille">${tuile(dan, dau, 'parcourus en l\'air, cumulés sur tous les sauts')}${tuile(ms2(C.tAir), '', 'de temps en l\'air, cumulé sur tous les sauts')}
         ${C.sautLong ? tuile(Math.round(C.sautLong.d), 'm', 'saut le plus long · ' + dateC(C.sautLong.t), 'anLien" data-s="' + esc(C.sautLong.s.id)) : ''}
         ${tuile(C.plusSautee.nSauts, '', 'sauts dans la séance du ' + dateC(C.plusSautee.t0), 'anLien" data-s="' + esc(C.plusSautee.id))}</div>` });
     }
@@ -291,7 +297,7 @@ const Annee = (() => {
       E.push({ k: 'Le radar veillait', carte: 'securite', h: `<div class="anGeant">${nE}<small>caillou${nE > 1 ? 'x' : ''} évité${nE > 1 ? 's' : ''}</small></div>
         <div class="anNote" style="margin-top:-8px">Roches signalées par une pré-alerte ou une alerte, sans passage dessus (une fois par séance).</div>
         <div class="anCarte"><canvas></canvas>${C.groupes.length > 1 ? `<div class="anChips">${C.groupes.map((g, i) => `<button data-g="${i}" class="${i ? '' : 'on'}">${esc(g.nom.split(', ')[0])}</button>`).join('')}</div>` : ''}</div>
-        ${nC ? C.contacts.map(c => `<div class="anT anContact anLien" data-s="${esc(c.s.id)}" data-t="${c.t}"><b>${nC === 1 ? '1<small>contact possible</small>' : 'Contact possible'}</b>
+        ${nC ? `<div class="anGeant anNbC">${nC}<small>contact${nC > 1 ? 's' : ''} possible${nC > 1 ? 's' : ''}</small></div>` + C.contacts.map(c => `<div class="anT anContact anLien" data-s="${esc(c.s.id)}" data-t="${c.t}"><b style="font-size:15px">Contact possible</b>
           <span>${esc(c.s.lieu || nomSport(c.s.sport))}, ${dateC(c.t)} ${new Date(c.t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} · ${vU(c.v0)[0]} → ${vU(c.v1)[0]} ${vU(c.v0)[1]} en ${Math.round(c.dt / 1000)} s, roche sous ${S.fr(Math.max(0, c.eau), 1)} m d'eau à moins de 10 m. <span class="anBadge">estimé</span></span></div>`).join('')
           : '<div class="anT"><b style="font-size:17px">Aucun contact repéré</b><span>Pas de fort ralentissement près d\'une roche cette année.</span></div>'}` });
     }
@@ -329,11 +335,15 @@ const Annee = (() => {
       g.fillStyle = '#d6f3f1'; g.font = '800 96px system-ui'; g.fillText(String(v), 70 + i * 330, 790);
       g.fillStyle = '#7fb8b2'; g.font = '32px system-ui'; g.fillText(l, 74 + i * 330, 840);
     });
-    g.strokeStyle = '#14403f'; g.lineWidth = 3; g.beginPath(); g.moveTo(70, 890); g.lineTo(1010, 890); g.stroke();
+    // équivalence de la distance (comme le premier écran), réduite pour tenir sur la largeur
+    const q = equivalence(C), eqT = (q.x >= 1 ? `≈ ${q.xT} ${q.aller} ${C.ref[0]}` : `≈ ${Math.round(q.x * 100)} % d'un ${C.ref[0]}`) + ` · ${q.nyT} % de Brest – New York`;
+    let fs = 32; do { g.font = `${fs}px system-ui`; fs -= 1; } while (g.measureText(eqT).width > 940 && fs > 18);
+    g.fillStyle = '#9ff3e9'; g.fillText(eqT, 70, 895);
+    g.strokeStyle = '#14403f'; g.lineWidth = 3; g.beginPath(); g.moveTo(70, 930); g.lineTo(1010, 930); g.stroke();
     const items = [['Sport n° 1', nomSport(C.sports[0].id)], ['Spot favori', C.lieux[0].nom], ['Vitesse max', vU(C.vOk(C.rec.v2s, 'v2s')).join(' ')],
-      ['Plus haut saut', C.hMax && C.hMax.hMax > 0 ? S.fr(C.hMax.hMax, 1) + ' m' : '–'], ['Cailloux évités', String(C.evites.length)], ['Séance la plus froide', froid != null ? S.fr(froid, 0) + ' °C' : '–']];
+      ['Plus haut saut', C.hMax && C.hMax.hMax > 0 ? S.fr(C.hMax.hMax, 1) + ' m' : '–'], ['Cailloux évités / contacts', C.evites.length + ' / ' + C.contacts.length], ['Séance la plus froide', froid != null ? S.fr(froid, 0) + ' °C' : '–']];
     items.forEach(([l, v], i) => {
-      const x = 70 + (i % 2) * 480, y = 960 + Math.floor(i / 2) * 120;
+      const x = 70 + (i % 2) * 480, y = 995 + Math.floor(i / 2) * 115;
       g.fillStyle = '#7fb8b2'; g.font = '30px system-ui'; g.fillText(l, x, y);
       g.fillStyle = '#d6f3f1'; g.font = '700 44px system-ui'; g.fillText(String(v).slice(0, 22), x, y + 52);
     });
@@ -476,6 +486,7 @@ const Annee = (() => {
   .anChips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
   .anChips button { font-size: 12px; padding: 4px 10px; border-radius: 20px; } .anChips button.on { color: var(--ac); border-color: var(--ac); }
   .anContact { border-color: #5a2a26; } .anContact b { color: #ff6b60; }
+  .anNbC { font-size: 44px; color: #ff6b60; margin: 14px 0 8px; } .anNbC small { color: #ff9a92; }
   .anPostale { width: 100%; height: auto; border-radius: 18px; border: 1px solid var(--ln2); }
   .anCorps > button { width: 100%; justify-content: center; }
   .anPied { display: flex; justify-content: space-between; padding: 8px 20px 14px; font-size: 11px; color: #4f7f7a; }`;

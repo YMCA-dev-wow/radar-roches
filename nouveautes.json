@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 87,
+      "date": "2026-12-15",
+      "titre": "Récap : écran de fin plus complet",
+      "points": [
+        "Image à partager : équivalence de la distance totale (allers vers Jersey ou l'île de la zone, part d'une traversée Brest – New York) et rapport cailloux évités / contacts.",
+        "Sauts : temps et distance en l'air indiqués comme cumulés sur tous les sauts.",
+        "Écran du radar : nombre de contacts possibles affiché avant leur détail."
+      ]
+    },
+    {
       "id": 86,
       "date": "2026-12-15",
       "titre": "Récap : partage de l'image plus rapide",
