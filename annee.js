@@ -387,9 +387,20 @@ const Annee = (() => {
       if (e.postale) {
         const cv = corps.querySelector('.anPostale'); await postale(cv, C, froid);
         corps.querySelector('.anRevoir').onclick = ev => { ev.stopPropagation(); aller(0); };
-        corps.querySelector('.anPartager').onclick = ev => {
-          ev.stopPropagation();
-          cv.toBlob(async b => { try { await S.exporter('radar-roches-' + C.an + '.png', await b.arrayBuffer(), 'image/png'); } catch (er) { alert('Partage impossible : ' + er.message); } }, 'image/png');
+        // Image préparée dès l'affichage, en JPEG (7 fois plus léger que le PNG), à partir d'une copie du canvas : sur
+        // téléphone (Pixel, 15/12/2026), toBlob du canvas affiché prend 3 à 4 s, celui d'une copie 0,2 s.
+        const image = new Promise((ok, ko) => {
+          const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0);
+          c.toBlob(b => b ? ok(b) : ko(new Error('image vide')), 'image/jpeg', 0.92);
+        });
+        image.catch(() => {});
+        const bp = corps.querySelector('.anPartager');
+        bp.onclick = async ev => {
+          ev.stopPropagation(); if (bp.disabled) return;
+          const txt = bp.textContent; bp.disabled = true; bp.textContent = 'Préparation de l\'image…';
+          try { await S.exporter('radar-roches-' + C.an + '.jpg', await (await image).arrayBuffer(), 'image/jpeg'); }
+          catch (er) { alert('Partage impossible : ' + er.message); }
+          finally { bp.disabled = false; bp.textContent = txt; }
         };
       }
     };

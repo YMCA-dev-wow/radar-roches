@@ -2,6 +2,15 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 86,
+      "date": "2026-12-15",
+      "titre": "Récap : partage de l'image plus rapide",
+      "points": [
+        "L'image du récap est préparée dès l'affichage du dernier écran : le menu de partage s'ouvre presque aussitôt (au lieu d'une vingtaine de secondes).",
+        "Image en JPEG, 7 fois plus légère, plus rapide à envoyer."
+      ]
+    },
+    {
       "id": 85,
       "date": "2026-12-15",
       "titre": "Récap : préparation débloquée",
