@@ -191,7 +191,7 @@ const Seances = (() => {
     for (const src of s.sources) {
       if (src.startsWith('j:')) { try { await NJ().supprimer({ nom: src.slice(2) }); } catch {} m.supprimes.push(src); }
       else if (src.startsWith('f:')) { try { await idbDel('fichiers', src.slice(2)); } catch {} }
-      try { await idbDel('resumes', src); } catch {}
+      try { await idbDel('resumes', src); await idbDel('resumes', 'bilan:' + src); } catch {}
     }
     delete m.groupes[s.id]; delete m.seances[s.id];
     m.supprimes = [...new Set(m.supprimes)].slice(-500);
@@ -211,10 +211,14 @@ const Seances = (() => {
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
 
+  // cache des chiffres du récap de l'année (bilan.js) : clés « bilan:<source> » et « meteo:<séance> » du magasin des résumés
+  const cacheLire = k => idbGet('resumes', k).catch(() => null);
+  const cacheEcrire = (k, v) => idbPut('resumes', k, v).catch(() => {});
+
   // titre lisible d'une séance
   const titre = s => (sport(s.sport) || {}).nom || 'Séance';
   const couleur = s => (sport(s.sport) || {}).c || '#8a9aa0';
 
   return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, vit, dist, duree, fr, sports, setSports, sport, SPORTS_DEFAUT, PALETTE,
-    liste, seance, contenu, nomSource, cote, ajouterFichier, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources };
+    liste, seance, contenu, nomSource, cote, ajouterFichier, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
 })();

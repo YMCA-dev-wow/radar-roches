@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 82,
+      "date": "2026-12-15",
+      "titre": "Ton année sur l'eau",
+      "points": [
+        "Nouveau récap de l'année dans Séances → Récap : séances, heures, distance, sports, régularité, records, sauts (temps et distance en l'air), spots, cailloux évités, contacts possibles avec une roche et météo. Les écrans défilent d'un appui ; le dernier se partage en image.",
+        "Les chiffres de chaque séance sont calculés une fois, en tâche de fond, à l'ouverture de Séances : la première fois, compter quelques secondes par séance.",
+        "Contact possible : fort ralentissement (vitesse divisée par deux en 6 s, à partir de 12 km/h) à moins de 10 m d'une roche sous moins de 2 m d'eau. C'est une estimation."
+      ]
+    },
+    {
       "id": 81,
       "date": "2026-12-14",
       "titre": "Moins de fausses roches sur le sable",

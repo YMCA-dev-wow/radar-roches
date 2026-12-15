@@ -148,6 +148,7 @@
   </section>
 
   <section id="vRecap" hidden>
+    <div id="anBan"></div>
     <details class="filtres" id="rFiltres"><summary id="rResume">Filtres</summary>
       <div class="chipsSport" id="rSports"></div>
       <div class="grilleF">
@@ -172,6 +173,7 @@
 <script src="seances.js"></script>
 <script src="vent.js"></script>
 <script src="fonds.js"></script>
+<script src="annee.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -503,6 +505,7 @@ function cleGroupe(s, g) {
 }
 function rendreRecap() {
   S.setPref('recap', rf);
+  Annee.banniere($('anBan'), toutes, ouvrirSeance);
   document.querySelectorAll('.uD').forEach(e => e.textContent = S.unites().d === 'mi' ? 'milles nautiques' : 'km');
   $('rSports').innerHTML = '';
   for (const sp of S.sports()) {
@@ -555,7 +558,9 @@ async function charger() {
   catch (e) { $('chargement').textContent = 'Lecture impossible : ' + e.message; return; }
   $('chargement').hidden = true;
   changerVue(vue);
-  ventsManquants();
+  const vents = ventsManquants();
+  // récap de l'année : chiffres des nouvelles séances calculés en tâche de fond (une fois par séance), météo après le vent
+  Annee.preparerFond(toutes, () => { if (vue === 'recap') Annee.banniere($('anBan'), toutes, ouvrirSeance); }, vents);
 }
 if ('serviceWorker' in navigator && !S.APPLI) navigator.serviceWorker.register('sw.js').catch(() => {});
 charger();

@@ -207,6 +207,46 @@ const Traces = (() => {
     return r;
   }
 
+  // ---------- sauts : temps de vol et distance (rejeu et récap de l'année) ----------
+  // Règles kite (24/11/2026) : le décollage retenu est la plus forte traction des 4 s d'avant, parfois une rafale ou un choc
+  // 1 à 2 s avant le vrai départ. On le recule au début de la montée (dernier instant à moins de 10 % de la hauteur avant le
+  // sommet du profil intégré) ; l'appli le fait elle-même depuis la construction 111 (champ « montee »).
+  function rognerKite(s) {
+    const c = s.courbeV; if (s.regle !== 'kite' || s.montee || !c || c.length < 10) return s;
+    const hz = s.hz || 50, av = s.avant ?? 2, i0 = Math.round(av * hz), i1 = Math.min(c.length - 1, i0 + Math.round(s.vol * hz)), dt = 1 / hz;
+    if (i1 - i0 < 5) return s;
+    const z = [0]; let vz = 0, zz = 0;
+    for (let i = i0 + 1; i <= i1; i++) { vz += 9.81 * (c[i] - 1) * dt; zz += vz * dt; z.push(zz); }
+    const v0 = -z[z.length - 1] / ((i1 - i0) * dt), p = z.map((v, k) => v + v0 * k * dt), h = Math.max(...p);
+    let k = p.indexOf(h); while (k > 0 && p[k] > 0.1 * h) k--;
+    if (h <= 0 || k <= 0) return s;
+    const vol = s.vol - k * dt;
+    return { ...s, avant: av + k * dt, vol, h: Math.round(9.81 * vol * vol / 8 * 10) / 10 };
+  }
+  // vitesse interpolée à l'instant t (points triés)
+  function vA(pts, t) {
+    let lo = 0, hi = pts.length - 1;
+    if (t <= pts[0].t) return pts[0].v; if (t >= pts[hi].t) return pts[hi].v;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (pts[m].t <= t) lo = m; else hi = m; }
+    const a = pts[lo], b = pts[hi]; return a.v + (t - a.t) / (b.t - a.t) * (b.v - a.v);
+  }
+  // Distance d'un saut : vitesse GPS moyenne pendant le vol × temps de vol (au moins une position dans le vol ou juste autour).
+  // « Vitesse d'approche (max des 1,5 s d'avant) × temps de vol » comptait trop long ; le chemin GPS (positions lissées par la
+  // montre, parfois manquantes) trop court : 28/11, 3 à 6 m alors que la vitesse reste à 22-25 km/h jusqu'à la réception.
+  function distVol(pts, t0, t1) {
+    if (!pts.some(q => q.t > t0 - 1000 && q.t < t1 + 1000)) return null;
+    let sv = 0, n = 0; for (let t = t0; t <= t1; t += 250) { sv += vA(pts, t); n++; }
+    return n ? sv / n * (t1 - t0) / 1000 : null;
+  }
+  // Sauts retenus d'une trace, avec temps de vol (s) et distance (m) : [{ t, vol, d, h }]
+  function sautsVol(sauts, pts) {
+    if (!pts.length) return [];
+    return sauts.filter(s => s.vol > 0 && s.h > 0).map(rognerKite).map(s => {
+      const t0 = s.t - s.vol * 1000, v = s.vNat ?? Math.max(vA(pts, t0 - 1500), vA(pts, t0 - 500));
+      return { t: s.t, vol: s.vol, h: s.hInt ?? s.h, d: s.dNat ?? distVol(pts, t0, s.t) ?? v * s.vol };
+    });
+  }
+
   // Export GPX (trace horodatée)
   function gpx(pts, nom) {
     const esc = s => String(s).replace(/[<&>"]/g, c => ({ '<': '&lt;', '&': '&amp;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -216,5 +256,5 @@ const Traces = (() => {
       + '\n</trkseg></trk>\n</gpx>\n';
   }
 
-  return { lire, completer, chiffres, alleger, gpx, pompage, distM };
+  return { lire, completer, chiffres, alleger, gpx, pompage, distM, rognerKite, distVol, sautsVol };
 })();

@@ -809,14 +809,8 @@ function ptA(t) { // position et vitesse interpolées à l'instant t (recherche 
   const a = pts[lo], b = pts[hi], f = (t - a.t) / (b.t - a.t);
   return { lat: a.lat + f * (b.lat - a.lat), lon: a.lon + f * (b.lon - a.lon), v: a.v + f * (b.v - a.v), cap: a.cap };
 }
-// Distance d'un saut : vitesse GPS moyenne pendant le vol × temps de vol (au moins une position dans le vol ou juste autour).
-// « Vitesse d'approche (max des 1,5 s d'avant) × temps de vol » comptait trop long ; le chemin GPS (positions lissées par la
-// montre, parfois manquantes) trop court : 28/11, 3 à 6 m alors que la vitesse reste à 22-25 km/h jusqu'à la réception.
-function distVol(t0, t1) {
-  if (!pts.some(q => q.t > t0 - 1000 && q.t < t1 + 1000)) return null;
-  let sv = 0, n = 0; for (let t = t0; t <= t1; t += 250) { sv += ptA(t).v; n++; }
-  return n ? sv / n * (t1 - t0) / 1000 : null;
-}
+// distance d'un saut : règle commune (traces.js)
+const distVol = (t0, t1) => Traces.distVol(pts, t0, t1);
 function preparerSauts() {
   sautsLayer.clearLayers(); sautSel = null; sautsTous = false;
   sauts = sautsJournal.filter(s => s.vol > 0 && s.h > 0).sort((a, b) => a.t - b.t).map(rognerKite).map((s, i) => {
@@ -863,21 +857,7 @@ function courbesMontre(s) {
 //    et à la réception ; a = composante verticale si connue, sinon norme (qui compte toute force comme portante : hauteur basse) ;
 //  - sinon, avec l'accélération moyenne en vol (montre) : h = (1 − a_moy)·g·t²/8 ;
 //  - sinon : chute libre g·t²/8.
-// Règles kite (24/11/2026) : le décollage retenu est la plus forte traction des 4 s d'avant, parfois une rafale ou un choc
-// 1 à 2 s avant le vrai départ. On le recule au début de la montée (dernier instant à moins de 10 % de la hauteur avant le
-// sommet du profil intégré) ; l'appli le fait elle-même depuis la construction 111 (champ « montee »).
-function rognerKite(s) {
-  const c = s.courbeV; if (s.regle !== 'kite' || s.montee || !c || c.length < 10) return s;
-  const hz = s.hz || 50, av = s.avant ?? 2, i0 = Math.round(av * hz), i1 = Math.min(c.length - 1, i0 + Math.round(s.vol * hz)), dt = 1 / hz;
-  if (i1 - i0 < 5) return s;
-  const z = [0]; let vz = 0, zz = 0;
-  for (let i = i0 + 1; i <= i1; i++) { vz += 9.81 * (c[i] - 1) * dt; zz += vz * dt; z.push(zz); }
-  const v0 = -z[z.length - 1] / ((i1 - i0) * dt), p = z.map((v, k) => v + v0 * k * dt), h = Math.max(...p);
-  let k = p.indexOf(h); while (k > 0 && p[k] > 0.1 * h) k--;
-  if (h <= 0 || k <= 0) return s;
-  const vol = s.vol - k * dt;
-  return { ...s, avant: av + k * dt, vol, h: Math.round(9.81 * vol * vol / 8 * 10) / 10 };
-}
+const rognerKite = Traces.rognerKite; // règle commune (traces.js)
 // Règle wing « pop → réception » (appli, 28/11/2026) : double intégration de 0,5 s avant le pop à 0,4 s après la réception,
 // biais c0 + c1·t retiré pour que vitesse ET hauteur soient nulles aux deux bouts (comme hInt calculé par l'appli)
 function hauteurPop(s, c, hz) {

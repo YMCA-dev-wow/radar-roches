@@ -1,0 +1,220 @@
+// Chiffres du récap de l'année calculés une fois par source (journal ou fichier) et gardés : sauts (temps et distance en
+// l'air), cailloux évités, contacts possibles ; et la météo de chaque séance (Open-Meteo, position arrondie à ~1 km).
+// Tourne dans bilan.html (page cachée chargée par seances.html) : le moteur du radar (noyau.js) y a ses propres variables.
+'use strict';
+const Bilan = (() => {
+  const VERSION = 2; // à augmenter quand une règle change (bilans recalculés)
+  const pret = chargerDonnees();
+
+  // ---------- réglages du rejeu par défaut (repris du journal quand il les donne) ----------
+  const DEFAUT = { seuil: 2, vmin: 8, antic: 7, coneAlerte: 50, conePre: 10, coneVeille: 110, preAlerte: true, veille: false, smooth: false };
+  const mesRoches = (() => { try { return JSON.parse(localStorage.getItem('radar.roches')) || []; } catch { return []; } })();
+
+  // Contact possible (règle validée le 15/12/2026 sur le choc du Sillon du 30/11/2025) : à 12 km/h au moins, la vitesse
+  // tombe de moitié en 6 s au plus, une roche est sous moins de 2 m d'eau à 10 m au plus de la trace, et le rider a encore
+  // 0,5 m d'eau sous lui (sinon c'est une arrivée sur la plage). La vague qui découvre la roche n'est pas connue : 2 m et non 1.
+  const C_VMIN = 12 / 3.6, C_RATIO = 0.5, C_FEN = 6000, C_EAU = 2, C_RAYON = 10, C_EAU_RIDER = 0.5;
+  // cailloux évités : roches signalées (pré-alerte ou alerte) regroupées à 30 m près ; celles d'un contact ne comptent pas
+  const GROUPE_M = 30;
+
+  const distM = (a, b) => Math.hypot(b.lat - a.lat, (b.lon - a.lon) * Math.cos((a.lat + b.lat) / 2 * Math.PI / 180)) * 111195;
+  const pause = () => new Promise(r => setTimeout(r, 0));
+
+  // zones traversées par la trace (comme le rejeu) : [{ z, i0, i1 }]
+  function zonesTrace(pts) {
+    const couvre = (z, x, y) => { const T = tuilesZone(z); if (!T) return false; for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) if (T.has((x + dx) + '/' + (y + dy))) return true; return false; };
+    const seg = []; let zc = null;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      if (!zc || i % 10 === 0) {
+        const [px, py] = toPx(p.lat, p.lon), x = Math.floor(px / 256), y = Math.floor(py / 256);
+        if (!zc) zc = zonePour(p.lat, p.lon);
+        else if (!couvre(zc, x, y)) { const z = zonePour(p.lat, p.lon); if (z && couvre(z, x, y)) zc = z; }
+      }
+      if (!seg.length || seg[seg.length - 1].z !== zc) seg.push({ z: zc, i0: i, i1: i }); else seg[seg.length - 1].i1 = i;
+    }
+    return seg;
+  }
+  // eau minimale (m) au-dessus des roches (relief marqué ou terre) à moins de R m du point, d'après les tuiles chargées
+  function eauRoche(p, R) {
+    const [x0, y0] = toPx(p.lat, p.lon), m = mPerPx(p.lat), r = Math.ceil(R / m);
+    let best = Infinity;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if ((dx * dx + dy * dy) * m * m > R * R) continue;
+      const x = x0 + dx, y = y0 + dy, d = tiles.get(Math.floor(x / 256) + '/' + Math.floor(y / 256));
+      if (!d || d instanceof Promise) continue;
+      const i = (Math.floor(y % 256) * 256 + Math.floor(x % 256)) * 4, Rc = d[i];
+      if (Rc === 0 || Rc === 255) continue;
+      if (Rc !== 254 && d[i + 2] !== 1) continue;
+      const e = p.W - (Rc === 254 ? 99 : meta.cote_min + (Rc - 1) * meta.pas_cote);
+      if (e < best) best = e;
+    }
+    return best;
+  }
+
+  // Marée mesurée de la zone active sur [a, b] (marégraphes REFMAR, comme le rejeu) : fonction (marégraphe, t) -> hauteur,
+  // ou null sans réseau (prédiction). Un marégraphe sans mesure reprend sa prédiction corrigée de l'écart des autres.
+  async function mareeMesuree(a, b) {
+    const series = await Promise.all(zone.jauges.map((j, g) => lireMaregraphe(a, b, 10, g).catch(() => [])));
+    const ok = series.map(m => m.length >= 6);
+    if (!ok.some(Boolean)) return null;
+    const ecarts = series.map((m, g) => ok[g] ? m.reduce((s, x) => s + x.h - hJauge(g, x.t), 0) / m.length : null);
+    const vus = ecarts.filter(e => e != null), ecartMoyen = vus.reduce((s, e) => s + e, 0) / vus.length;
+    const interp = (m, t) => {
+      let lo = 0, hi = m.length - 1;
+      if (t <= m[0].t) return m[0].h; if (t >= m[hi].t) return m[hi].h;
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (m[mid].t <= t) lo = mid; else hi = mid; }
+      return m[lo].h + (t - m[lo].t) / (m[hi].t - m[lo].t) * (m[hi].h - m[lo].h);
+    };
+    return (g, t) => ok[g] ? interp(series[g], t) : hJauge(g, t) + ecartMoyen;
+  }
+
+  // analyse d'une trace : cailloux évités et contacts possibles
+  async function securite(pts, reglages) {
+    const o = Object.assign({}, DEFAUT); if (reglages) for (const k in DEFAUT) if (reglages[k] != null) o[k] = reglages[k];
+    const opt = { seuil: +o.seuil, smooth: !!o.smooth, antic: +o.antic, roches: mesRoches, affichage: false, preAlerte: !!o.preAlerte, veille: false,
+      coneAlerte: +o.coneAlerte, conePre: +o.conePre, coneVeille: +o.coneVeille, useL3d: true, inclTest: false };
+    const vmin = +o.vmin / 3.6, signalees = [], contacts = [];
+    let mesuree = true;
+    for (const S of zonesTrace(pts)) {
+      if (!S.z) continue;
+      activerZone(S.z);
+      let tm = null; try { tm = await mareeMesuree(pts[S.i0].t - 3600e3, pts[S.i1].t + 3600e3); } catch {}
+      if (!tm) mesuree = false;
+      const need = new Set();
+      for (let i = S.i0; i <= S.i1; i++) {
+        const p = pts[i], [px, py] = toPx(p.lat, p.lon), r = 300 / mPerPx(p.lat);
+        for (const dx of [-r, 0, r]) for (const dy of [-r, 0, r]) need.add(Math.floor((px + dx) / 256) + '/' + Math.floor((py + dy) / 256));
+      }
+      await Promise.all([...need].map(k => { const [x, y] = k.split('/').map(Number); return loadTile(x, y); }));
+      for (let i = S.i0; i <= S.i1; i++) {
+        const p = pts[i];
+        p.W = niveauEau(p.lon, p.t, tm || undefined, p.lat);
+        const f = fondA(p.lat, p.lon);
+        p.prof = !f ? null : f.cote === -Infinity ? Infinity : p.W - f.cote;
+        const armed = p.v >= vmin && !(p.prof < -3);
+        if (armed) {
+          const an = analyser(p, p.cap, p.v, p.W, opt);
+          for (const m of [an.best, an.pre]) if (m && m.roche) {
+            const az = (p.cap + m.rel) * Math.PI / 180;
+            signalees.push({ lat: p.lat + Math.cos(az) * m.d / 111195, lon: p.lon + Math.sin(az) * m.d / (111195 * Math.cos(p.lat * Math.PI / 180)) });
+          }
+        }
+        if (i % 400 === 0) await pause();
+      }
+      // contacts possibles du tronçon
+      let dernier = -1e15;
+      for (let i = Math.max(1, S.i0); i <= S.i1; i++) {
+        const p = pts[i]; if (p.v < C_VMIN || p.prof < -3 || p.t - dernier < 30000) continue;
+        let j = i + 1; while (j <= S.i1 && pts[j].t - p.t <= C_FEN && pts[j].v > p.v * C_RATIO) j++;
+        if (j > S.i1 || pts[j].t - p.t > C_FEN) continue;
+        let sec = false; for (let k = i; k <= j; k++) if (pts[k].prof != null && pts[k].prof < C_EAU_RIDER) { sec = true; break; }
+        if (sec) continue;
+        let m = Infinity; for (let k = i - 1; k <= j; k++) m = Math.min(m, eauRoche(pts[k], C_RAYON));
+        if (m >= C_EAU) continue;
+        dernier = p.t;
+        contacts.push({ t: p.t, lat: +p.lat.toFixed(5), lon: +p.lon.toFixed(5), v0: p.v, v1: pts[j].v, dt: pts[j].t - p.t, eau: Math.round(m * 10) / 10 });
+      }
+    }
+    // regroupement des roches signalées (30 m), sans celles d'un contact
+    const groupes = [];
+    for (const r of signalees) {
+      const g = groupes.find(g => distM(g, r) < GROUPE_M);
+      if (g) { g.n++; g.lat += (r.lat - g.lat) / g.n; g.lon += (r.lon - g.lon) / g.n; } else groupes.push({ lat: r.lat, lon: r.lon, n: 1 });
+    }
+    const evites = groupes.filter(g => !contacts.some(c => distM(g, c) < GROUPE_M + C_RAYON)).map(g => [+g.lat.toFixed(5), +g.lon.toFixed(5)]);
+    return { evites, contacts, maree: mesuree ? 'mesuree' : 'predite' };
+  }
+
+  // bilan d'une source ({ src, taille }) : gardé tant que la source et la version ne changent pas
+  async function source(s) {
+    const k = 'bilan:' + s.src, c = await Seances.cacheLire(k);
+    // marée prédite faute de réseau : recalculé avec la marée mesurée quand le réseau revient (au plus une fois par heure)
+    if (c && c.v === VERSION && c.taille === s.taille && !(c.maree === 'predite' && navigator.onLine && Date.now() - (c.calcule || 0) > 3600e3)) return c;
+    await pret;
+    const R = Traces.lire(await Seances.contenu(s.src), s.nom);
+    const pts = Traces.completer(R.pts.slice().sort((a, b) => a.t - b.t));
+    const b = { v: VERSION, taille: s.taille, calcule: Date.now(), sauts: [], evites: [], contacts: [] };
+    if (pts.length >= 30) {
+      b.sauts = Traces.sautsVol(R.sauts || [], pts).map(x => ({ t: x.t, vol: Math.round(x.vol * 100) / 100, d: x.d == null ? null : Math.round(x.d * 10) / 10, h: x.h }));
+      Object.assign(b, await securite(pts, R.reglages));
+    }
+    await Seances.cacheEcrire(k, b);
+    return b;
+  }
+
+  // ---------- météo ----------
+  // Température de l'air, vent moyen et rafale max pendant la séance, à la position de départ arrondie à 0,01° (~1 km).
+  // Une requête à la fois (Open-Meteo refuse les requêtes simultanées et met plusieurs secondes à répondre), pour les séances
+  // d'un même lieu à moins de 3 jours d'écart ; un refus (429) arrête la série, reprise au prochain passage.
+  // Vent de la séance (vent.js : AROME au quart d'heure ou relevé saisi) s'il est connu.
+  const r2 = x => Math.round(x * 100) / 100, jour = t => new Date(t).toISOString().slice(0, 10);
+  let meteoP = null;
+  function meteo(seances) { return meteoP || (meteoP = meteoSerie(seances).finally(() => { meteoP = null; })); }
+  async function meteoSerie(seances) {
+    const res = new Map(), manquantes = [];
+    for (const s of seances) {
+      const c = await Seances.cacheLire('meteo:' + s.id);
+      if (c && c.t0 === s.t0 && c.t1 === s.t1) res.set(s.id, c); else if (s.trace && s.trace.length) manquantes.push(s);
+    }
+    const lots = [];
+    for (const s of manquantes.sort((a, b) => a.t0 - b.t0)) {
+      const k = r2(s.trace[0][0]) + ',' + r2(s.trace[0][1]), l = lots.find(l => l.k === k && s.t0 - l.a < 3 * 864e5);
+      if (l) { l.ss.push(s); l.b = Math.max(l.b, s.t1); } else lots.push({ k, a: s.t0, b: s.t1, ss: [s] });
+    }
+    for (const { k, a, b, ss: l } of lots) {
+      const [la, lo] = k.split(',').map(Number);
+      const base = Date.now() - a < 80 * 864e5 ? 'https://api.open-meteo.com/v1/forecast' : 'https://historical-forecast-api.open-meteo.com/v1/forecast';
+      const url = `${base}?latitude=${la}&longitude=${lo}&start_date=${jour(a - 864e5)}&end_date=${jour(b + 864e5)}`
+        + '&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m&wind_speed_unit=ms&timezone=GMT';
+      let h = null, refus = false;
+      for (let essai = 0; essai < 2 && !h; essai++) {
+        try {
+          const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
+          if (r.ok) h = (await r.json()).hourly; else if (r.status === 429) { refus = true; await new Promise(ok => setTimeout(ok, 15000)); } else break;
+        } catch { break; }
+      }
+      if (!h && refus) break;
+      if (!h || !h.time) continue;
+      const T = h.time.map(t => Date.parse(t + 'Z'));
+      for (const s of l) {
+        let n = 0, st = 0, sv = 0, raf = 0;
+        for (let i = 0; i < T.length; i++) {
+          if (T[i] < s.t0 - 1800e3 || T[i] > s.t1 + 1800e3) continue;
+          if (h.temperature_2m[i] == null || h.wind_speed_10m[i] == null) continue;
+          n++; st += h.temperature_2m[i]; sv += h.wind_speed_10m[i]; raf = Math.max(raf, h.wind_gusts_10m[i] || 0);
+        }
+        if (!n) continue;
+        const m = { t0: s.t0, t1: s.t1, temp: Math.round(st / n * 10) / 10, vent: sv / n, raf: raf || null, source: 'Open-Meteo' };
+        // vent déjà connu de la séance (AROME HD au quart d'heure, téléchargé par la liste, ou relevé saisi) : plus fin
+        try { const W = Vent.courant(s.id); if (W) { const r = Vent.resume(W, s.t0, s.t1); m.vent = r.v; m.raf = r.raf; m.source = W.source; } } catch {}
+        res.set(s.id, m); await Seances.cacheEcrire('meteo:' + s.id, m);
+      }
+    }
+    return res;
+  }
+
+  // météo déjà gardée (sans requête)
+  async function meteoLue(seances) {
+    const res = new Map();
+    for (const s of seances) { const c = await Seances.cacheLire('meteo:' + s.id); if (c && c.t0 === s.t0 && c.t1 === s.t1) res.set(s.id, c); }
+    return res;
+  }
+
+  // bilans des sources données (liste de src) ; progres(fait, total) ; renvoie Map src -> bilan
+  async function preparer(srcs, progres) {
+    const voulues = new Set(srcs), l = (await Seances.sources()).filter(s => voulues.has(s.src)), res = new Map();
+    let fait = 0, z0 = null;
+    try { z0 = localStorage.getItem('radar.zone'); } catch {}
+    try {
+      for (const s of l) {
+        try { res.set(s.src, await source(s)); } catch (e) { console.warn('bilan', s.src, e); }
+        if (progres) progres(++fait, l.length);
+      }
+    } finally { try { if (z0) localStorage.setItem('radar.zone', z0); } catch {} } // zone du radar inchangée
+    return res;
+  }
+
+  return { VERSION, pret, source, preparer, meteo, meteoLue };
+})();
+window.Bilan = Bilan; // lu par la page des séances (annee.js) à travers le cadre
