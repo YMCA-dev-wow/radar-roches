@@ -8,6 +8,12 @@
 </head>
 <body>
 <script src="relief.js"></script>
+<script>
+// Appli : Capacitor ne renvoie les réponses d'Android qu'à la page principale ; dans ce cadre, un appel natif (tuiles,
+// zones…) ne se terminerait jamais (bug du 15/12/2026 : récap bloqué sur la 1re séance). Le cadre passe donc par le
+// pont de la page des séances (même origine).
+try { if (window.parent !== window && window.parent.Capacitor) window.Capacitor = window.parent.Capacitor; } catch (e) {}
+</script>
 <script src="noyau.js"></script>
 <script src="traces.js"></script>
 <script src="seances.js"></script>

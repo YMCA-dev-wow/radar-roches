@@ -2,6 +2,15 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 85,
+      "date": "2026-12-15",
+      "titre": "Récap : préparation débloquée",
+      "points": [
+        "Dans l'appli, la préparation du récap restait bloquée sur la première séance : c'est corrigé.",
+        "Si une séance bloque encore plus de 4 minutes, la préparation s'arrête et indique à quelle étape."
+      ]
+    },
+    {
       "id": 84,
       "date": "2026-12-15",
       "titre": "Récap : préparation plus rapide et suivie",

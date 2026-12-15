@@ -41,7 +41,7 @@ const Annee = (() => {
     }).catch(e => { moteurP = null; document.querySelectorAll('iframe[src="bilan.html"]').forEach(x => x.remove()); throw e; }));
   }
   const bilans = new Map();          // src -> bilan
-  let prep = null, etat = { fait: 0, total: 0, t0: 0 };
+  let prep = null, etat = { fait: 0, total: 0, t0: 0 }, erreur = '';
   // Appli : calcul poursuivi appli en arrière-plan ou écran éteint (service Android + notification de progression,
   // CalculPlugin) ; absent des APK antérieurs au n° 135 et du site : le calcul ne tourne alors que page ouverte.
   const Calcul = (() => { try { const C = window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.registerPlugin ? C.registerPlugin('Calcul') : null; } catch { return null; } })();
@@ -76,12 +76,12 @@ const Annee = (() => {
       natif('progres', { titre, texte: etatTexte(etat), fait: Math.round(f * 100), total: n * 100 });
     };
     prep = moteur().then(B => B.preparer(srcs, suivre))
-      .then(m => { for (const [k, v] of m) bilans.set(k, v); }).catch(e => console.warn('récap', e))
+      .then(m => { for (const [k, v] of m) bilans.set(k, v); erreur = ''; }).catch(e => { console.warn('récap', e); erreur = e.message; })
       .finally(() => {
         prep = null; etat = { fait: 0, total: 0, t0: 0 };
         // notification « prêt » si le calcul a duré (sinon le récap est déjà là, sous les yeux)
         const lt = Date.now() - t0 > 20000;
-        natif('terminer', lt ? { titre: 'Ton récap ' + (an - (new Date().getMonth() === 0 ? 1 : 0)) + ' est prêt', texte: 'Séances → Récap' } : {});
+        natif('terminer', erreur ? { titre: 'Récap : calcul interrompu', texte: erreur } : lt ? { titre: 'Ton récap ' + (an - (new Date().getMonth() === 0 ? 1 : 0)) + ' est prêt', texte: 'Séances → Récap' } : {});
         if (majEtat) majEtat(); meteoFond();
       });
     return prep;
@@ -408,7 +408,7 @@ const Annee = (() => {
     const ans = annees(toutes); if (!ans.length) { el.innerHTML = ''; return; }
     const now = new Date(), m = now.getMonth(), anV = m === 0 ? now.getFullYear() - 1 : now.getFullYear();
     const an = ans.includes(anV) ? anV : ans[0], ss = delAnnee(toutes, an), autres = ans.filter(a => a !== an);
-    const enCours = etat.total ? `<div class="anEtat">Préparation du récap : ${etatTexte(etat)}${barre(etat)}${Calcul ? 'Écran éteint ou dans une autre appli, le calcul continue et une notification prévient quand c\'est prêt. Changer de page dans Radar roches l\'interrompt (il reprend où il en était).' : ''}</div>` : '';
+    const enCours = erreur && !etat.total ? `<div class="anEtat">Préparation interrompue : ${erreur}. Ouvrir le récap relance le calcul.</div>` : etat.total ? `<div class="anEtat">Préparation du récap : ${etatTexte(etat)}${barre(etat)}${Calcul ? 'Écran éteint ou dans une autre appli, le calcul continue et une notification prévient quand c\'est prêt. Changer de page dans Radar roches l\'interrompt (il reprend où il en était).' : ''}</div>` : '';
     const h = Math.round(ss.reduce((a, s) => a + s.duree, 0) / 36e5);
     el.innerHTML = (m === 11 || m === 0)
       ? `<div class="anBan"><div class="anKicker">Récap de l'année</div><h3>Ton année ${an}</h3><p>${ss.length} séance${ss.length > 1 ? 's' : ''}, ${h} h sur l'eau. Records, sauts, spots, cailloux évités…</p><button class="prim" data-an="${an}">Voir le récap ▸</button>${enCours}</div>`

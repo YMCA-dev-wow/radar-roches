@@ -21,6 +21,9 @@ const Bilan = (() => {
   // cailloux évités : roches signalées (pré-alerte ou alerte) regroupées à 30 m près ; celles d'un contact ne comptent pas
   const GROUPE_M = 30;
 
+  // étape en cours (affichée si une séance reste bloquée)
+  let etape = '';
+  const SEANCE_MAX = 240e3; // au-delà de 4 min pour une séance, le calcul est arrêté et signalé (normal : < 1 min)
   const distM = (a, b) => Math.hypot(b.lat - a.lat, (b.lon - a.lon) * Math.cos((a.lat + b.lat) / 2 * Math.PI / 180)) * 111195;
   const pause = () => new Promise(r => setTimeout(r, 0));
 
@@ -91,15 +94,17 @@ const Bilan = (() => {
     let mesuree = true;
     for (const S of zonesTrace(pts)) {
       if (!S.z) continue;
-      activerZone(S.z);
-      let tm = null; try { tm = await mareeMesuree(pts[S.i0].t - 3600e3, pts[S.i1].t + 3600e3); } catch {}
+      etape = 'zone ' + S.z; activerZone(S.z);
+      etape = 'marée'; let tm = null; try { tm = await mareeMesuree(pts[S.i0].t - 3600e3, pts[S.i1].t + 3600e3); } catch {}
       if (!tm) mesuree = false;
       const need = new Set();
       for (let i = S.i0; i <= S.i1; i++) {
         const p = pts[i], [px, py] = toPx(p.lat, p.lon), r = 300 / mPerPx(p.lat);
         for (const dx of [-r, 0, r]) for (const dy of [-r, 0, r]) need.add(Math.floor((px + dx) / 256) + '/' + Math.floor((py + dy) / 256));
       }
+      etape = 'relief (' + need.size + ' tuiles)';
       await Promise.all([...need].map(k => { const [x, y] = k.split('/').map(Number); return loadTile(x, y); }));
+      etape = 'analyse';
       for (let i = S.i0; i <= S.i1; i++) {
         const p = pts[i];
         p.W = niveauEau(p.lon, p.t, tm || undefined, p.lat);
@@ -144,7 +149,8 @@ const Bilan = (() => {
     const k = 'bilan:' + s.src, c = await Seances.cacheLire(k);
     // marée prédite faute de réseau : recalculé avec la marée mesurée quand le réseau revient (au plus une fois par heure)
     if (c && c.v === VERSION && c.taille === s.taille && c.roches === SIG_ROCHES && !(c.maree === 'predite' && navigator.onLine && Date.now() - (c.calcule || 0) > 3600e3)) return c;
-    await pret;
+    etape = 'chargement du moteur'; await pret;
+    etape = 'lecture de la trace';
     const R = Traces.lire(await Seances.contenu(s.src), s.nom);
     const pts = Traces.completer(R.pts.slice().sort((a, b) => a.t - b.t));
     const b = { v: VERSION, taille: s.taille, roches: SIG_ROCHES, calcule: Date.now(), sauts: [], evites: [], contacts: [] };
@@ -222,7 +228,10 @@ const Bilan = (() => {
     try {
       for (const s of l) {
         // progression fine : séances faites + part de la séance en cours (pour la barre et le temps restant)
-        try { res.set(s.src, await source(s, x => progres && progres(fait + x, l.length))); } catch (e) { console.warn('bilan', s.src, e); }
+        let bloque = null;
+        const garde = new Promise((_, ko) => setTimeout(() => ko(bloque = new Error(`séance du ${new Date(s.t0 || Date.now()).toLocaleDateString('fr-FR')} bloquée à l'étape « ${etape} »`)), SEANCE_MAX));
+        try { res.set(s.src, await Promise.race([source(s, x => progres && progres(fait + x, l.length)), garde])); }
+        catch (e) { if (bloque) throw bloque; console.warn('bilan', s.src, e); } // bloquée : arrêt (pas deux calculs à la fois)
         if (progres) progres(++fait, l.length);
       }
     } finally { try { if (z0) localStorage.setItem('radar.zone', z0); } catch {} } // zone du radar inchangée

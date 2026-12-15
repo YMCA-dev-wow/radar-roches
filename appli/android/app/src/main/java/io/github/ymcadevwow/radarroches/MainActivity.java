@@ -17,6 +17,11 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CalculPlugin.class);  // calcul long en tâche de fond (récap de l'année), notification de progression
         registerPlugin(SantePlugin.class);   // Health Connect : séances et fréquence cardiaque des autres applis (prototype)
         super.onCreate(savedInstanceState);
+        // Canal dev : page inspectable par USB (chrome://inspect) pour diagnostiquer sur le téléphone ; jamais sur « testeurs »
+        try (java.io.InputStream in = getAssets().open("public/version.json")) {
+            String v = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A").next();
+            if (v.contains("\"canal\":\"dev\"")) android.webkit.WebView.setWebContentsDebuggingEnabled(true);
+        } catch (Exception e) { /* version inconnue : pas d'inspection */ }
 
         // Geste retour : page précédente ; pendant la navigation radar, il ne quitte jamais le radar
         // (l'appli passe seulement en arrière-plan, le radar continue) ; depuis l'accueil, l'appli passe en arrière-plan.
