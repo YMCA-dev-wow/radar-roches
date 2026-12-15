@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 84,
+      "date": "2026-12-15",
+      "titre": "Récap : préparation plus rapide et suivie",
+      "points": [
+        "Le calcul des chiffres du récap va environ 2,5 fois plus vite (mêmes résultats).",
+        "Barre de progression et temps restant estimé, dans l'onglet Récap et à l'ouverture du récap.",
+        "Le calcul continue écran éteint ou dans une autre appli, avec une notification de progression puis une notification quand le récap est prêt. Changer de page dans Radar roches l'interrompt ; il reprend où il en était."
+      ]
+    },
+    {
       "id": 83,
       "date": "2026-12-15",
       "titre": "Récap : contacts avec tes roches",

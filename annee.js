@@ -41,7 +41,20 @@ const Annee = (() => {
     }).catch(e => { moteurP = null; document.querySelectorAll('iframe[src="bilan.html"]').forEach(x => x.remove()); throw e; }));
   }
   const bilans = new Map();          // src -> bilan
-  let prep = null, etat = { fait: 0, total: 0 };
+  let prep = null, etat = { fait: 0, total: 0, t0: 0 };
+  // Appli : calcul poursuivi appli en arrière-plan ou écran éteint (service Android + notification de progression,
+  // CalculPlugin) ; absent des APK antérieurs au n° 135 et du site : le calcul ne tourne alors que page ouverte.
+  const Calcul = (() => { try { const C = window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.registerPlugin ? C.registerPlugin('Calcul') : null; } catch { return null; } })();
+  const natif = (m, o) => Calcul ? Calcul[m](o || {}).catch(() => {}) : Promise.resolve();
+  // « 7 / 25 séances · environ 4 min » (temps restant estimé dès qu'une part suffisante est faite)
+  function resteTexte(e) {
+    if (!e.total || e.fait < 0.3 || !e.t0) return '';
+    const r = (Date.now() - e.t0) / e.fait * (e.total - e.fait) / 60000;
+    return r < 1 ? 'moins d\'une minute' : 'environ ' + Math.ceil(r) + ' min';
+  }
+  const etatTexte = e => `${Math.min(e.total, Math.floor(e.fait) + 1)} / ${e.total} séance${e.total > 1 ? 's' : ''}` + (resteTexte(e) ? ' · ' + resteTexte(e) : '');
+  const barre = e => `<div class="anBarre"><i style="width:${Math.round(100 * e.fait / Math.max(1, e.total))}%"></i></div>`;
+  addEventListener('pagehide', () => { if (prep) natif('terminer'); }); // page quittée : calcul interrompu (repris à la prochaine ouverture)
   const annees = toutes => [...new Set(toutes.map(s => new Date(s.t0).getFullYear()))].sort((a, b) => b - a);
   const delAnnee = (toutes, an) => toutes.filter(s => new Date(s.t0).getFullYear() === an);
   // bilans des séances de l'année en cours et de la précédente, en tâche de fond (une seule à la fois)
@@ -52,9 +65,25 @@ const Annee = (() => {
     const srcs = l.flatMap(s => s.sources).filter(x => !bilans.has(x));
     const meteoFond = () => Promise.resolve(apres).catch(() => {}).then(() => navigator.onLine && moteur().then(B => B.meteo(l.map(pourMeteo)))).catch(() => {}); // une fois les bilans faits
     if (!srcs.length) { meteoFond(); return Promise.resolve(); }
-    etat = { fait: 0, total: srcs.length };
-    prep = moteur().then(B => B.preparer(srcs, (f, n) => { etat = { fait: f, total: n }; if (majEtat) majEtat(); }))
-      .then(m => { for (const [k, v] of m) bilans.set(k, v); }).catch(e => console.warn('récap', e)).finally(() => { prep = null; etat = { fait: 0, total: 0 }; if (majEtat) majEtat(); meteoFond(); });
+    const t0 = Date.now(); etat = { fait: 0, total: srcs.length, t0 };
+    const titre = 'Récap de l\'année en préparation';
+    natif('demarrer', { titre, texte: etatTexte(etat) });
+    let dernier = 0;
+    const suivre = (f, n) => {
+      etat = { fait: f, total: n, t0 };
+      if (Date.now() - dernier < 700 && f < n) return; dernier = Date.now(); // au plus ~1,5 mise à jour par seconde
+      if (majEtat) majEtat();
+      natif('progres', { titre, texte: etatTexte(etat), fait: Math.round(f * 100), total: n * 100 });
+    };
+    prep = moteur().then(B => B.preparer(srcs, suivre))
+      .then(m => { for (const [k, v] of m) bilans.set(k, v); }).catch(e => console.warn('récap', e))
+      .finally(() => {
+        prep = null; etat = { fait: 0, total: 0, t0: 0 };
+        // notification « prêt » si le calcul a duré (sinon le récap est déjà là, sous les yeux)
+        const lt = Date.now() - t0 > 20000;
+        natif('terminer', lt ? { titre: 'Ton récap ' + (an - (new Date().getMonth() === 0 ? 1 : 0)) + ' est prêt', texte: 'Séances → Récap' } : {});
+        if (majEtat) majEtat(); meteoFond();
+      });
     return prep;
   }
   const pourMeteo = s => ({ id: s.id, t0: s.t0, t1: s.t1, trace: (s.trace || []).slice(0, 1) });
@@ -320,7 +349,10 @@ const Annee = (() => {
     const att = ov.querySelector('.anAttente');
     try {
       const ss = delAnnee(toutes, an);
-      await bilansDe(ss, (f, n) => { att.textContent = `Préparation du récap : séance ${f} / ${n}…`; });
+      const montrerEtat = e => { att.innerHTML = 'Préparation du récap : ' + etatTexte(e) + barre(e); };
+      let tq = null; if (prep) { montrerEtat(etat); tq = setInterval(() => etat.total && montrerEtat(etat), 700); }
+      const t1 = Date.now();
+      try { await bilansDe(ss, (f, n) => montrerEtat({ fait: f, total: n, t0: t1 })); } finally { clearInterval(tq); }
       let meteo = null;
       // météo : celle déjà gardée, complétée pendant 10 s au plus (la suite continue en tâche de fond)
       try {
@@ -376,7 +408,7 @@ const Annee = (() => {
     const ans = annees(toutes); if (!ans.length) { el.innerHTML = ''; return; }
     const now = new Date(), m = now.getMonth(), anV = m === 0 ? now.getFullYear() - 1 : now.getFullYear();
     const an = ans.includes(anV) ? anV : ans[0], ss = delAnnee(toutes, an), autres = ans.filter(a => a !== an);
-    const enCours = etat.total ? `<div class="anEtat">Préparation : ${etat.fait} / ${etat.total} séances</div>` : '';
+    const enCours = etat.total ? `<div class="anEtat">Préparation du récap : ${etatTexte(etat)}${barre(etat)}${Calcul ? 'Écran éteint ou dans une autre appli, le calcul continue et une notification prévient quand c\'est prêt. Changer de page dans Radar roches l\'interrompt (il reprend où il en était).' : ''}</div>` : '';
     const h = Math.round(ss.reduce((a, s) => a + s.duree, 0) / 36e5);
     el.innerHTML = (m === 11 || m === 0)
       ? `<div class="anBan"><div class="anKicker">Récap de l'année</div><h3>Ton année ${an}</h3><p>${ss.length} séance${ss.length > 1 ? 's' : ''}, ${h} h sur l'eau. Records, sauts, spots, cailloux évités…</p><button class="prim" data-an="${an}">Voir le récap ▸</button>${enCours}</div>`
@@ -394,6 +426,9 @@ const Annee = (() => {
   .anLienAn { background: none; border: 0; color: var(--ac); padding: 4px 0; font-size: 14px; }
   .anAutres { color: var(--mu); font-size: 13px; margin: -4px 0 10px; } .anAutres .anLienAn { font-size: 13px; }
   .anEtat { color: var(--mu); font-size: 12px; margin-top: 8px; }
+  .anBarre { height: 6px; border-radius: 3px; background: #1c3b3d; margin: 6px 0; overflow: hidden; }
+  .anBarre i { display: block; height: 100%; background: var(--ac); border-radius: 3px; transition: width .6s; }
+  .anAttente .anBarre { margin-top: 12px; }
   body.anOuvert { overflow: hidden; }
   .anOv { position: fixed; inset: 0; z-index: 3000; display: flex; flex-direction: column; color: var(--tx); outline: none;
     background: radial-gradient(120% 70% at 80% 0%, #0f3a3a 0%, var(--bg) 60%); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }

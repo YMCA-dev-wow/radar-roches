@@ -82,10 +82,11 @@ const Bilan = (() => {
   }
 
   // analyse d'une trace : cailloux évités et contacts possibles
-  async function securite(pts, reglages) {
+  async function securite(pts, reglages, avance) {
     const o = Object.assign({}, DEFAUT); if (reglages) for (const k in DEFAUT) if (reglages[k] != null) o[k] = reglages[k];
     const opt = { seuil: +o.seuil, smooth: !!o.smooth, antic: +o.antic, roches: mesRoches, affichage: false, preAlerte: !!o.preAlerte, veille: false,
-      coneAlerte: +o.coneAlerte, conePre: +o.conePre, coneVeille: +o.coneVeille, useL3d: true, inclTest: false };
+      coneAlerte: +o.coneAlerte, conePre: +o.conePre, coneVeille: +o.coneVeille, useL3d: true, inclTest: false,
+      secteurs: true }; // ne lit que les cônes utiles (mêmes résultats, ~2,5 fois plus rapide : vérifié sur 1165 points le 15/12)
     const vmin = +o.vmin / 3.6, signalees = [], contacts = [];
     let mesuree = true;
     for (const S of zonesTrace(pts)) {
@@ -112,7 +113,7 @@ const Bilan = (() => {
             signalees.push({ lat: p.lat + Math.cos(az) * m.d / 111195, lon: p.lon + Math.sin(az) * m.d / (111195 * Math.cos(p.lat * Math.PI / 180)) });
           }
         }
-        if (i % 400 === 0) await pause();
+        if (i % 400 === 0) { if (avance) avance(i / pts.length); await pause(); }
       }
       // contacts possibles du tronçon
       let dernier = -1e15;
@@ -139,7 +140,7 @@ const Bilan = (() => {
   }
 
   // bilan d'une source ({ src, taille }) : gardé tant que la source et la version ne changent pas
-  async function source(s) {
+  async function source(s, avance) {
     const k = 'bilan:' + s.src, c = await Seances.cacheLire(k);
     // marée prédite faute de réseau : recalculé avec la marée mesurée quand le réseau revient (au plus une fois par heure)
     if (c && c.v === VERSION && c.taille === s.taille && c.roches === SIG_ROCHES && !(c.maree === 'predite' && navigator.onLine && Date.now() - (c.calcule || 0) > 3600e3)) return c;
@@ -149,7 +150,7 @@ const Bilan = (() => {
     const b = { v: VERSION, taille: s.taille, roches: SIG_ROCHES, calcule: Date.now(), sauts: [], evites: [], contacts: [] };
     if (pts.length >= 30) {
       b.sauts = Traces.sautsVol(R.sauts || [], pts).map(x => ({ t: x.t, vol: Math.round(x.vol * 100) / 100, d: x.d == null ? null : Math.round(x.d * 10) / 10, h: x.h }));
-      Object.assign(b, await securite(pts, R.reglages));
+      Object.assign(b, await securite(pts, R.reglages, avance));
     }
     await Seances.cacheEcrire(k, b);
     return b;
@@ -220,7 +221,8 @@ const Bilan = (() => {
     try { z0 = localStorage.getItem('radar.zone'); } catch {}
     try {
       for (const s of l) {
-        try { res.set(s.src, await source(s)); } catch (e) { console.warn('bilan', s.src, e); }
+        // progression fine : séances faites + part de la séance en cours (pour la barre et le temps restant)
+        try { res.set(s.src, await source(s, x => progres && progres(fait + x, l.length))); } catch (e) { console.warn('bilan', s.src, e); }
         if (progres) progres(++fait, l.length);
       }
     } finally { try { if (z0) localStorage.setItem('radar.zone', z0); } catch {} } // zone du radar inchangée

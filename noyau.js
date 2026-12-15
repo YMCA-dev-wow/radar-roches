@@ -328,15 +328,27 @@ function analyser(pos, course, speed, W, opts) {
     const score = d / Math.max(0.35, Math.cos(Math.min(Math.abs(rel), 80) * Math.PI / 180)) - lvl * 3 - (roche ? 4 : 0);
     if (!best || score < best.score) best = { d, rel, lvl, score, roche };
   };
-  if (useL3d && meta) {
-    const tx0 = Math.floor((px - rp) / 256), tx1 = Math.floor((px + rp) / 256), ty0 = Math.floor((py - rp) / 256), ty1 = Math.floor((py + rp) / 256);
+  // Rectangles lus (pixels) : le disque entier ; ou, avec opts.secteurs (récap de l'année, sans affichage ni veille), les seuls
+  // rectangles qui contiennent les cônes d'alerte, de pré-alerte et le proche (< 20 m) : mêmes résultats, 4 à 6 fois moins de
+  // cellules lues (une cellule vue deux fois ne change rien).
+  const rects = [];
+  if (opts.secteurs && !affichage && !latH) {
+    const secteur = (r, a) => {
+      let x0 = px, x1 = px, y0 = py, y1 = py;
+      for (let k = -a; k <= a + 0.01; k += Math.min(5, a)) { const az = (course + Math.min(k, a)) * Math.PI / 180, x = px + Math.sin(az) * r / mpp, y = py - Math.cos(az) * r / mpp; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      rects.push([x0 - 1, x1 + 1, y0 - 1, y1 + 1]);
+    };
+    secteur(horizon, Math.min(180, cA)); if (preH) secteur(preH, Math.min(180, cP)); secteur(Math.min(20, horizon), 110);
+  } else rects.push([px - rp, px + rp, py - rp, py + rp]);
+  if (useL3d && meta) for (const [ax0, ax1, ay0, ay1] of rects) {
+    const tx0 = Math.floor(ax0 / 256), tx1 = Math.floor(ax1 / 256), ty0 = Math.floor(ay0 / 256), ty1 = Math.floor(ay1 / 256);
     for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) {
       if (affichage) { loadTile(tx, ty); loadTile(tx - 1, ty); loadTile(tx + 1, ty); loadTile(tx, ty - 1); loadTile(tx, ty + 1); } // préchargement
       const d = tiles.get(tx + '/' + ty);
       if (d instanceof Promise || (d === undefined && meta.set.has(tx + '/' + ty))) manquantes++; // pas encore chargée : radar aveugle ici
       if (!d || d instanceof Promise) continue;
-      const u0 = Math.max(0, Math.floor(px - rp) - tx * 256), u1 = Math.min(255, Math.ceil(px + rp) - tx * 256);
-      const v0 = Math.max(0, Math.floor(py - rp) - ty * 256), v1 = Math.min(255, Math.ceil(py + rp) - ty * 256);
+      const u0 = Math.max(0, Math.floor(ax0) - tx * 256), u1 = Math.min(255, Math.ceil(ax1) - tx * 256);
+      const v0 = Math.max(0, Math.floor(ay0) - ty * 256), v1 = Math.min(255, Math.ceil(ay1) - ty * 256);
       for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) {
         const i = (v * 256 + u) * 4, Rc = d[i];
         if (Rc === 0 || Rc === 255) continue;
