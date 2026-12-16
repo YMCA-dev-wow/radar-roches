@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 89,
+      "date": "2026-12-16",
+      "titre": "Séances manuelles et noms de spots",
+      "points": [
+        "Séances manuelles (montre oubliée, dockstart) : Séances → « ＋ Séance manuelle ». Sport, date, heures, et si tu veux le parcours dessiné point par point sur la carte (répétable : aller, retour, aller…) ou une distance seule. La séance compte dans les heures, les distances et le calendrier, pas dans les records ; menu ⋮ du rejeu → « Modifier la séance manuelle » pour la corriger.",
+        "Noms des spots plus précis : plage la plus proche du départ avec sa commune (ex. « Saint-Briac · Perron », « Saint-Jacut · Rougeret »), sinon la localité. Noms de plages © contributeurs OpenStreetMap ; zones Saint-Malo et Trégor pour l'instant, les autres suivent.",
+        "Un nom de lieu saisi à la main est repris automatiquement par les séances parties à moins de 1 km. Champ Lieu vide : retour au nom proposé."
+      ]
+    },
+    {
       "id": 88,
       "date": "2026-12-16",
       "titre": "Calendrier et récap",

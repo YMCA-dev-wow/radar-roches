@@ -106,6 +106,8 @@
   #calCorps { touch-action: pan-y; position: relative; }
   .calVoisin { position: absolute; top: 0; width: 100%; pointer-events: none; }
   .annee .mA { cursor: pointer; }
+  .ligneOuvrir { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .ligneOuvrir .ouvrir { width: auto; padding: 10px 6px; }
+  .tagM { align-self: center; font-size: 11px; padding: 1px 7px; border-radius: 8px; background: #3a3320; color: #f0c674; }
 </style>
 </head>
 <body data-onglet="seances">
@@ -119,7 +121,7 @@
   <div id="chargement">Lecture des séances…</div>
 
   <section id="vListe" hidden>
-    <button class="ouvrir" id="bOuvrir">＋ Ouvrir un fichier (FIT, GPX, journal)</button>
+    <div class="ligneOuvrir"><button class="ouvrir" id="bOuvrir" title="FIT, GPX ou journal">＋ Ouvrir un fichier</button><button class="ouvrir" id="bManuelle" title="Montre oubliée : durée, parcours dessiné sur la carte">＋ Séance manuelle</button></div>
     <input type="file" id="fichier" accept=".gpx,.fit,.jsonl" hidden>
     <div class="filtreListe" id="filtreListe" hidden></div>
     <div id="liste"></div>
@@ -209,12 +211,12 @@ function vignette(s, taille = 76) {
 }
 function carteSeance(s, petite = false) {
   const el = document.createElement('div'); el.className = 'carteS';
-  const d = new Date(s.t0), v = S.vit(s.v2s), di = S.dist(s.dist);
+  const d = new Date(s.t0), v = S.vit(s.manuel ? (s.duree > 0 ? s.dist / (s.duree / 1000) : 0) : s.v2s), di = S.dist(s.dist);
   const quand = d.toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' · ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const c = [s.commentaire, s.lieu].filter(Boolean).join(' · ');
   el.innerHTML = (selMode ? `<input type="checkbox" ${choisies.has(s.id) ? 'checked' : ''}>` : '') + vignette(s, petite ? 52 : 76) +
     `<div class="info"><div class="t"><span class="nomS"></span><small>${quand}</small></div><div class="c"></div>
-     <div class="chiffres"><span><b>${S.duree(s.duree)}</b><small>durée</small></span><span><b>${di.n}</b><small>${di.u}</small></span><span><b>${v.n}</b><small>${v.u} max</small></span>${s.nSauts ? `<span><b>${s.nSauts}</b><small>saut${s.nSauts > 1 ? 's' : ''}</small></span>` : ''}</div></div>`;
+     <div class="chiffres"><span><b>${S.duree(s.duree)}</b><small>durée</small></span><span><b>${di.n}</b><small>${di.u}</small></span><span><b>${s.manuel && !s.dist ? '–' : v.n}</b><small>${v.u} ${s.manuel ? 'moy.' : 'max'}</small></span>${s.manuel ? '<span class="tagM">manuelle</span>' : ''}${s.nSauts ? `<span><b>${s.nSauts}</b><small>saut${s.nSauts > 1 ? 's' : ''}</small></span>` : ''}</div></div>`;
   el.querySelector('.nomS').textContent = S.titre(s); el.querySelector('.c').textContent = c || ' ';
   el.dataset.id = s.id; ventCarte(el, s);
   // appui long (0,5 s) : passe en sélection avec cette séance ; ensuite, un appui coche ou décoche
@@ -282,6 +284,7 @@ function rendreListe() {
   }
 }
 $('bOuvrir').onclick = () => $('fichier').click();
+$('bManuelle').onclick = () => { location.href = 'manuelle.html'; };
 $('fichier').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try { const src = await S.ajouterFichier(f); await charger(); const s = toutes.find(x => x.sources.includes(src)); if (s) ouvrirSeance(s.id); else alert('Trace trop courte ou illisible : elle est gardée mais masquée.'); }

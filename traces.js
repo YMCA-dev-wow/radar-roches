@@ -158,9 +158,31 @@ const Traces = (() => {
   }
 
   // contenu : texte (GPX, journal) ou ArrayBuffer (FIT)
+  // Séance manuelle (montre oubliée) : { manuel: 1, t0, t1, trace: [[lat, lon]…], rep, dist } ; trace dessinée parcourue à
+  // vitesse constante entre t0 et t1, répétée rep fois (tracé ouvert : aller, retour, aller… ; tracé fermé : tours).
+  // Sans tracé : aucun point (durée et distance saisie seulement, dans R.manuel).
+  function lireManuel(txt, R) {
+    const M = JSON.parse(txt); R.manuel = M;
+    const tr = (M.trace || []).map(([lat, lon]) => ({ lat, lon }));
+    if (tr.length < 2 || !(M.t1 > M.t0)) return [];
+    const ferme = distM(tr[0], tr[tr.length - 1]) < 50, rep = Math.max(1, Math.round(M.rep || 1));
+    let ch = tr.slice();
+    for (let k = 1; k < rep; k++) { const t = ferme || k % 2 === 0 ? tr : tr.slice().reverse(); ch = ch.concat(t.slice(1)); }
+    const cum = [0]; for (let i = 1; i < ch.length; i++) cum.push(cum[i - 1] + distM(ch[i - 1], ch[i]));
+    const L = cum[cum.length - 1], D = M.t1 - M.t0; if (L <= 0) return [];
+    const v = L / (D / 1000), pas = Math.min(10000, Math.max(2000, D / 2000)), out = [];
+    for (let t = 0, j = 0; ; t = Math.min(D, t + pas)) {
+      const d = L * t / D; while (j < ch.length - 2 && cum[j + 1] < d) j++;
+      const f = cum[j + 1] > cum[j] ? (d - cum[j]) / (cum[j + 1] - cum[j]) : 0;
+      out.push({ t: M.t0 + t, lat: ch[j].lat + (ch[j + 1].lat - ch[j].lat) * f, lon: ch[j].lon + (ch[j + 1].lon - ch[j].lon) * f, vDev: v });
+      if (t >= D) break;
+    }
+    return completer(out);
+  }
   function lire(contenu, nom = '', opts = {}) {
     const R = { pts: [], sauts: [], chocs: [], brut: [], reglages: null, exemple: null, profil: null, zone: null, sansHeure: false, sportFIT: null, type: '' };
-    if (typeof contenu !== 'string') { R.type = 'fit'; R.pts = lireFIT(contenu, R); }
+    if (typeof contenu === 'string' && /^\s*\{\s*"manuel"/.test(contenu)) { R.type = 'manuel'; R.pts = lireManuel(contenu, R); }
+    else if (typeof contenu !== 'string') { R.type = 'fit'; R.pts = lireFIT(contenu, R); }
     else if (/\.jsonl$/i.test(nom) || contenu.trimStart().startsWith('{')) { R.type = 'journal'; R.pts = lireJournal(contenu, R); }
     else { R.type = 'gpx'; R.pts = lireGPX(contenu, nom, R, opts.vSupp); }
     return R;

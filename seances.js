@@ -107,6 +107,22 @@ const Seances = (() => {
     await idbPut('fichiers', id, { nom: file.name, type: fit ? 'fit' : /\.jsonl$/i.test(file.name) ? 'journal' : 'gpx', data, taille: file.size, ajoute: Date.now() });
     return 'f:' + id;
   }
+  // séances manuelles : { t0, t1, trace: [[lat, lon]…], rep, dist (m, sans tracé) } gardées comme un fichier « manuel »
+  const donneesManuelle = M => JSON.stringify({ manuel: 1, t0: M.t0, t1: M.t1, trace: M.trace || [], rep: M.rep || 1, dist: M.dist || null });
+  async function ajouterManuelle(M) {
+    const data = donneesManuelle(M), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await idbPut('fichiers', id, { nom: 'Séance manuelle', type: 'manuel', data, taille: data.length, ajoute: Date.now() });
+    return 'f:' + id;
+  }
+  async function lireManuelle(src) {
+    if (!src.startsWith('f:')) return null;
+    const f = await idbGet('fichiers', src.slice(2)); return f && f.type === 'manuel' ? JSON.parse(f.data) : null;
+  }
+  async function modifierManuelle(src, M) {
+    const f = await idbGet('fichiers', src.slice(2)); if (!f || f.type !== 'manuel') throw new Error('séance manuelle introuvable');
+    f.data = donneesManuelle(M); f.taille = f.data.length;
+    await idbPut('fichiers', src.slice(2), f); await idbDel('resumes', src);
+  }
 
   // ---------- résumés ----------
   let zonesP = null;
@@ -125,6 +141,11 @@ const Seances = (() => {
     const R = Traces.lire(await contenu(s.src), s.nom), c = Traces.chiffres(R.pts);
     const r = { v: VERSION_RESUME, taille: s.taille, nom: s.nom, type: R.type, nPos: R.pts.length, nSauts: R.sauts.length,
       hMax: R.sauts.reduce((m, x) => Math.max(m, x.hInt ?? x.h ?? 0), 0) /* hauteur intégrée (celle du rejeu), pas la chute libre */, profil: R.profil, sportAuto: PROFIL_SPORT[R.profil] || FIT_SPORT[R.sportFIT] || null };
+    if (R.type === 'manuel') { // vitesse constante : pas de vitesses max (records), de sauts ni de temps en déplacement
+      const M = R.manuel, duree = M.t1 - M.t0, dist = c ? c.dist : (+M.dist || 0);
+      return Object.assign(r, { manuel: true, t0: M.t0, t1: M.t1, duree, dist, vmoy: duree > 0 ? dist / (duree / 1000) : 0, vInst: 0, v2s: 0, v100: 0, v250: 0, v500: 0, v1852: 0,
+        seuil: 0, tDepl: 0, dDepl: 0, vDepl: 0, trace: R.pts.length ? Traces.alleger(R.pts) : [], lieu: R.pts.length ? await lieuDe(R.pts[0].lat, R.pts[0].lon) : '' });
+    }
     if (c) Object.assign(r, c, { trace: Traces.alleger(R.pts), lieu: await lieuDe(R.pts[0].lat, R.pts[0].lon) });
     return r;
   }
@@ -135,7 +156,7 @@ const Seances = (() => {
     return r;
   }
   // une séance trop courte (radar ouvert sans naviguer) n'apparaît pas dans la liste
-  const vide = r => !r || !r.t0 || r.nPos < 30 || r.duree < 120000 || r.dist < 200;
+  const vide = r => !r || !r.t0 || (!r.manuel && (r.nPos < 30 || r.duree < 120000 || r.dist < 200));
 
   // ---------- trait de côte (donnees/cote.json, tiré du relief : outils/trait_cote.py) ----------
   let coteP = null;
@@ -163,7 +184,35 @@ const Seances = (() => {
         out.push(construire(g, membres.map(x => ({ src: x, r: res.get(x) })), m));
       } else if (!vide(res.get(s.src))) out.push(construire(s.src, [{ src: s.src, r: res.get(s.src) }], m));
     }
+    await nommer(out);
     return out.sort((a, b) => b.t0 - a.t0);
+  }
+  // ---------- nom du spot (si pas saisi) ----------
+  // 1. nom saisi sur une séance partie à moins de 1 km ; 2. plage la plus proche du départ (< 1 km), avec sa commune ;
+  // 3. localité (ville, village, quartier) à moins de 4 km ; 4. port de marée de la zone (lieuDe, gardé dans le résumé).
+  // Plages et localités : donnees/lieux.json (OpenStreetMap, outils/lieux_osm.py).
+  let lieuxP = null;
+  const lieux = () => lieuxP || (lieuxP = fetch('donnees/lieux.json').then(r => r.json()).then(j => j.zones).catch(() => null));
+  const depart = s => s.trace && s.trace[0];
+  const kmEntre = (a, b) => Math.hypot((a[1] - b[1]) * 111.32 * Math.cos(a[0] * Math.PI / 180), (a[0] - b[0]) * 110.57);
+  async function nomAuto(p) {
+    const L = await lieux(), zs = await zones(); if (!L) return null;
+    let z = null, bd = Infinity;
+    for (const c of zs) { const [a, b, cc, d] = c.bornes, dd = Math.max(0, a - p[0], p[0] - cc) + Math.max(0, b - p[1], p[1] - d); if (dd < bd) { bd = dd; z = c; } }
+    const l = z && bd <= 0.2 && L[z.id]; if (!l) return null;
+    let pl = null, pd = 1; for (const x of l.plages) { const d = kmEntre(p, [x[2], x[3]]); if (d < pd) { pd = d; pl = x; } }
+    if (pl) return pl[1] && pl[1] !== pl[0] ? pl[1] + ' · ' + pl[0] : pl[0];
+    let lo = null, ld = 4; for (const x of l.localites) { const d = kmEntre(p, [x[2], x[3]]); if (d < ld) { ld = d; lo = x; } }
+    return lo ? lo[0] : null;
+  }
+  async function nommer(out) {
+    const refs = out.filter(s => s.lieuSaisi && depart(s));
+    for (const s of out) {
+      if (s.lieuSaisi || !depart(s)) continue;
+      let r = null, rd = 1; for (const x of refs) { const d = kmEntre(depart(s), depart(x)); if (d < rd) { rd = d; r = x; } }
+      const n = r ? r.lieuSaisi : await nomAuto(depart(s));
+      if (n) s.lieu = s.lieuAuto = n;
+    }
   }
   function construire(id, membres, m) {
     membres.sort((a, b) => a.r.t0 - b.r.t0);
@@ -171,8 +220,10 @@ const Seances = (() => {
     const e = m.seances[id] || {};
     return { id, sources: membres.map(x => x.src), groupe: membres.length > 1, t0: R[0].t0, t1: R[R.length - 1].t1, duree: sm('duree'), dist: sm('dist'),
       vInst: mx('vInst'), v2s: mx('v2s'), v100: mx('v100'), v250: mx('v250'), v500: mx('v500'), v1852: mx('v1852'), nSauts: sm('nSauts'), hMax: mx('hMax'),
-      trace: R.flatMap(r => r.trace || []), traces: R.map(r => r.trace || []), type: R[0].type, profil: R[0].profil,
-      sport: e.sport !== undefined ? e.sport : R[0].sportAuto, commentaire: e.commentaire || '', lieu: e.lieu != null ? e.lieu : R[0].lieu || '' };
+      trace: R.flatMap(r => r.trace || []), traces: R.map(r => r.trace || []), type: R[0].type, profil: R[0].profil, manuel: R.every(r => r.manuel),
+      sport: e.sport !== undefined ? e.sport : R[0].sportAuto, commentaire: e.commentaire || '', lieu: e.lieu || R[0].lieu || '',
+      // nom saisi : seulement s'il diffère du port proposé avant le 16/12/2026 (la fiche Modifier enregistrait le nom affiché)
+      lieuSaisi: e.lieu && e.lieu !== R[0].lieu ? e.lieu : null, lieuAuto: R[0].lieu || '' };
   }
   async function seance(id) { return (await liste()).find(s => s.id === id) || null; }
   function modifier(id, champs) { const m = meta(); m.seances[id] = Object.assign(m.seances[id] || {}, champs); setMeta(m); }
@@ -220,5 +271,5 @@ const Seances = (() => {
   const couleur = s => (sport(s.sport) || {}).c || '#8a9aa0';
 
   return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, vit, dist, duree, fr, sports, setSports, sport, SPORTS_DEFAUT, PALETTE,
-    liste, seance, contenu, nomSource, cote, ajouterFichier, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
+    liste, seance, contenu, nomSource, cote, ajouterFichier, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
 })();

@@ -154,7 +154,7 @@ const Bilan = (() => {
     const R = Traces.lire(await Seances.contenu(s.src), s.nom);
     const pts = Traces.completer(R.pts.slice().sort((a, b) => a.t - b.t));
     const b = { v: VERSION, taille: s.taille, roches: SIG_ROCHES, seuil: Seances.seuilDepl(), tDepl: 0, dDepl: 0, calcule: Date.now(), sauts: [], evites: [], contacts: [] };
-    if (pts.length >= 30) {
+    if (pts.length >= 30 && R.type !== 'manuel') { // séance manuelle : trace dessinée, ni roches ni sauts ni vitesses
       // en déplacement : au-dessus du seuil des réglages (comme le rejeu) ; recalculé si le seuil change
       const ch = Traces.chiffres(pts, b.seuil); if (ch) { b.tDepl = ch.tDepl; b.dDepl = ch.dDepl; }
       b.sauts = Traces.sautsVol(R.sauts || [], pts).map(x => ({ t: x.t, vol: Math.round(x.vol * 100) / 100, d: x.d == null ? null : Math.round(x.d * 10) / 10, h: x.h }));

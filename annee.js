@@ -144,7 +144,7 @@ const Annee = (() => {
     C.seuil = S.seuilDepl(); const dep0 = () => ({ t: 0, d: 0, duree: 0 });
     C.depl = dep0(); C.deplSport = new Map();
     for (const s of ss) {
-      const bs = B(s); if (!bs.length) continue;
+      const bs = B(s); if (!bs.length || s.manuel) continue; // manuelle : pas de temps en déplacement
       const t = bs.reduce((a, b) => a + (b.tDepl || 0), 0), d = bs.reduce((a, b) => a + (b.dDepl || 0), 0), k = s.sport || null;
       if (!C.deplSport.has(k)) C.deplSport.set(k, dep0());
       for (const o of [C.depl, C.deplSport.get(k)]) { o.t += t; o.d += d; o.duree += s.duree; }
@@ -272,8 +272,8 @@ const Annee = (() => {
         ${tuile(C.hiver, '', 'sortie' + (C.hiver > 1 ? 's' : '') + ' d\'hiver (déc. à fév.)')}
         ${tuile(dateL(p.t0).replace(/^./, c => c.toUpperCase()), '', 'première séance de l\'année · ' + esc(nomSport(p.sport)) + (p.lieu ? ', ' + esc(p.lieu) : ''), 'anL2 anLien anPetit" data-s="' + esc(p.id))}</div>` });
     }
-    // 4. records
-    {
+    // 4. records (aucun si l'année n'a que des séances manuelles)
+    if (C.rec.v2s) {
       const r = C.rec.v2s, [vn, vu] = vU(C.vOk(r, 'v2s')), d = C.recPrec ? C.vOk(r, 'v2s') - C.recPrec : null;
       const ligne = (lib, s, k) => s && C.vOk(s, k) ? `<div class="anLigne anLien" data-s="${esc(s.id)}"><span class="g">${lib}<small>${esc(nomSport(s.sport))} · ${dateC(s.t0)}${s.lieu ? ' · ' + esc(s.lieu) : ''}</small></span><span class="v">${vU(C.vOk(s, k))[0]} <small>${vU(C.vOk(s, k))[1]}</small></span></div>` : '';
       const pm = C.parMois, vals = pm.filter(v => v != null), lo = Math.min(...vals) * 0.9, hi = Math.max(...vals) * 1.02;
@@ -357,7 +357,7 @@ const Annee = (() => {
     let fs = 32; do { g.font = `${fs}px system-ui`; fs -= 1; } while (g.measureText(eqT).width > 940 && fs > 18);
     g.fillStyle = '#9ff3e9'; g.fillText(eqT, 70, 895);
     g.strokeStyle = '#14403f'; g.lineWidth = 3; g.beginPath(); g.moveTo(70, 930); g.lineTo(1010, 930); g.stroke();
-    const items = [['Sport n° 1', nomSport(C.sports[0].id)], ['Spot favori', C.lieux[0].nom], ['Vitesse max', vU(C.vOk(C.rec.v2s, 'v2s')).join(' ')],
+    const items = [['Sport n° 1', nomSport(C.sports[0].id)], ['Spot favori', C.lieux[0].nom], ['Vitesse max', C.rec.v2s ? vU(C.vOk(C.rec.v2s, 'v2s')).join(' ') : '–'],
       ['Vitesse moy. en déplacement', C.vDepl(C.depl) ? vU(C.vDepl(C.depl)).join(' ') : '–'],
       ['Plus haut saut', C.hMax && C.hMax.hMax > 0 ? S.fr(C.hMax.hMax, 1) + ' m' : '–'], ['Cailloux évités / contacts', C.evites.length + ' / ' + C.contacts.length], ['Séance la plus froide', froid != null ? S.fr(froid, 0) + ' °C' : '–']];
     items.forEach(([l, v], i) => {

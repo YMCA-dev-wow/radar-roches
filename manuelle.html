@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<script src="diagnostic.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Séance manuelle</title>
+<meta name="theme-color" content="#071318">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  body { overscroll-behavior: none; }
+  .page { max-width: 560px; }
+  .entete { display: flex; align-items: center; gap: 10px; }
+  .entete h1 { flex: 1; font-size: 20px; margin: 0; }
+  .ico { width: 38px; height: 38px; padding: 0; justify-content: center; font-size: 17px; flex: none; }
+  label.l { display: block; font-size: 12px; color: var(--mu); margin: 14px 0 4px; }
+  input, textarea { font: inherit; color: var(--tx); background: var(--p1); border: 1px solid var(--ln); border-radius: 10px; padding: 9px 10px; width: 100%; box-sizing: border-box; }
+  #dist { width: 100%; }
+  .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sports { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sports button { padding: 6px 11px; font-size: 13px; border-radius: 16px; }
+  .sports button.sel { border-color: var(--ac); color: var(--ac); }
+  .sports i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .note { font-size: 12px; color: var(--mu); margin-top: 4px; }
+  .parcours { width: 100%; justify-content: space-between; margin-top: 2px; }
+  .parcours b { color: var(--ac); font-weight: 600; }
+  .err { color: var(--dan, #ff6b6b); font-size: 13px; margin-top: 6px; min-height: 1em; }
+  #creer { width: 100%; margin-top: 18px; }
+  #carteF { position: fixed; inset: 0; z-index: 3000; background: var(--bg); display: flex; flex-direction: column; }
+  #carteF[hidden] { display: none; }
+  #carteF .haut { display: flex; align-items: center; gap: 8px; padding: 8px 10px; padding-top: max(8px, env(safe-area-inset-top)); }
+  #carteF .haut b { flex: 1; }
+  #carteM { flex: 1; }
+  #carteF .bas { padding: 10px 12px; padding-bottom: max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--ln); background: var(--p1); }
+  #carteF .stat { display: flex; justify-content: space-between; font-weight: 600; }
+  #carteF .rep { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 13px; color: var(--mu); }
+  #carteF .rep input { width: 64px; padding: 5px 8px; }
+  #carteF .boutons { display: flex; gap: 8px; } #carteF .boutons button { flex: 1; justify-content: center; }
+  #fondsPanM { position: absolute; top: 56px; right: 10px; z-index: 3100; background: var(--p1); border: 1px solid var(--ln); border-radius: 12px; padding: 8px 12px; width: min(320px, 86vw); }
+  .pointM { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 3px solid #0e6fa5; box-sizing: border-box; }
+  .pointM.dep { background: #0e6fa5; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="entete"><button class="ico" id="fermer" title="Fermer sans enregistrer">✕</button><h1 id="titreP">Séance manuelle</h1></div>
+  <p class="note">Montre oubliée ? Indique les heures et, si tu veux, dessine le parcours : la séance compte dans les heures, les distances et le calendrier (pas dans les records).</p>
+
+  <label class="l">Sport</label>
+  <div class="sports" id="sports"></div>
+
+  <label class="l" for="date">Date</label>
+  <input type="date" id="date">
+  <div class="deux">
+    <div><label class="l" for="debut">Début</label><input type="time" id="debut"></div>
+    <div><label class="l" for="fin">Fin</label><input type="time" id="fin"></div>
+  </div>
+  <div class="note" id="duree"></div>
+
+  <label class="l">Parcours</label>
+  <button class="parcours" id="tracer"><span>✎ Tracer sur la carte</span><b id="resTrace"></b></button>
+  <div id="blocDist">
+    <label class="l" for="dist">ou distance seule (<span id="uDist">km</span>)</label>
+    <input type="number" id="dist" min="0" step="0.1" inputmode="decimal" placeholder="facultatif">
+  </div>
+
+  <label class="l" for="comm">Commentaire</label>
+  <input id="comm" placeholder="Dockstart, montre oubliée">
+  <label class="l" for="lieu">Lieu</label>
+  <input id="lieu" placeholder="vide : nom proposé d'après le départ">
+
+  <div class="err" id="err"></div>
+  <button class="prim" id="creer">Créer la séance</button>
+</div>
+
+<div id="carteF" hidden>
+  <div class="haut"><button class="ico" id="carteRet" title="Retour">‹</button><b>Tracer le parcours</b><button class="ico" id="carteFonds" title="Fonds de carte">🗺</button></div>
+  <div id="fondsPanM" hidden></div>
+  <div id="carteM"></div>
+  <div class="bas">
+    <div class="stat"><span id="cPts">0 point</span><span id="cDist">0 km</span></div>
+    <div class="note" id="cAide">Touche la carte pour ajouter un point ; fais glisser un point pour le déplacer.</div>
+    <div class="rep"><span>Répéter le tracé ×</span><input type="number" id="rep" min="1" max="50" step="1" value="1" inputmode="numeric"><span id="cTot"></span></div>
+    <div class="boutons"><button id="cAnnul">↶ Annuler le point</button><button id="cEff">Effacer</button><button class="prim" id="cOk">Valider</button></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="traces.js"></script>
+<script src="seances.js"></script>
+<script src="fonds.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), S = Seances;
+const prm = new URLSearchParams(location.search), idSeance = prm.get('seance');
+let sport = null, trace = [], srcManuelle = null, seanceEdit = null;
+const kmU = () => S.unites().d === 'mi' ? 1852 : 1000;   // unité de la distance saisie (réglages généraux)
+const deux = n => String(n).padStart(2, '0');
+const jourISO = d => `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`, heureISO = d => `${deux(d.getHours())}:${deux(d.getMinutes())}`;
+const distTxt = m => { const d = S.dist(m); return d.n + ' ' + d.u; };
+const longueur = tr => { let L = 0; for (let i = 1; i < tr.length; i++) L += Traces.distM({ lat: tr[i - 1][0], lon: tr[i - 1][1] }, { lat: tr[i][0], lon: tr[i][1] }); return L; };
+const repN = () => Math.max(1, Math.min(50, Math.round(+$('rep').value || 1)));
+
+function rendreSports() {
+  const box = $('sports'); box.innerHTML = '';
+  for (const sp of S.sports()) {
+    const b = document.createElement('button'); b.className = sp.id === sport ? 'sel' : '';
+    const i = document.createElement('i'); i.style.background = sp.c; b.append(i, sp.nom);
+    b.onclick = () => { sport = sp.id; rendreSports(); };
+    box.append(b);
+  }
+}
+function bornes() {
+  const d = $('date').value, a = $('debut').value, b = $('fin').value; if (!d || !a || !b) return null;
+  const [y, m, j] = d.split('-').map(Number), [ha, ma] = a.split(':').map(Number), [hb, mb] = b.split(':').map(Number);
+  return { t0: +new Date(y, m - 1, j, ha, ma), t1: +new Date(y, m - 1, j, hb, mb) };
+}
+function majInfos() {
+  const B = bornes();
+  $('duree').textContent = B && B.t1 > B.t0 ? 'Durée : ' + S.duree(B.t1 - B.t0) : '';
+  const L = longueur(trace), n = repN();
+  $('resTrace').textContent = trace.length > 1 ? `${trace.length} points · ${distTxt(L * n)}${n > 1 ? ' (×' + n + ')' : ''}` : '';
+  $('blocDist').hidden = trace.length > 1;
+  $('uDist').textContent = S.unites().d === 'mi' ? 'milles' : 'km';
+}
+['date', 'debut', 'fin', 'dist'].forEach(k => $(k).addEventListener('input', () => { $('err').textContent = ''; majInfos(); }));
+
+// ---------- carte : tracé point par point ----------
+let carte = null, ligne = null, marques = [];
+function ouvrirCarte() {
+  $('carteF').hidden = false;
+  if (!carte) {
+    carte = L.map('carteM', { zoomControl: true });
+    fondsCarte(carte, $('fondsPanM'), 'manuelle.fonds', { base: 'ortho', shom: false });
+    ligne = L.polyline([], { color: '#5ac8fa', weight: 4 }).addTo(carte);
+    carte.on('click', e => { trace.push([+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)]); dessiner(); });
+    centrer();
+  }
+  setTimeout(() => carte.invalidateSize(), 50);
+  dessiner();
+}
+async function centrer() {
+  if (trace.length > 1) return carte.fitBounds(L.latLngBounds(trace), { padding: [40, 40] });
+  carte.setView([48.65, -2.05], 12);
+  // sinon : départ de la séance la plus proche dans le temps (souvent le même spot)
+  try {
+    const B = bornes(), t = B ? B.t0 : Date.now(), l = (await S.liste()).filter(s => s.trace && s.trace.length);
+    const s = l.sort((a, b) => Math.abs(a.t0 - t) - Math.abs(b.t0 - t))[0];
+    if (s && trace.length < 2) carte.setView(s.trace[0], 14);
+  } catch {}
+}
+function dessiner() {
+  ligne.setLatLngs(trace);
+  marques.forEach(m => m.remove()); marques = [];
+  trace.forEach((p, i) => {
+    const m = L.marker(p, { draggable: true, icon: L.divIcon({ className: '', html: `<div class="pointM${i ? '' : ' dep'}"></div>`, iconSize: [14, 14], iconAnchor: [7, 7] }) }).addTo(carte);
+    m.on('drag', e => { trace[i] = [+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)]; ligne.setLatLngs(trace); majCarte(); });
+    m.on('dragend', majInfos);
+    marques.push(m);
+  });
+  majCarte(); majInfos();
+}
+function majCarte() {
+  const L1 = longueur(trace), n = repN(), ferme = trace.length > 2 && longueur([trace[0], trace[trace.length - 1]]) < 50;
+  $('cPts').textContent = trace.length + ' point' + (trace.length > 1 ? 's' : '');
+  $('cDist').textContent = distTxt(L1);
+  $('cTot').textContent = n > 1 ? `= ${distTxt(L1 * n)} · ${ferme ? n + ' tours' : 'aller, retour, aller…'}` : '';
+}
+$('rep').addEventListener('input', () => { majCarte(); majInfos(); });
+$('cAnnul').onclick = () => { trace.pop(); dessiner(); };
+$('cEff').onclick = () => { trace = []; dessiner(); };
+$('cOk').onclick = $('carteRet').onclick = () => { $('carteF').hidden = true; majInfos(); };
+$('carteFonds').onclick = () => { $('fondsPanM').hidden = !$('fondsPanM').hidden; };
+$('tracer').onclick = ouvrirCarte;
+
+// ---------- enregistrement ----------
+$('fermer').onclick = () => history.length > 1 ? history.back() : (location.href = 'seances.html');
+$('creer').onclick = async () => {
+  const B = bornes(), err = t => { $('err').textContent = t; };
+  if (!sport) return err('Choisis un sport.');
+  if (!B) return err('Indique la date, l\'heure de début et l\'heure de fin.');
+  if (B.t1 <= B.t0) return err('L\'heure de fin doit être après l\'heure de début.');
+  if (B.t1 > Date.now() + 600e3) return err('La séance ne peut pas finir dans le futur.');
+  const avecTrace = trace.length > 1, dist = avecTrace ? null : (+String($('dist').value).replace(',', '.') || 0) * kmU();
+  const M = { t0: B.t0, t1: B.t1, trace: avecTrace ? trace : [], rep: avecTrace ? repN() : 1, dist: dist || null };
+  $('creer').disabled = true;
+  try {
+    let src = srcManuelle;
+    if (src) await S.modifierManuelle(src, M); else src = await S.ajouterManuelle(M);
+    const id = seanceEdit ? seanceEdit.id : src, lieu = $('lieu').value.trim();
+    S.modifier(id, { sport, commentaire: $('comm').value.trim(), lieu: lieu && (!seanceEdit || lieu !== seanceEdit.lieuAuto) ? lieu : null });
+    location.replace('rejeu.html?seance=' + encodeURIComponent(id));
+  } catch (e) { $('creer').disabled = false; err('Enregistrement impossible : ' + e.message); }
+};
+
+// ---------- ouverture : nouvelle séance (date du calendrier en option) ou modification ----------
+(async () => {
+  const maintenant = new Date(), d = prm.get('date') ? new Date(prm.get('date') + 'T12:00') : maintenant;
+  $('date').value = jourISO(d); $('date').max = jourISO(maintenant);
+  if (idSeance) {
+    seanceEdit = await S.seance(idSeance);
+    for (const src of seanceEdit ? seanceEdit.sources : []) { const M = await S.lireManuelle(src); if (M) { srcManuelle = src; Object.assign(seanceEdit, { M }); break; } }
+    if (!srcManuelle) { $('err').textContent = 'Cette séance n\'est pas une séance manuelle.'; $('creer').disabled = true; }
+    else {
+      const M = seanceEdit.M, a = new Date(M.t0), b = new Date(M.t1);
+      $('titreP').textContent = 'Modifier la séance manuelle'; $('creer').textContent = 'Enregistrer';
+      $('date').value = jourISO(a); $('debut').value = heureISO(a); $('fin').value = heureISO(b);
+      trace = M.trace || []; $('rep').value = M.rep || 1;
+      if (M.dist) $('dist').value = +(M.dist / kmU()).toFixed(2);
+      sport = seanceEdit.sport; $('comm').value = seanceEdit.commentaire || ''; $('lieu').value = seanceEdit.lieuSaisi || '';
+      if (prm.get('tracer')) ouvrirCarte();
+    }
+  }
+  rendreSports(); majInfos();
+})();
+</script>
+</body>
+</html>

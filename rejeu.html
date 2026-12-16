@@ -314,7 +314,7 @@
 <div class="feuilleR" id="fModif" hidden><div class="in"><div class="poignee"></div><h2>Sport</h2>
   <div class="sportsM" id="mSports"></div>
   <h2>Commentaire</h2><textarea id="mComm" placeholder="Matériel, conditions…"></textarea>
-  <h2>Lieu</h2><input id="mLieu" placeholder="Lieu">
+  <h2>Lieu</h2><input id="mLieu" placeholder="Lieu (vide : nom proposé)">
   <div style="display:flex;gap:8px;margin-top:14px"><button id="mAnnul" style="flex:1">Annuler</button><button class="primary" id="mOk" style="flex:1">Enregistrer</button></div>
 </div></div>
 <input type="file" id="gpxFile" accept=".gpx,.fit,.jsonl,application/gpx+xml" hidden>
@@ -1263,6 +1263,7 @@ $('forceH').onchange = recalc;
 // =====================================================================
 // Ouverture : une séance (liste des séances), un journal (Plus → Journaux), un exemple ou un fichier
 // =====================================================================
+let manuelCourant = null;    // séance manuelle ({ t0, t1, trace, rep, dist }) : trace dessinée, ni roches ni vitesses max
 let seanceCourante = null;   // séance de Seances.liste() (titre, sport, commentaire), ou null (fichier ouvert directement)
 let contenusCourants = [];   // [{ contenu, nom, src }] pour l'export
 $('gpxFile').onchange = async e => {
@@ -1284,9 +1285,11 @@ async function ouvrirContenus(contenus, nom) {
   afficherBandeauEx(exempleJournal);
   $('vRow').hidden = !sansHeure;
   dernierGPX = [contenus, nom];
+  manuelCourant = (R.find(r => r.type === 'manuel') || {}).manuel || null;
+  if (manuelCourant && pts.length < 2) return afficherManuelSeul(nom);
   if (pts.length < 10) throw new Error('trop peu de points');
   chiffresSeance = Traces.chiffres(pts, Seances.seuilDepl());
-  $('info').textContent = (sansHeure ? '⚠ trace sans heures, vitesse supposée constante · ' : '') + `${nom} · ${new Date(pts[0].t).toLocaleDateString('fr-FR')} ${heure(pts[0].t)} · ${pts.length} points${repris}`;
+  $('info').textContent = manuelCourant ? 'Séance manuelle · trace dessinée, parcourue à vitesse constante' : (sansHeure ? '⚠ trace sans heures, vitesse supposée constante · ' : '') + `${nom} · ${new Date(pts[0].t).toLocaleDateString('fr-FR')} ${heure(pts[0].t)} · ${pts.length} points${repris}`;
   majTitre();
   map.invalidateSize();
   map.fitBounds(L.latLngBounds(pts.map(p => [p.lat, p.lon])), { padding: [30, 30] });
@@ -1294,8 +1297,20 @@ async function ouvrirContenus(contenus, nom) {
   $('play').disabled = false;
   preparerSauts();
   majResume();
-  await calculer();
+  if (manuelCourant) { busy(null); dessinerTrace(); listerEvenements(); dessinerFrise(); seek(cur); } // pas d'analyse des roches
+  else await calculer();
   chargerVent();
+}
+// séance manuelle sans tracé : durée et distance saisie seulement
+function afficherManuelSeul(nom) {
+  const M = manuelCourant, s = seanceCourante, dur = M.t1 - M.t0;
+  chiffresSeance = null; pts = []; busy(null); $('play').disabled = true;
+  $('titre').textContent = (s ? Seances.titre(s) : nom) + ' · ' + new Date(M.t0).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+  $('sousTitre').textContent = [heure(M.t0).slice(0, 5) + ' – ' + heure(M.t1).slice(0, 5), s && s.lieu, s && s.commentaire].filter(Boolean).join(' · ');
+  const d = Seances.dist(M.dist || 0), v = M.dist && dur > 0 ? Seances.vit(M.dist / (dur / 1000)) : null;
+  $('resume').style.gridTemplateColumns = 'repeat(3, 1fr)';
+  $('resume').innerHTML = `<span><b>${Seances.duree(dur)}</b><small>durée</small></span><span><b>${M.dist ? d.n : '–'}</b><small>${d.u}</small></span><span><b>${v ? v.n : '–'}</b><small>${v ? v.u : ''} moy.</small></span>`;
+  $('info').textContent = 'Séance manuelle sans tracé · menu ⋮ → Modifier la séance manuelle pour dessiner le parcours';
 }
 $('vSupp').onchange = () => dernierGPX && ouvrirContenus(...dernierGPX);
 async function ouvrirSeance(id) {
@@ -1421,6 +1436,12 @@ function chiffresFenetre() {
 }
 function majResume() {
   const { c, ev, zoom } = chiffresFenetre(); if (!c) return;
+  if (manuelCourant) { // vitesse constante : durée, distance, moyenne
+    const d = Seances.dist(c.dist), v = Seances.vit(c.vmoy);
+    $('resume').style.gridTemplateColumns = 'repeat(3, 1fr)';
+    $('resume').innerHTML = `<span><b>${Seances.duree(c.duree)}</b><small>${zoom ? 'portion' : 'durée'}</small></span><span><b>${d.n}</b><small>${d.u}</small></span><span><b>${v.n}</b><small>${v.u} moy.</small></span>`;
+    $('resume').classList.toggle('zoom', zoom); return;
+  }
   const v = Seances.vit(c.v2s), d = Seances.dist(c.dist);
   const A = analyseFenetre(), vg = A && A.bestUp ? Seances.vit(A.bestUp) : null;
   $('resume').style.gridTemplateColumns = `repeat(${vg ? 5 : 4}, 1fr)`;
@@ -1443,9 +1464,11 @@ function ouvrirResume(page = 0) {
     [V(c.vInst), 'vitesse instantanée'], [V(c.v2s), 'max sur 2 s'], [V(c.v100), 'max sur 100 m'],
     [V(c.v250), 'max sur 250 m'], [V(c.v500), 'max sur 500 m'], [c.v1852 ? V(c.v1852) : '–', 'max sur 1 mille'],
     [events.length, events.length > 1 ? 'alertes' : 'alerte'], [sauts.length, sauts.length > 1 ? 'sauts' : 'saut'], [sauts.length ? fr(hm) + '<u>m</u>' : '–', 'plus haut saut']];
+  if (manuelCourant) cases.splice(3);   // séance manuelle : stats indisponibles masquées
   $('rGrille').innerHTML = cases.map(([b, l]) => `<div><b>${b}</b><small>${l}</small></div>`).join('');
   $('rBarreS').innerHTML = `<div class="barreS"><i style="width:${100 - pS}%;background:var(--accent)"></i><i style="width:${pS}%;background:#4a6168"></i></div>` +
     `<div class="legS"><span><i style="background:var(--accent)"></i>en déplacement ${Seances.duree(c.tDepl)}</span><span><i style="background:#4a6168"></i>${lS} ${Seances.duree(tSous)}</span><span class="sub">seuil : Plus → Réglages généraux</span></div>`;
+  if (manuelCourant) $('rBarreS').innerHTML = '<div class="legS"><span class="sub">Séance manuelle : trace dessinée parcourue à vitesse constante (moyenne = distance ÷ durée, pauses comprises). Pas de vitesse max, de sauts ni de détection des roches ; la séance ne compte pas dans les records.</span></div>';
   const avecVent = !!ventCourant; if (avecVent) remplirVent();
   $('pVent').hidden = !avecVent;
   const avecSauts = sauts.length > 0; $('pSauts').hidden = !avecSauts;
@@ -1539,8 +1562,9 @@ $('bMenu').onclick = () => {
   const l = $('menuListe'); l.innerHTML = '';
   const s = seanceCourante;
   if (s) l.append(menuAction('✎', 'Modifier', 'sport, commentaire, lieu', ouvrirModif));
-  if (pts.length) l.append(menuAction('⇩', 'Exporter la trace (GPX)', 'pour Strava, Garmin Connect, Suunto…', () => Seances.exporter(nomFichier('gpx'), Traces.gpx(pts, $('titre').textContent), 'application/gpx+xml').catch(e => alert(e.message))));
-  const journaux = contenusCourants.filter(c => typeof c.contenu === 'string' && c.src && !c.src.startsWith('ex:') && /^\s*\{/.test(c.contenu));
+  if (s && manuelCourant) l.append(menuAction('✎', 'Modifier la séance manuelle', 'heures, parcours dessiné, distance', () => { location.href = 'manuelle.html?seance=' + encodeURIComponent(s.id); }));
+  if (pts.length && !manuelCourant) l.append(menuAction('⇩', 'Exporter la trace (GPX)', 'pour Strava, Garmin Connect, Suunto…', () => Seances.exporter(nomFichier('gpx'), Traces.gpx(pts, $('titre').textContent), 'application/gpx+xml').catch(e => alert(e.message))));
+  const journaux = contenusCourants.filter(c => typeof c.contenu === 'string' && c.src && !c.src.startsWith('ex:') && /^\s*\{/.test(c.contenu) && !/^\s*\{\s*"manuel"/.test(c.contenu));
   if (journaux.length) l.append(menuAction('⇩', 'Logs pour débug (.jsonl)', 'à envoyer avec tes retours sur l’appli : positions, sons, sauts, état du téléphone', () => Seances.exporter(nomFichier('jsonl'), journaux.map(c => c.contenu).join('\n'), 'application/octet-stream').catch(e => alert(e.message))));
   const fichiers = contenusCourants.filter(c => c.src && c.src.startsWith('f:') && !/^\s*\{/.test(typeof c.contenu === 'string' ? c.contenu : ''));
   for (const c of fichiers) l.append(menuAction('⇩', "Exporter le fichier d'origine", c.nom, () => Seances.exporter(c.nom, c.contenu).catch(e => alert(e.message))));
@@ -1573,8 +1597,10 @@ function ouvrirModif() {
 $('mAnnul').onclick = () => { $('fModif').hidden = true; };
 $('mOk').onclick = () => {
   const s = seanceCourante;
-  Seances.modifier(s.id, { sport: sportChoisi, commentaire: $('mComm').value.trim(), lieu: $('mLieu').value.trim() });
-  Object.assign(s, { sport: sportChoisi, commentaire: $('mComm').value.trim(), lieu: $('mLieu').value.trim() });
+  // lieu : enregistré seulement s'il diffère du nom proposé (sinon il reste automatique) ; vide = retour au nom proposé
+  const li = $('mLieu').value.trim(), saisi = li && li !== s.lieuAuto ? li : null;
+  Seances.modifier(s.id, { sport: sportChoisi, commentaire: $('mComm').value.trim(), lieu: saisi });
+  Object.assign(s, { sport: sportChoisi, commentaire: $('mComm').value.trim(), lieu: saisi || s.lieuAuto || '', lieuSaisi: saisi });
   $('fModif').hidden = true; majTitre();
 };
 // =====================================================================
