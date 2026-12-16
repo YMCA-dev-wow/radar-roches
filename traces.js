@@ -89,7 +89,8 @@ const Traces = (() => {
       const devVal = {};
       for (const f of d.dev) {
         const nom = champsDev[f.idx + '/' + f.num];
-        if (nom && f.size === 4) devVal[nom] = dv.getFloat32(pos, d.le);
+        if (nom === 'description') { const b = new Uint8Array(buf, pos, f.size), z = b.indexOf(0); devVal.description = new TextDecoder().decode(z < 0 ? b : b.subarray(0, z)).trim(); } // Suunto : description saisie dans l'appli
+        else if (nom && f.size === 4) devVal[nom] = dv.getFloat32(pos, d.le);
         else if (nom && /^acc_[xyz]$/.test(nom) && f.size >= 4) { const a = []; for (let i = 0; i + 1 < f.size; i += 2) a.push(dv.getInt16(pos + i, d.le)); devVal[nom] = a; }
         pos += f.size;
       }
@@ -97,6 +98,7 @@ const Traces = (() => {
       if (rec[253] != null) lastTs = rec[253];
       else if (compTs != null) lastTs = (compTs >= (lastTs & 0x1f) ? lastTs - (lastTs & 0x1f) + compTs : lastTs - (lastTs & 0x1f) + 32 + compTs);
       if (d.glob === 18 && rec[5] != null && rec[5] !== 0xff) R.sportFIT = rec[5]; // session : sport FIT (5 = planche à voile…)
+      if (devVal.description) R.description = devVal.description;
       if (d.glob === 20 && devVal.acc_x && devVal.acc_y && devVal.acc_z && devVal.acc_x[0] !== 32767) R.brut.push({ t: EPOCH + lastTs * 1000, x: devVal.acc_x, y: devVal.acc_y, z: devVal.acc_z }); // 32767 : seconde sans mesure
       if (d.glob === 285 && rec[3] > 0 && rec[3] < 10) {
         const vN = rec[8] != null && rec[8] !== 0xffffffff ? rec[8] / 1000 : rec[7] != null && rec[7] !== 0xffff ? rec[7] / 1000 : null;

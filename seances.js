@@ -8,7 +8,7 @@ const Seances = (() => {
   const APPLI_S = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   let nj = null;
   const NJ = () => nj || (nj = (typeof Natif !== 'undefined' && Natif && Natif.journal) || window.Capacitor.registerPlugin('Journal'));
-  const VERSION_RESUME = 4; // à augmenter quand le calcul des chiffres change (résumés recalculés)
+  const VERSION_RESUME = 5; // à augmenter quand le calcul des chiffres change (résumés recalculés)
 
   // ---------- préférences et réglages (localStorage) ----------
   const lireLS = (k, d) => { try { const v = localStorage.getItem('radar.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
@@ -169,7 +169,7 @@ const Seances = (() => {
   async function calculerResume(s) {
     const R = Traces.lire(await contenu(s.src), s.nom), c = Traces.chiffres(R.pts);
     const r = { v: VERSION_RESUME, taille: s.taille, nom: s.nom, type: R.type, nPos: R.pts.length, nSauts: R.sauts.length,
-      hMax: R.sauts.reduce((m, x) => Math.max(m, x.hInt ?? x.h ?? 0), 0) /* hauteur intégrée (celle du rejeu), pas la chute libre */, profil: R.profil, sportAuto: PROFIL_SPORT[R.profil] || FIT_SPORT[R.sportFIT] || null };
+      hMax: R.sauts.reduce((m, x) => Math.max(m, x.hInt ?? x.h ?? 0), 0) /* hauteur intégrée (celle du rejeu), pas la chute libre */, profil: R.profil, sportAuto: PROFIL_SPORT[R.profil] || FIT_SPORT[R.sportFIT] || null, description: R.description || '' };
     if (R.type === 'manuel') { // vitesse constante : pas de vitesses max (records), de sauts ni de temps en déplacement
       const M = R.manuel, duree = M.t1 - M.t0, dist = c ? c.dist : (+M.dist || 0);
       return Object.assign(r, { manuel: true, t0: M.t0, t1: M.t1, duree, dist, vmoy: duree > 0 ? dist / (duree / 1000) : 0, vInst: 0, v2s: 0, v100: 0, v250: 0, v500: 0, v1852: 0,
@@ -250,7 +250,7 @@ const Seances = (() => {
     return { id, sources: membres.map(x => x.src), groupe: membres.length > 1, t0: R[0].t0, t1: R[R.length - 1].t1, duree: sm('duree'), dist: sm('dist'),
       vInst: mx('vInst'), v2s: mx('v2s'), v100: mx('v100'), v250: mx('v250'), v500: mx('v500'), v1852: mx('v1852'), nSauts: sm('nSauts'), hMax: mx('hMax'),
       trace: R.flatMap(r => r.trace || []), traces: R.map(r => r.trace || []), type: R[0].type, profil: R[0].profil, manuel: R.every(r => r.manuel),
-      sport: e.sport !== undefined ? e.sport : R[0].sportAuto, commentaire: e.commentaire || '', lieu: e.lieu || R[0].lieu || '',
+      sport: e.sport !== undefined ? e.sport : R[0].sportAuto, commentaire: e.commentaire || R.map(r => r.description).filter(Boolean).join(' / '), lieu: e.lieu || R[0].lieu || '',
       // nom saisi : seulement s'il diffère du port proposé avant le 16/12/2026 (la fiche Modifier enregistrait le nom affiché)
       lieuSaisi: e.lieu && e.lieu !== R[0].lieu ? e.lieu : null, lieuAuto: R[0].lieu || '', matos: e.matos || null };
   }
