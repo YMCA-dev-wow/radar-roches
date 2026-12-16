@@ -1602,6 +1602,7 @@ function ouvrirModif() {
   $('fModif').hidden = false;
 }
 // Matos (quiver, Plus → Mon matos) : une entrée par catégorie du sport, aucune par défaut (pas de donnée plutôt qu'une fausse) ;
+// catégories rattachées au sport de la séance (une catégorie peut servir à plusieurs sports) ;
 // « Reprendre » copie le matos de la dernière séance du même sport ; « ＋ Nouveau… » ajoute une entrée, gardée dans le quiver ou non
 let matosChoisi = {}, toutesModif = null;
 function rendreMatos() {
@@ -1633,7 +1634,7 @@ function rendreMatos() {
       r.after(n); inp.focus();
       ok.onclick = () => {
         const nom = inp.value.trim(); if (!nom) return inp.focus();
-        const q = Seances.quiver(), cq = (q[sportChoisi] || []).find(x => x.id === c.id); if (!cq) return;
+        const q = Seances.quiver(), cq = q.categories.find(x => x.id === c.id); if (!cq) return;
         const it = { id: Seances.nid(), nom, archive: !garder.checked }; cq.items.push(it); Seances.setQuiver(q);
         matosChoisi[c.id] = it.id; rendreMatos();
       };

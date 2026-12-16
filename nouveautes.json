@@ -2,6 +2,17 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 93,
+      "date": "2026-12-16",
+      "titre": "Mon matos : multi-sports et réparations",
+      "points": [
+        "Une catégorie de matos peut servir à plusieurs sports, ou à tous (combinaisons, harnais…) : ✎ sur la catégorie → Sports. Filtre « Tous » en haut de Mon matos.",
+        "Une entrée cumule les séances de tous ses sports ; sa fiche montre la répartition par sport.",
+        "Catégorie créée en double (ex. « Foils » en wing et en windfoil) : ✎ → « Fusionner avec… » regroupe les entrées et les séances.",
+        "Réparations sur chaque entrée (description + montant) : comptées dans le coût net (achat + réparations − vente) et le coût par séance."
+      ]
+    },
+    {
       "id": 92,
       "date": "2026-12-16",
       "titre": "Noms de spots : toutes les zones",

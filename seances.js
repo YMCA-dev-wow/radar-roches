@@ -55,13 +55,32 @@ const Seances = (() => {
   const PROFIL_SPORT = { Foil: 'wing', Planche: 'windsurf', Kite: 'kite' };
   const FIT_SPORT = { 43: 'windsurf', 44: 'kite', 37: 'sup', 38: 'surf', 32: 'voile' };
 
-  // ---------- quiver : matos par sport (Plus → Mon matos) ----------
-  // { [sport]: [{ id, nom, items: [{ id, nom, archive }] }] } ; séance : meta.seances[id].matos = { [catégorie]: entrée }
+  // ---------- quiver (Plus → Mon matos) ----------
+  // { v: 2, categories: [{ id, nom, sports: [id…] | '*', items: [{ id, nom, archive, achat, vente, reparations: [{ id, desc, montant }] }] }] }
+  // une catégorie sert à un ou plusieurs sports ('*' : tous, y compris ceux ajoutés plus tard) ;
+  // séance : meta.seances[id].matos = { [catégorie]: entrée }
   // entrée archivée : matos vendu, ou ajoutée depuis une séance sans la garder dans le quiver (toujours affichée sur ses séances)
   const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-  const quiver = () => lireLS('quiver', {});
-  const setQuiver = q => ecrireLS('quiver', q);
-  const categories = sp => quiver()[sp] || [];
+  const quiver = () => {
+    const q = lireLS('quiver', null);
+    if (q && q.v === 2) return q;
+    // v1 : { [sport]: [catégories] } → une catégorie par sport, rattachée à ce seul sport
+    const cats = []; for (const [sp, l] of Object.entries(q || {})) for (const c of l || []) cats.push({ ...c, sports: [sp] });
+    return { v: 2, categories: cats };
+  };
+  const setQuiver = q => ecrireLS('quiver', { ...q, v: 2 });
+  const pourSport = (c, sp) => c.sports === '*' || (c.sports || []).includes(sp);
+  const categories = sp => quiver().categories.filter(c => pourSport(c, sp));
+  const coutMatos = i => i.achat == null ? null : i.achat + (i.reparations || []).reduce((a, r) => a + (+r.montant || 0), 0) - (i.vente || 0);
+  // fusion de catégories : les séances qui pointaient vers « de » pointent vers « vers » (sauf si elles y ont déjà une entrée)
+  function fusionnerMatos(de, vers) {
+    const q = quiver(), A = q.categories.find(c => c.id === vers), B = q.categories.find(c => c.id === de); if (!A || !B || A === B) return;
+    A.items.push(...B.items);
+    A.sports = A.sports === '*' || B.sports === '*' ? '*' : [...new Set([...(A.sports || []), ...(B.sports || [])])];
+    q.categories.splice(q.categories.indexOf(B), 1); setQuiver(q);
+    const m = meta(); for (const e of Object.values(m.seances)) if (e.matos && e.matos[de]) { if (!e.matos[vers]) e.matos[vers] = e.matos[de]; delete e.matos[de]; }
+    setMeta(m);
+  }
   const matosDe = s => { const m = s.matos || {}; return categories(s.sport).map(c => ({ cat: c, item: c.items.find(i => i.id === m[c.id]) || null })).filter(x => x.item); };
   const matosTexte = s => matosDe(s).map(x => x.item.nom).join(' · ');
 
@@ -281,6 +300,6 @@ const Seances = (() => {
   const couleur = s => (sport(s.sport) || {}).c || '#8a9aa0';
 
   return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, vit, dist, duree, fr, sports, setSports, sport, SPORTS_DEFAUT, PALETTE,
-    nid, quiver, setQuiver, categories, matosDe, matosTexte,
+    nid, quiver, setQuiver, categories, pourSport, coutMatos, fusionnerMatos, matosDe, matosTexte,
     liste, seance, contenu, nomSource, cote, ajouterFichier, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
 })();
