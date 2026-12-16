@@ -139,6 +139,17 @@ const Annee = (() => {
       for (const e of b.evites || []) C.evites.push(e);
       for (const c of b.contacts || []) C.contacts.push({ ...c, s });
     }
+    // en déplacement (au-dessus du seuil des réglages) : vitesse moyenne et part du temps, par sport et tous sports ;
+    // seules comptent les séances dont le bilan est calculé
+    C.seuil = S.seuilDepl(); const dep0 = () => ({ t: 0, d: 0, duree: 0 });
+    C.depl = dep0(); C.deplSport = new Map();
+    for (const s of ss) {
+      const bs = B(s); if (!bs.length) continue;
+      const t = bs.reduce((a, b) => a + (b.tDepl || 0), 0), d = bs.reduce((a, b) => a + (b.dDepl || 0), 0), k = s.sport || null;
+      if (!C.deplSport.has(k)) C.deplSport.set(k, dep0());
+      for (const o of [C.depl, C.deplSport.get(k)]) { o.t += t; o.d += d; o.duree += s.duree; }
+    }
+    C.vDepl = o => o && o.t > 0 ? o.d / (o.t / 1000) : 0;
     C.nSauts = somme(ss, 'nSauts');
     C.hMax = maxi(ss, 'hMax');
     C.tAir = C.sauts.reduce((a, x) => a + (x.vol || 0), 0); C.dAir = C.sauts.reduce((a, x) => a + (x.d || 0), 0);
@@ -222,6 +233,7 @@ const Annee = (() => {
   }
   function ecrans(C, meteo) {
     const E = [];
+    const seuilT = () => { const v = S.vit(C.seuil); return v.n.replace(/,0$/, '') + ' ' + v.u; };
     // 1. volume
     {
       const [dn, du] = dU(C.dist), [ln, lu] = dU(C.loin.dist, 1), km = C.dist / 1000, x = km / C.ref[1];
@@ -241,9 +253,11 @@ const Annee = (() => {
         <div class="anBarre">${C.sports.map(s => `<i style="width:${s.duree / tot * 100}%;background:${couleurSport(s.id)}"></i>`).join('')}</div>
         <div class="anLeg">${C.sports.map(s => `<div><span class="anPast" style="background:${couleurSport(s.id)}"></span><span>${esc(nomSport(s.id))}</span><span>${s.n} séance${s.n > 1 ? 's' : ''} · ${Math.round(s.duree / 36e5)} h · ${dU(s.dist)[0]} ${dU(s.dist)[1]}</span></div>`).join('')}</div>
         <div class="anNote">Part de chaque sport en heures sur l'eau.</div>
-        <div class="anNote" style="margin-top:6px">Vitesse max (2 s) par sport</div>
+        <div class="anNote" style="margin-top:6px">Vitesses par sport : max sur 2 s (séance du record) · moyenne en déplacement</div>
         <div>${C.sports.map(sp => { const l = C.ss.filter(s => (s.sport || null) === sp.id), b = l.reduce((m, s) => C.vOk(s, 'v2s') > (m ? C.vOk(m, 'v2s') : 0) ? s : m, null);
-          return b ? `<div class="anLigne anLien" data-s="${esc(b.id)}"><span class="anPast" style="background:${couleurSport(sp.id)}"></span><span class="g">${esc(nomSport(sp.id))}<small>${dateC(b.t0)}${b.lieu ? ' · ' + esc(b.lieu) : ''}</small></span><span class="v">${vU(C.vOk(b, 'v2s'))[0]} <small>${vU(C.vOk(b, 'v2s'))[1]}</small></span></div>` : ''; }).join('')}</div>` });
+          const o = C.deplSport.get(sp.id), vm = C.vDepl(o), pD = o && o.duree ? Math.round(o.t / o.duree * 100) : null;
+          return b ? `<div class="anLigne anLien" data-s="${esc(b.id)}"><span class="anPast" style="background:${couleurSport(sp.id)}"></span><span class="g">${esc(nomSport(sp.id))}<small>record le ${dateC(b.t0)}${b.lieu ? ' · ' + esc(b.lieu) : ''}</small>${pD != null ? `<small>${pD} % du temps en déplacement · ${100 - pD} % sous ${seuilT()}</small>` : ''}</span><span class="v">${vU(C.vOk(b, 'v2s'))[0]} <small>${vU(C.vOk(b, 'v2s'))[1]} max</small>${vm ? `<small class="anMoy">${vU(vm)[0]} ${vU(vm)[1]} moy.</small>` : ''}</span></div>` : ''; }).join('')}</div>
+        <div class="anNote">En déplacement : au-dessus de ${seuilT()} (seuil réglable dans Plus → Réglages généraux).</div>` });
     }
     // 3. régularité
     {
@@ -327,6 +341,9 @@ const Annee = (() => {
     g.fillStyle = gr; g.fillRect(0, 0, W, H);
     g.fillStyle = '#d6f3f1'; g.font = '700 72px system-ui'; g.fillText(C.an + ' sur l\'eau', 70, 130);
     g.fillStyle = '#7fb8b2'; g.font = '32px system-ui'; g.fillText('Radar roches', 70, 185);
+    // QR code du site (présentation et téléchargement de l'appli), en haut à droite
+    const qr = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'qr_site.png'; });
+    if (qr) { g.save(); g.imageSmoothingEnabled = false; g.beginPath(); g.roundRect(862, 46, 148, 148, 12); g.clip(); g.drawImage(qr, 862, 46, 148, 148); /* 37 modules × 4 px */ g.restore(); }
     // traces du spot favori
     const tmp = document.createElement('canvas'); await dessinerCarte(tmp, C.groupes[0] || { ss: C.ss }, { W: 940, H: 420, traces: 'rgba(94,230,214,.35)' });
     g.save(); g.beginPath(); g.roundRect(70, 230, 940, 420, 30); g.clip(); g.drawImage(tmp, 70, 230); g.restore();
@@ -341,11 +358,12 @@ const Annee = (() => {
     g.fillStyle = '#9ff3e9'; g.fillText(eqT, 70, 895);
     g.strokeStyle = '#14403f'; g.lineWidth = 3; g.beginPath(); g.moveTo(70, 930); g.lineTo(1010, 930); g.stroke();
     const items = [['Sport n° 1', nomSport(C.sports[0].id)], ['Spot favori', C.lieux[0].nom], ['Vitesse max', vU(C.vOk(C.rec.v2s, 'v2s')).join(' ')],
+      ['Vitesse moy. en déplacement', C.vDepl(C.depl) ? vU(C.vDepl(C.depl)).join(' ') : '–'],
       ['Plus haut saut', C.hMax && C.hMax.hMax > 0 ? S.fr(C.hMax.hMax, 1) + ' m' : '–'], ['Cailloux évités / contacts', C.evites.length + ' / ' + C.contacts.length], ['Séance la plus froide', froid != null ? S.fr(froid, 0) + ' °C' : '–']];
     items.forEach(([l, v], i) => {
-      const x = 70 + (i % 2) * 480, y = 995 + Math.floor(i / 2) * 115;
-      g.fillStyle = '#7fb8b2'; g.font = '30px system-ui'; g.fillText(l, x, y);
-      g.fillStyle = '#d6f3f1'; g.font = '700 44px system-ui'; g.fillText(String(v).slice(0, 22), x, y + 52);
+      const x = 70 + (i % 2) * 480, y = 985 + Math.floor(i / 2) * 92; // 7 cases sur 4 rangées
+      g.fillStyle = '#7fb8b2'; g.font = '28px system-ui'; g.fillText(l, x, y);
+      g.fillStyle = '#d6f3f1'; g.font = '700 40px system-ui'; g.fillText(String(v).slice(0, 22), x, y + 46);
     });
   }
 
@@ -378,6 +396,17 @@ const Annee = (() => {
   }
   function fermer() { if (ov) { ov.remove(); ov = null; document.body.classList.remove('anOuvert'); } }
   function montrer(C, E, ouvrirSeance) {
+    // toucher une séance : confirmation avant d'ouvrir le rejeu (qui ferme le récap), pour ne pas en sortir par mégarde
+    const demander = (id, t) => {
+      const s = C.ss.find(x => x.id === id), d = $c('div', 'anConf');
+      d.innerHTML = `<div class="anConfB"><b>Ouvrir cette séance dans le rejeu ?</b>${s ? `<span>${esc(nomSport(s.sport))} · ${dateL(s.t0)}${s.lieu ? ' · ' + esc(s.lieu) : ''}</span>` : ''}
+        <span class="anNote">Le récap se fermera.</span><button class="prim">Ouvrir dans le rejeu</button><button>Rester dans le récap</button></div>`;
+      const [oui, non] = d.querySelectorAll('button');
+      oui.onclick = ev => { ev.stopPropagation(); ouvrirSeance(id, t); };
+      non.onclick = ev => { ev.stopPropagation(); d.remove(); };
+      d.onclick = ev => { ev.stopPropagation(); if (ev.target === d) d.remove(); };
+      ov.append(d); oui.focus();
+    };
     let i = 0, froid = null; for (const e of E) if (e.froid != null) froid = e.froid;
     const prog = ov.querySelector('.anProg'), corps = ov.querySelector('.anCorps'), num = ov.querySelector('.anNum');
     prog.innerHTML = E.map(() => '<i></i>').join('');
@@ -386,7 +415,7 @@ const Annee = (() => {
       [...prog.children].forEach((b, k) => b.classList.toggle('f', k <= i));
       num.textContent = (i + 1) + ' / ' + E.length;
       corps.innerHTML = `<div class="anKicker">${e.k}</div>` + e.h; corps.scrollTop = 0;
-      corps.querySelectorAll('.anLien').forEach(el => el.onclick = ev => { ev.stopPropagation(); if (el.dataset.s) ouvrirSeance(el.dataset.s, el.dataset.t ? +el.dataset.t : null); });
+      corps.querySelectorAll('.anLien').forEach(el => el.onclick = ev => { ev.stopPropagation(); if (el.dataset.s) demander(el.dataset.s, el.dataset.t ? +el.dataset.t : null); });
       if (e.carte) {
         const cv = corps.querySelector('.anCarte canvas');
         const dess = gi => dessinerCarte(cv, C.groupes[gi], e.carte === 'traces' ? { zone: true, titre: 'toutes les traces de l\'année' }
@@ -417,7 +446,7 @@ const Annee = (() => {
     // appui : à gauche (30 %) écran précédent, ailleurs écran suivant ; flèches du clavier
     corps.onclick = ev => { if (ev.target.closest('button, a, .anChips, .anLien')) return; const r = ov.getBoundingClientRect(); aller(ev.clientX - r.left < r.width * 0.3 ? i - 1 : i + 1); };
     ov.tabIndex = -1; ov.focus();
-    ov.onkeydown = ev => { if (ev.key === 'ArrowRight') aller(i + 1); else if (ev.key === 'ArrowLeft') aller(i - 1); else if (ev.key === 'Escape') fermer(); };
+    ov.onkeydown = ev => { if (ev.key === 'ArrowRight') aller(i + 1); else if (ev.key === 'ArrowLeft') aller(i - 1); else if (ev.key === 'Escape') { const c = ov.querySelector('.anConf'); if (c) c.remove(); else fermer(); } };
     aller(0);
   }
 
@@ -486,6 +515,11 @@ const Annee = (() => {
   .anChips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
   .anChips button { font-size: 12px; padding: 4px 10px; border-radius: 20px; } .anChips button.on { color: var(--ac); border-color: var(--ac); }
   .anContact { border-color: #5a2a26; } .anContact b { color: #ff6b60; }
+  .anLigne .v .anMoy { display: block; font-size: 13px; color: #7fb8b2; font-weight: 600; text-align: right; }
+  .anLigne .g small + small { margin-top: 1px; }
+  .anConf { position: absolute; inset: 0; z-index: 10; background: rgba(2, 10, 13, .6); display: flex; align-items: flex-end; justify-content: center; }
+  .anConfB { width: 100%; max-width: 520px; background: #0d2a2e; border: 1px solid var(--ln2); border-radius: 18px 18px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+  .anConfB b { font-size: 17px; } .anConfB span { color: #a8d9d3; font-size: 14px; } .anConfB .anNote { margin: 0 0 6px; } .anConfB button { width: 100%; }
   .anNbC { font-size: 44px; color: #ff6b60; margin: 14px 0 8px; } .anNbC small { color: #ff9a92; }
   .anPostale { width: 100%; height: auto; border-radius: 18px; border: 1px solid var(--ln2); }
   .anCorps > button { width: 100%; justify-content: center; }

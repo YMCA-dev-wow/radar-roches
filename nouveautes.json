@@ -2,6 +2,18 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 88,
+      "date": "2026-12-16",
+      "titre": "Calendrier et récap",
+      "points": [
+        "Calendrier : en revenant d'une séance, il reste sur le mois (ou la semaine, l'année) et le jour qui étaient ouverts. Retour à aujourd'hui : glisser, ou toucher à nouveau Semaine, Mois ou Année.",
+        "Récap de l'année : toucher une séance demande d'abord confirmation avant d'ouvrir le rejeu (pour ne pas quitter le récap par mégarde).",
+        "Récap, écran des sports : vitesse moyenne en déplacement et part du temps en déplacement ou sous le seuil, pour chaque sport.",
+        "Image à partager : vitesse moyenne en déplacement (tous sports) et QR code du site.",
+        "Les chiffres du récap sont recalculés une fois (temps en déplacement ajouté)."
+      ]
+    },
+    {
       "id": 87,
       "date": "2026-12-15",
       "titre": "Récap : écran de fin plus complet",

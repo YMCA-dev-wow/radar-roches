@@ -179,7 +179,12 @@
 const $ = id => document.getElementById(id);
 const S = Seances;
 let toutes = [], vue = S.pref('vue', 'liste'), selMode = false, choisies = new Set(), filtreListe = null;
-const ouvrirSeance = id => { location.href = 'rejeu.html?seance=' + encodeURIComponent(id); };
+// ouvrir une séance : la position du calendrier (période affichée, jour ouvert) est gardée pour le retour (16/12/2026 : on
+// revenait sur aujourd'hui, pénible pour corriger une à une les séances d'un import ancien)
+const ouvrirSeance = id => {
+  try { sessionStorage.setItem('seances.retour', JSON.stringify({ calDate: +calDate, calMode, calJour })); } catch {}
+  location.href = 'rejeu.html?seance=' + encodeURIComponent(id);
+};
 const jourCle = t => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 const MOISC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -326,6 +331,9 @@ $('voileJ').onclick = fermerVolet;
 
 // ---------- calendrier ----------
 let calMode = S.pref('cal.mode', 'mois'), calDate = new Date(), calJour = null;
+// retour d'une séance : même période et même jour qu'avant (aujourd'hui : glisser, ou toucher à nouveau Semaine/Mois/Année)
+const retourCal = (() => { try { const r = JSON.parse(sessionStorage.getItem('seances.retour')); sessionStorage.removeItem('seances.retour'); return r; } catch { return null; } })();
+if (retourCal && retourCal.calDate) { calDate = new Date(retourCal.calDate); if (retourCal.calMode) calMode = retourCal.calMode; }
 const parJour = () => { const m = new Map(); for (const s of toutes) { const k = jourCle(s.t0); if (!m.has(k)) m.set(k, []); m.get(k).push(s); } return m; };
 const points = l => (l || []).slice(0, 3).map(s => `<i style="background:${S.couleur(s)}"></i>`).join('');
 // contenu du calendrier pour la période contenant d (mode courant) : titre et HTML (sert aussi aux périodes voisines pendant le glissement)
@@ -558,6 +566,8 @@ async function charger() {
   catch (e) { $('chargement').textContent = 'Lecture impossible : ' + e.message; return; }
   $('chargement').hidden = true;
   changerVue(vue);
+  if (retourCal && retourCal.calJour && vue === 'cal' && !charger.fait) voletJour(retourCal.calJour); // jour qui était ouvert
+  charger.fait = true;
   const vents = ventsManquants();
   // récap de l'année : chiffres des nouvelles séances calculés en tâche de fond (une fois par séance), météo après le vent
   Annee.preparerFond(toutes, () => { if (vue === 'recap') Annee.banniere($('anBan'), toutes, ouvrirSeance); }, vents);

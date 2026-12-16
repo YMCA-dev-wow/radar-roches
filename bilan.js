@@ -3,7 +3,7 @@
 // Tourne dans bilan.html (page cachée chargée par seances.html) : le moteur du radar (noyau.js) y a ses propres variables.
 'use strict';
 const Bilan = (() => {
-  const VERSION = 2; // à augmenter quand une règle change (bilans recalculés)
+  const VERSION = 3; // à augmenter quand une règle change (bilans recalculés) ; 3 : temps et distance en déplacement
   const pret = chargerDonnees();
 
   // ---------- réglages du rejeu par défaut (repris du journal quand il les donne) ----------
@@ -148,13 +148,15 @@ const Bilan = (() => {
   async function source(s, avance) {
     const k = 'bilan:' + s.src, c = await Seances.cacheLire(k);
     // marée prédite faute de réseau : recalculé avec la marée mesurée quand le réseau revient (au plus une fois par heure)
-    if (c && c.v === VERSION && c.taille === s.taille && c.roches === SIG_ROCHES && !(c.maree === 'predite' && navigator.onLine && Date.now() - (c.calcule || 0) > 3600e3)) return c;
+    if (c && c.v === VERSION && c.taille === s.taille && c.roches === SIG_ROCHES && Math.abs((c.seuil || 0) - Seances.seuilDepl()) < 1e-6 && !(c.maree === 'predite' && navigator.onLine && Date.now() - (c.calcule || 0) > 3600e3)) return c;
     etape = 'chargement du moteur'; await pret;
     etape = 'lecture de la trace';
     const R = Traces.lire(await Seances.contenu(s.src), s.nom);
     const pts = Traces.completer(R.pts.slice().sort((a, b) => a.t - b.t));
-    const b = { v: VERSION, taille: s.taille, roches: SIG_ROCHES, calcule: Date.now(), sauts: [], evites: [], contacts: [] };
+    const b = { v: VERSION, taille: s.taille, roches: SIG_ROCHES, seuil: Seances.seuilDepl(), tDepl: 0, dDepl: 0, calcule: Date.now(), sauts: [], evites: [], contacts: [] };
     if (pts.length >= 30) {
+      // en déplacement : au-dessus du seuil des réglages (comme le rejeu) ; recalculé si le seuil change
+      const ch = Traces.chiffres(pts, b.seuil); if (ch) { b.tDepl = ch.tDepl; b.dDepl = ch.dDepl; }
       b.sauts = Traces.sautsVol(R.sauts || [], pts).map(x => ({ t: x.t, vol: Math.round(x.vol * 100) / 100, d: x.d == null ? null : Math.round(x.d * 10) / 10, h: x.h }));
       Object.assign(b, await securite(pts, R.reglages, avance));
     }
