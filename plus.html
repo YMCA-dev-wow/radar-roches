@@ -279,13 +279,16 @@ function ouvrirMatos() {
       `${tuile(D.n + ' ' + D.u, 'distance')}${tuile(v2 ? V.n + ' ' + V.u : '–', 'vitesse max (2 s)')}${tuile(vt, 'vent des séances')}<div class="tuileM" id="fCout"></div></div>` +
       '<div class="sub" id="fRep" style="margin-top:8px"></div>' +
       '<div class="prixM"><label>Prix d’achat<span><input id="fAchat" type="number" min="0" step="1" inputmode="decimal"> €</span></label>' +
-      '<label>Prix de vente<span><input id="fVente" type="number" min="0" step="1" inputmode="decimal" placeholder="pas vendu"> €</span></label></div>' +
+      '<label>Prix de vente<span><input id="fVente" type="number" min="0" step="1" inputmode="decimal" placeholder="pas vendu"> €</span></label>' +
+      '<label>Date d’achat<span><input id="fDAchat" type="date"></span></label><label>Date de vente<span><input id="fDVente" type="date"></span></label></div>' +
       '<h2>Réparations</h2><div id="fRepar"></div><div class="reparN"><input id="rDesc" placeholder="Description (ex. reprise de stratifié)"><input id="rMont" type="number" min="0" step="1" inputmode="decimal" placeholder="€"><button class="btn" id="rAj">＋</button></div>' +
       '<div id="fDern"></div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="fRen">Renommer</button><button class="btn" id="fArch"></button><button class="btn" id="fSupp" style="color:var(--dan)">Supprimer</button></div>' +
       '<button class="btn prim" style="width:100%;margin-top:14px" id="fFerm">Fermer</button></div>';
     g.querySelector('h2').textContent = i.nom;
     g.querySelector('#fCat').textContent = c.nom + ' · ' + (c.sports === '*' ? 'tous les sports' : (c.sports || []).map(nomSport).join(', ')) + (i.archive ? ' · archivé' : '');
+    const dfr = x => x ? x.split('-').reverse().join('/') : '';
+    if (i.dateAchat || i.dateVente) g.querySelector('#fCat').textContent += ' · ' + [i.dateAchat && 'acheté le ' + dfr(i.dateAchat), i.dateVente && 'vendu le ' + dfr(i.dateVente)].filter(Boolean).join(', ');
     // répartition par sport (utile quand la catégorie sert à plusieurs sports)
     const parSport = {}; for (const s of u.l) parSport[s.sport || ''] = (parSport[s.sport || ''] || 0) + 1;
     const ps = Object.entries(parSport).sort((a, b) => b[1] - a[1]);
@@ -301,6 +304,9 @@ function ouvrirMatos() {
     const num = el => el.value === '' ? null : Math.max(0, +el.value);
     const fA = g.querySelector('#fAchat'), fV = g.querySelector('#fVente'), fC = g.querySelector('#fCout');
     fA.value = i.achat ?? ''; fV.value = i.vente ?? '';
+    const fDA = g.querySelector('#fDAchat'), fDV = g.querySelector('#fDVente');
+    fDA.value = i.dateAchat || ''; fDV.value = i.dateVente || '';
+    fDA.onchange = fDV.onchange = () => ecrire(it => { it.dateAchat = fDA.value || null; it.dateVente = fDV.value || null; });
     // coût net = achat + réparations − vente (vente vide : pas encore vendu)
     const cout = () => {
       const ct = S.coutMatos(i), rep = (i.reparations || []).reduce((a, r) => a + (+r.montant || 0), 0);
@@ -333,7 +339,7 @@ function ouvrirMatos() {
     g.querySelector('#fArch').onclick = () => {
       let v = null;
       if (!i.archive && i.vente == null) { const r = prompt('Prix de vente (€) ? Laisser vide si inconnu.', ''); if (r === null) return; v = r.trim() === '' ? null : Math.max(0, +r.replace(',', '.')) || null; }
-      changer(it => { it.archive = !it.archive; if (v != null) it.vente = v; });
+      changer(it => { it.archive = !it.archive; if (v != null) it.vente = v; if (it.archive && !it.dateVente && v != null) it.dateVente = new Date().toISOString().slice(0, 10); });
     };
     g.querySelector('#fSupp').onclick = () => { if (confirm(`Supprimer « ${i.nom} » ?` + (u.n ? ` Il disparaîtra de ${u.n} séance(s) ; pour du matos vendu, préfère Archiver.` : ''))) changer((it, cat) => { cat.items.splice(cat.items.indexOf(it), 1); }); };
     document.body.append(g);

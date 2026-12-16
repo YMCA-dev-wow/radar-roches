@@ -2,6 +2,14 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 95,
+      "date": "2026-12-16",
+      "titre": "Mon matos : dates d'achat et de vente",
+      "points": [
+        "Dates d'achat et de vente sur chaque entrée de Mon matos (fiche de l'entrée), rappelées sous son nom. « Archiver (vendu) » note la date du jour quand un prix de vente est saisi."
+      ]
+    },
+    {
       "id": 94,
       "date": "2026-12-16",
       "titre": "Descriptions Suunto",
