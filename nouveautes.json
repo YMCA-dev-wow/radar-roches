@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 90,
+      "date": "2026-12-16",
+      "titre": "Mon matos",
+      "points": [
+        "Plus → Mon matos : par sport, crée tes catégories (ailes, planches, foils, mâts…) et tes entrées.",
+        "Sur une séance (rejeu, ⋮ → Modifier) : une entrée par catégorie, aucune par défaut. « Reprendre le matos de la séance précédente » recopie celui de la dernière séance du même sport ; « ＋ Nouveau… » ajoute une entrée, gardée ou non dans Mon matos.",
+        "Toucher une entrée : séances, temps sur l'eau, distance, vitesse max et vent des séances faites avec. Matos vendu : Archiver (il reste affiché sur ses séances, n'est plus proposé)."
+      ]
+    },
+    {
       "id": 89,
       "date": "2026-12-16",
       "titre": "Séances manuelles et noms de spots",

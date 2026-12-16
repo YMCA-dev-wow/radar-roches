@@ -55,6 +55,16 @@ const Seances = (() => {
   const PROFIL_SPORT = { Foil: 'wing', Planche: 'windsurf', Kite: 'kite' };
   const FIT_SPORT = { 43: 'windsurf', 44: 'kite', 37: 'sup', 38: 'surf', 32: 'voile' };
 
+  // ---------- quiver : matos par sport (Plus → Mon matos) ----------
+  // { [sport]: [{ id, nom, items: [{ id, nom, archive }] }] } ; séance : meta.seances[id].matos = { [catégorie]: entrée }
+  // entrée archivée : matos vendu, ou ajoutée depuis une séance sans la garder dans le quiver (toujours affichée sur ses séances)
+  const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const quiver = () => lireLS('quiver', {});
+  const setQuiver = q => ecrireLS('quiver', q);
+  const categories = sp => quiver()[sp] || [];
+  const matosDe = s => { const m = s.matos || {}; return categories(s.sport).map(c => ({ cat: c, item: c.items.find(i => i.id === m[c.id]) || null })).filter(x => x.item); };
+  const matosTexte = s => matosDe(s).map(x => x.item.nom).join(' · ');
+
   // ---------- métadonnées : sport, commentaire, lieu, regroupements, suppressions ----------
   const meta = () => Object.assign({ seances: {}, groupes: {}, supprimes: [] }, lireLS('seances.meta', {}));
   const setMeta = m => ecrireLS('seances.meta', m);
@@ -223,7 +233,7 @@ const Seances = (() => {
       trace: R.flatMap(r => r.trace || []), traces: R.map(r => r.trace || []), type: R[0].type, profil: R[0].profil, manuel: R.every(r => r.manuel),
       sport: e.sport !== undefined ? e.sport : R[0].sportAuto, commentaire: e.commentaire || '', lieu: e.lieu || R[0].lieu || '',
       // nom saisi : seulement s'il diffère du port proposé avant le 16/12/2026 (la fiche Modifier enregistrait le nom affiché)
-      lieuSaisi: e.lieu && e.lieu !== R[0].lieu ? e.lieu : null, lieuAuto: R[0].lieu || '' };
+      lieuSaisi: e.lieu && e.lieu !== R[0].lieu ? e.lieu : null, lieuAuto: R[0].lieu || '', matos: e.matos || null };
   }
   async function seance(id) { return (await liste()).find(s => s.id === id) || null; }
   function modifier(id, champs) { const m = meta(); m.seances[id] = Object.assign(m.seances[id] || {}, champs); setMeta(m); }
@@ -271,5 +281,6 @@ const Seances = (() => {
   const couleur = s => (sport(s.sport) || {}).c || '#8a9aa0';
 
   return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, vit, dist, duree, fr, sports, setSports, sport, SPORTS_DEFAUT, PALETTE,
+    nid, quiver, setQuiver, categories, matosDe, matosTexte,
     liste, seance, contenu, nomSource, cote, ajouterFichier, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
 })();

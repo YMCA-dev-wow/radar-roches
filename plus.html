@@ -25,6 +25,18 @@
   .journauxSel { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--ln); position: sticky; top: -16px; background: var(--p1); z-index: 1; }
   .journauxSel label { display: flex; align-items: center; gap: 6px; margin-right: auto; color: var(--mu); }
   .journauxSel button:disabled { opacity: .4; }
+  .chipsM { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+  .chipM { padding: 5px 10px; font-size: 13px; border-radius: 16px; } .chipM.on { border-color: var(--ac); color: var(--ac); }
+  .chipM i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .catM { border: 1px solid var(--ln); border-radius: 12px; padding: 8px 10px; margin-top: 10px; }
+  .catT { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; } .catT b { flex: 1; }
+  .btn.mini { padding: 3px 9px; font-size: 13px; border-radius: 8px; }
+  .itemM { display: flex; justify-content: space-between; gap: 8px; padding: 8px 2px; border-top: 1px solid var(--ln); cursor: pointer; }
+  .itemM small, .dernM small { color: var(--mu); } .itemM.arch span { color: var(--mu); }
+  .btn.ajM { border: 0; background: none; color: var(--ac); padding: 6px 2px; font-size: 13px; }
+  .tuilesM { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .tuileM { background: var(--bg); border-radius: 10px; padding: 8px 10px; } .tuileM small { display: block; color: var(--mu); font-size: 12px; } .tuileM b { font-size: 18px; }
+  .dernM { display: flex; justify-content: space-between; padding: 7px 2px; border-top: 1px solid var(--ln); color: var(--tx); text-decoration: none; font-size: 14px; }
 </style>
 </head>
 <body data-onglet="plus">
@@ -47,6 +59,7 @@ const ENTREES = [
   ['roches', 'editeur_zones.html', 'Mes roches', 'marquer les roches et hauts-fonds que le relevé ne voit pas'],
   ['profils', 'radar.html#profils', 'Profils de navigation', 'créer, modifier, dupliquer'],
   ['reglages', '#reglages', 'Réglages généraux', 'unités de vitesse et de distance, liste des sports'],
+  ['matos', '#matos', 'Mon matos', 'ailes, planches, foils… par sport, à choisir sur chaque séance'],
   ['notice', 'notice.html', 'Notice', 'tout le détail : réglages, dépannage'],
   ['nouveautes', '#nouveautes', 'Nouveautés', 'ce qui a changé à chaque version'],
   null,
@@ -69,6 +82,7 @@ for (const e of ENTREES) {
   if (href === '#nouveautes') a.onclick = e => { e.preventDefault(); nouveautes.ouvrir(true); };
   if (href === '#journaux') a.onclick = e => { e.preventDefault(); ouvrirJournaux(); };
   if (href === '#reglages') a.onclick = e => { e.preventDefault(); ouvrirReglagesGeneraux(); };
+  if (href === '#matos') a.onclick = e => { e.preventDefault(); ouvrirMatos(); };
   if (href === '#canal') a.onclick = e => { e.preventDefault(); ouvrirCanal(); };
   if (href === '#sante') a.onclick = e => { e.preventDefault(); ouvrirSante(); };
   cible.append(a);
@@ -148,6 +162,90 @@ function ouvrirReglagesGeneraux() {
   unites(); sports();
 }
 if (location.hash === '#reglages') ouvrirReglagesGeneraux();
+
+// Mon matos (quiver) : catégories libres par sport, puis entrées ; choisies sur chaque séance (rejeu → Modifier).
+// Entrée archivée (matos vendu) : plus proposée, toujours affichée sur ses séances. Toucher une entrée : ses chiffres.
+function ouvrirMatos() {
+  const S = Seances, f = document.createElement('div'); f.className = 'feuille on';
+  f.innerHTML = '<div class="in"><h2 style="margin-top:0">Mon matos</h2><div class="sub">Par sport : crée tes catégories (ailes, planches, foils, mâts…), puis tes entrées. ' +
+    'Sur une séance, le matos se choisit dans le rejeu (⋮ → Modifier).</div><div class="chipsM" id="mSp"></div><div id="mCats"></div>' +
+    '<button class="btn" id="mNouvCat" style="width:100%;margin-top:10px">＋ Nouvelle catégorie</button>' +
+    '<button class="btn prim" style="width:100%;margin-top:16px" id="mFermer">Fermer</button></div>';
+  document.body.append(f);
+  const fermer = () => { f.remove(); if (location.hash === '#matos') history.replaceState(null, '', 'plus.html'); };
+  f.querySelector('#mFermer').onclick = fermer; f.onclick = e => { if (e.target === f) fermer(); };
+  let sport = S.pref('matos.sport', null), toutes = [];
+  if (!S.sports().some(x => x.id === sport)) sport = (S.sports().find(x => S.categories(x.id).length) || S.sports()[0] || {}).id;
+  const modif = fn => { const q = S.quiver(); q[sport] = q[sport] || []; fn(q[sport]); S.setQuiver(q); rendre(); };
+  const usage = id => { const l = toutes.filter(s => s.matos && Object.values(s.matos).includes(id)); return { n: l.length, h: l.reduce((a, s) => a + s.duree, 0), l }; };
+  const bouton = (txt, titre, fn, cls) => { const b = document.createElement('button'); b.className = 'btn' + (cls ? ' ' + cls : ''); b.textContent = txt; b.title = titre; b.onclick = fn; return b; };
+  function rendre() {
+    const sp = f.querySelector('#mSp'); sp.innerHTML = '';
+    for (const x of S.sports()) {
+      const b = document.createElement('button'); b.className = 'chipM' + (x.id === sport ? ' on' : '');
+      const n = S.categories(x.id).reduce((a, c) => a + c.items.filter(i => !i.archive).length, 0);
+      b.innerHTML = `<i style="background:${x.c}"></i>`; b.append(x.nom + (n ? ' · ' + n : ''));
+      b.onclick = () => { sport = x.id; S.setPref('matos.sport', sport); rendre(); };
+      sp.append(b);
+    }
+    const box = f.querySelector('#mCats'), cats = S.categories(sport); box.innerHTML = '';
+    if (!cats.length) box.innerHTML = '<div class="sub" style="margin:12px 2px">Pas encore de matos pour ce sport.</div>';
+    cats.forEach((c, k) => {
+      const d = document.createElement('div'); d.className = 'catM';
+      const t = document.createElement('div'); t.className = 'catT';
+      const nom = document.createElement('b'); nom.textContent = c.nom; t.append(nom);
+      t.append(bouton('✎', 'Renommer la catégorie', () => { const n = prompt('Nom de la catégorie', c.nom); if (n && n.trim()) modif(l => { l[k].nom = n.trim(); }); }, 'mini'));
+      if (k > 0) t.append(bouton('↑', 'Monter', () => modif(l => { [l[k - 1], l[k]] = [l[k], l[k - 1]]; }), 'mini'));
+      t.append(bouton('✕', 'Supprimer la catégorie', () => {
+        const n = c.items.reduce((a, i) => a + usage(i.id).n, 0);
+        if (confirm(`Supprimer la catégorie « ${c.nom} » et ses ${c.items.length} entrée(s) ?` + (n ? ` Elle disparaîtra de ${n} séance(s).` : ''))) modif(l => { l.splice(k, 1); });
+      }, 'mini'));
+      d.append(t);
+      const actifs = c.items.filter(i => !i.archive), archives = c.items.filter(i => i.archive && usage(i.id).n);
+      const ligne = i => {
+        const r = document.createElement('div'); r.className = 'itemM' + (i.archive ? ' arch' : '');
+        const u = usage(i.id), a = document.createElement('span'); a.textContent = i.nom;
+        const m = document.createElement('small'); m.textContent = u.n ? `${u.n} séance${u.n > 1 ? 's' : ''} · ${S.duree(u.h)}` : 'pas encore utilisé';
+        r.append(a, m); r.onclick = () => ficheItem(c, i); return r;
+      };
+      actifs.forEach(i => d.append(ligne(i)));
+      if (archives.length) { const s = document.createElement('div'); s.className = 'sub'; s.style.margin = '8px 0 2px'; s.textContent = 'Archivé (vendu, ou ajouté sur une seule séance)'; d.append(s); archives.forEach(i => d.append(ligne(i))); }
+      d.append(bouton('＋ Ajouter', 'Ajouter une entrée', () => { const n = prompt(`Nouvelle entrée dans « ${c.nom} »`); if (n && n.trim()) modif(l => { l[k].items.push({ id: S.nid(), nom: n.trim(), archive: false }); }); }, 'ajM'));
+      box.append(d);
+    });
+  }
+  // fiche d'une entrée : chiffres (séances, heures, distance, vitesse max, vent moyen d'après la météo des séances)
+  async function ficheItem(c, i) {
+    const u = usage(i.id), g = document.createElement('div'); g.className = 'feuille on'; g.style.zIndex = 60;
+    const v2 = u.l.filter(s => !s.manuel).reduce((m, s) => Math.max(m, s.v2s || 0), 0), dist = u.l.reduce((a, s) => a + s.dist, 0);
+    const vents = []; for (const s of u.l) { const m = await S.cacheLire('meteo:' + s.id); if (m && m.vent != null) vents.push(m.vent); }
+    const vt = vents.length ? (vents.length > 1 ? S.vit(Math.min(...vents), 0).n + '–' : '') + S.vit(Math.max(...vents), 0).n + ' ' + S.vit(0).u : '–';
+    const tuile = (b, l) => `<div class="tuileM"><small>${l}</small><b>${b}</b></div>`, D = S.dist(dist), V = S.vit(v2);
+    g.innerHTML = `<div class="in"><h2 style="margin-top:0"></h2><div class="sub"></div><div class="tuilesM">${tuile(u.n, 'séances')}${tuile(S.duree(u.h), 'sur l\'eau')}` +
+      `${tuile(D.n + ' ' + D.u, 'distance')}${tuile(v2 ? V.n + ' ' + V.u : '–', 'vitesse max (2 s)')}${tuile(vt, 'vent des séances')}</div><div id="fDern"></div>` +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="fRen">Renommer</button><button class="btn" id="fArch"></button><button class="btn" id="fSupp" style="color:var(--dan)">Supprimer</button></div>' +
+      '<button class="btn prim" style="width:100%;margin-top:14px" id="fFerm">Fermer</button></div>';
+    g.querySelector('h2').textContent = i.nom; g.querySelector('.sub').textContent = c.nom + (i.archive ? ' · archivé' : '');
+    const dern = g.querySelector('#fDern');
+    for (const s of u.l.sort((a, b) => b.t0 - a.t0).slice(0, 6)) {
+      const a = document.createElement('a'); a.className = 'dernM'; a.href = 'rejeu.html?seance=' + encodeURIComponent(s.id);
+      a.textContent = new Date(s.t0).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }) + (s.lieu ? ' · ' + s.lieu : '');
+      const h = document.createElement('small'); h.textContent = S.duree(s.duree); a.append(h); dern.append(a);
+    }
+    g.querySelector('#fArch').textContent = i.archive ? 'Réactiver' : 'Archiver (vendu)';
+    const fermerF = () => { g.remove(); rendre(); };
+    const changer = fn => { modif(l => { const it = (l.find(x => x.id === c.id) || { items: [] }).items.find(x => x.id === i.id); if (it) fn(it, l.find(x => x.id === c.id)); }); fermerF(); };
+    g.querySelector('#fFerm').onclick = fermerF; g.onclick = e => { if (e.target === g) fermerF(); };
+    g.querySelector('#fRen').onclick = () => { const n = prompt('Nom', i.nom); if (n && n.trim()) changer(it => { it.nom = n.trim(); }); };
+    g.querySelector('#fArch').onclick = () => changer(it => { it.archive = !it.archive; });
+    g.querySelector('#fSupp').onclick = () => { if (confirm(`Supprimer « ${i.nom} » ?` + (u.n ? ` Il disparaîtra de ${u.n} séance(s) ; pour du matos vendu, préfère Archiver.` : ''))) changer((it, cat) => { cat.items.splice(cat.items.indexOf(it), 1); }); };
+    document.body.append(g);
+  }
+  f.querySelector('#mNouvCat').onclick = () => { const n = prompt('Nouvelle catégorie (ex. Ailes, Planches, Foils, Mâts)'); if (n && n.trim()) modif(l => { l.push({ id: S.nid(), nom: n.trim(), items: [] }); }); };
+  rendre();
+  S.liste().then(l => { toutes = l; rendre(); }).catch(() => {});
+}
+if (location.hash === '#matos') ouvrirMatos();
 if (location.hash === '#sante') ouvrirSante();
 
 // Health Connect (prototype) : diagnostic de ce que les autres applis déposent dans le carnet de santé d'Android

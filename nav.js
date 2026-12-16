@@ -21,6 +21,7 @@
     montre: '<rect x="7" y="6" width="10" height="12" rx="3"/><path d="M9 6 l1-3 h4 l1 3 M9 18 l1 3 h4 l1-3"/>',
     telecharger: '<path d="M12 4 v11 M7 10 l5 5 5-5 M5 20 h14"/>',
     ajouter: '<path d="M12 5 v14 M5 12 h14"/>',
+    matos: '<path d="M3 17 C7 5 17 5 21 17 Z"/><path d="M12 7.5 V17 M6 21 h12"/>',
     retour: '<path d="M15 5 l-7 7 7 7"/>',
     alerte: '<path d="M12 3 L22 20 H2 Z"/><path d="M12 10 v4 M12 17 v.5"/>',
   };

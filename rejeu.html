@@ -150,6 +150,10 @@
   .sportsM button { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 12px; background: var(--bg); text-align: left; }
   .sportsM button.sel { border-color: var(--accent); color: var(--accent); }
   #mComm { width: 100%; height: 76px; resize: none; }
+  .matosL { display: grid; grid-template-columns: minmax(80px, 30%) 1fr; gap: 8px; align-items: center; margin: 6px 0; }
+  .matosL select, .matosN input { width: 100%; } .matosL span { color: var(--muted); font-size: 13px; }
+  .matosN { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin: 0 0 8px; } .matosN label { grid-column: 1 / -1; font-size: 13px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .matosN label input { width: auto; } #mPrec { width: 100%; justify-content: center; margin: 2px 0 6px; font-size: 13px; }
   #mLieu { width: 100%; }
   #busy { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 3500; font-size: 16px; }
   @media (min-width: 800px) {
@@ -313,6 +317,7 @@
 <!-- feuille : modifier la séance -->
 <div class="feuilleR" id="fModif" hidden><div class="in"><div class="poignee"></div><h2>Sport</h2>
   <div class="sportsM" id="mSports"></div>
+  <h2>Matos</h2><div id="mMatos"></div>
   <h2>Commentaire</h2><textarea id="mComm" placeholder="Matériel, conditions…"></textarea>
   <h2>Lieu</h2><input id="mLieu" placeholder="Lieu (vide : nom proposé)">
   <div style="display:flex;gap:8px;margin-top:14px"><button id="mAnnul" style="flex:1">Annuler</button><button class="primary" id="mOk" style="flex:1">Enregistrer</button></div>
@@ -1306,7 +1311,7 @@ function afficherManuelSeul(nom) {
   const M = manuelCourant, s = seanceCourante, dur = M.t1 - M.t0;
   chiffresSeance = null; pts = []; busy(null); $('play').disabled = true;
   $('titre').textContent = (s ? Seances.titre(s) : nom) + ' · ' + new Date(M.t0).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' });
-  $('sousTitre').textContent = [heure(M.t0).slice(0, 5) + ' – ' + heure(M.t1).slice(0, 5), s && s.lieu, s && s.commentaire].filter(Boolean).join(' · ');
+  $('sousTitre').textContent = [heure(M.t0).slice(0, 5) + ' – ' + heure(M.t1).slice(0, 5), s && s.lieu, s && Seances.matosTexte(s), s && s.commentaire].filter(Boolean).join(' · ');
   const d = Seances.dist(M.dist || 0), v = M.dist && dur > 0 ? Seances.vit(M.dist / (dur / 1000)) : null;
   $('resume').style.gridTemplateColumns = 'repeat(3, 1fr)';
   $('resume').innerHTML = `<span><b>${Seances.duree(dur)}</b><small>durée</small></span><span><b>${M.dist ? d.n : '–'}</b><small>${d.u}</small></span><span><b>${v ? v.n : '–'}</b><small>${v ? v.u : ''} moy.</small></span>`;
@@ -1326,7 +1331,7 @@ async function ouvrirSeance(id) {
 function majTitre() {
   const s = seanceCourante, d = pts.length ? new Date(pts[0].t) : null;
   $('titre').textContent = s ? Seances.titre(s) + (d ? ' · ' + d.toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' }) : '') : (dernierGPX ? dernierGPX[1] : 'Séance');
-  $('sousTitre').textContent = d ? [heure(pts[0].t).slice(0, 5) + ' – ' + heure(pts[pts.length - 1].t).slice(0, 5), s && s.lieu, s && s.commentaire].filter(Boolean).join(' · ') : '';
+  $('sousTitre').textContent = d ? [heure(pts[0].t).slice(0, 5) + ' – ' + heure(pts[pts.length - 1].t).slice(0, 5), s && s.lieu, s && Seances.matosTexte(s), s && s.commentaire].filter(Boolean).join(' · ') : '';
   document.title = $('titre').textContent;
 }
 
@@ -1561,7 +1566,7 @@ function menuAction(ic, titre, sous, f, cls = '') {
 $('bMenu').onclick = () => {
   const l = $('menuListe'); l.innerHTML = '';
   const s = seanceCourante;
-  if (s) l.append(menuAction('✎', 'Modifier', 'sport, commentaire, lieu', ouvrirModif));
+  if (s) l.append(menuAction('✎', 'Modifier', 'sport, matos, commentaire, lieu', ouvrirModif));
   if (s && manuelCourant) l.append(menuAction('✎', 'Modifier la séance manuelle', 'heures, parcours dessiné, distance', () => { location.href = 'manuelle.html?seance=' + encodeURIComponent(s.id); }));
   if (pts.length && !manuelCourant) l.append(menuAction('⇩', 'Exporter la trace (GPX)', 'pour Strava, Garmin Connect, Suunto…', () => Seances.exporter(nomFichier('gpx'), Traces.gpx(pts, $('titre').textContent), 'application/gpx+xml').catch(e => alert(e.message))));
   const journaux = contenusCourants.filter(c => typeof c.contenu === 'string' && c.src && !c.src.startsWith('ex:') && /^\s*\{/.test(c.contenu) && !/^\s*\{\s*"manuel"/.test(c.contenu));
@@ -1588,19 +1593,61 @@ function ouvrirModif() {
   for (const sp of Seances.sports()) {
     const b = document.createElement('button'); b.className = sp.id === sportChoisi ? 'sel' : '';
     b.innerHTML = `<i class="dot" style="background:${sp.c}"></i>`; b.append(sp.nom);
-    b.onclick = () => { sportChoisi = sp.id; box.querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); };
+    b.onclick = () => { sportChoisi = sp.id; box.querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); rendreMatos(); };
     box.append(b);
   }
   $('mComm').value = s.commentaire || ''; $('mLieu').value = s.lieu || '';
+  matosChoisi = Object.assign({}, s.matos || {}); toutesModif = null; rendreMatos();
+  Seances.liste().then(l => { toutesModif = l; rendreMatos(); }).catch(() => {});
   $('fModif').hidden = false;
+}
+// Matos (quiver, Plus → Mon matos) : une entrée par catégorie du sport, aucune par défaut (pas de donnée plutôt qu'une fausse) ;
+// « Reprendre » copie le matos de la dernière séance du même sport ; « ＋ Nouveau… » ajoute une entrée, gardée dans le quiver ou non
+let matosChoisi = {}, toutesModif = null;
+function rendreMatos() {
+  const box = $('mMatos'), s = seanceCourante; box.innerHTML = '';
+  const cats = Seances.categories(sportChoisi);
+  if (!cats.length) { box.innerHTML = '<div class="sub">Aucun matos pour ce sport : <a href="plus.html#matos">Plus → Mon matos</a> pour en ajouter.</div>'; return; }
+  const ids = new Set(cats.flatMap(c => c.items.filter(i => !i.archive).map(i => i.id)));   // la reprise ignore le matos archivé (vendu, prêté)
+  const prec = (toutesModif || []).filter(x => x.id !== s.id && x.sport === sportChoisi && x.t0 < s.t0 && x.matos && Object.values(x.matos).some(v => ids.has(v))).sort((a, b) => b.t0 - a.t0)[0];
+  if (prec) {
+    const b = document.createElement('button'); b.id = 'mPrec';
+    b.textContent = '↺ Reprendre le matos de la séance précédente (' + new Date(prec.t0).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) + ')';
+    b.onclick = () => { for (const c of cats) if (ids.has(prec.matos[c.id])) matosChoisi[c.id] = prec.matos[c.id]; rendreMatos(); };
+    box.append(b);
+  }
+  for (const c of cats) {
+    const r = document.createElement('div'); r.className = 'matosL';
+    const lab = document.createElement('span'); lab.textContent = c.nom;
+    const sel = document.createElement('select');
+    sel.append(new Option('— aucun —', ''));
+    for (const i of c.items) if (!i.archive || i.id === matosChoisi[c.id]) sel.append(new Option(i.nom, i.id));
+    sel.append(new Option('＋ Nouveau…', '+'));
+    sel.value = matosChoisi[c.id] || '';
+    r.append(lab, sel); box.append(r);
+    sel.onchange = () => {
+      if (sel.value !== '+') { if (sel.value) matosChoisi[c.id] = sel.value; else delete matosChoisi[c.id]; return; }
+      const n = document.createElement('div'); n.className = 'matosN';
+      n.innerHTML = '<input placeholder="Nom"><button>OK</button><label><input type="checkbox" checked> Garder dans mon matos pour les prochaines séances</label>';
+      const [inp, ok] = n.children, garder = n.querySelector('label input');
+      r.after(n); inp.focus();
+      ok.onclick = () => {
+        const nom = inp.value.trim(); if (!nom) return inp.focus();
+        const q = Seances.quiver(), cq = (q[sportChoisi] || []).find(x => x.id === c.id); if (!cq) return;
+        const it = { id: Seances.nid(), nom, archive: !garder.checked }; cq.items.push(it); Seances.setQuiver(q);
+        matosChoisi[c.id] = it.id; rendreMatos();
+      };
+    };
+  }
 }
 $('mAnnul').onclick = () => { $('fModif').hidden = true; };
 $('mOk').onclick = () => {
   const s = seanceCourante;
   // lieu : enregistré seulement s'il diffère du nom proposé (sinon il reste automatique) ; vide = retour au nom proposé
   const li = $('mLieu').value.trim(), saisi = li && li !== s.lieuAuto ? li : null;
-  Seances.modifier(s.id, { sport: sportChoisi, commentaire: $('mComm').value.trim(), lieu: saisi });
-  Object.assign(s, { sport: sportChoisi, commentaire: $('mComm').value.trim(), lieu: saisi || s.lieuAuto || '', lieuSaisi: saisi });
+  const matos = Object.keys(matosChoisi).length ? matosChoisi : null;
+  Seances.modifier(s.id, { sport: sportChoisi, commentaire: $('mComm').value.trim(), lieu: saisi, matos });
+  Object.assign(s, { sport: sportChoisi, commentaire: $('mComm').value.trim(), lieu: saisi || s.lieuAuto || '', lieuSaisi: saisi, matos });
   $('fModif').hidden = true; majTitre();
 };
 // =====================================================================
