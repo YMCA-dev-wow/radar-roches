@@ -201,6 +201,18 @@ const Traces = (() => {
     const doppler = pts.filter(p => p.vDev != null).length > n * 0.8;
     // garde-fou : vitesse de référence par les positions sur ~10 s (5 s de part et d'autre). Une vitesse du capteur ou un écart
     // entre deux positions au-delà de 1,5 × cette référence + 3 m/s est une pointe (montres de 2024 : 100+ nd) : on prend la référence
+    // trous de la vitesse du capteur (quelques points sans vitesse) : interpolée entre les voisins à moins de 10 s,
+    // plutôt que l'écart entre deux positions, bien plus bruité (04/06/2026 : 33 nd sur un point sans vitesse pour 12 nd réels)
+    const vD = pts.map(p => p.vDev);
+    if (doppler) for (let i = 0; i < n; i++) {
+      if (vD[i] != null) continue;
+      let a = i - 1, b = i + 1;
+      while (a >= 0 && pts[a].vDev == null) a--;
+      while (b < n && pts[b].vDev == null) b++;
+      const okA = a >= 0 && pts[i].t - pts[a].t <= 10000, okB = b < n && pts[b].t - pts[i].t <= 10000;
+      if (okA && okB) vD[i] = (pts[a].vDev * (pts[b].t - pts[i].t) + pts[b].vDev * (pts[i].t - pts[a].t)) / (pts[b].t - pts[a].t);
+      else if (okA) vD[i] = pts[a].vDev; else if (okB) vD[i] = pts[b].vDev;
+    }
     const cum = new Float64Array(n);
     let a0 = 0, b0 = 0;
     for (let i = 1; i < n; i++) {
@@ -211,7 +223,7 @@ const Traces = (() => {
       while (b0 < n - 1 && pts[b0 + 1].t - pts[i].t <= 5000) b0++;
       const ref = distM(pts[a0], pts[b0]) / Math.max(1, (pts[b0].t - pts[a0].t) / 1000), lim = ref * 1.5 + 3;
       let dv;
-      if (doppler && dt <= 10 && pts[i].vDev != null && pts[i - 1].vDev != null) { const v = (pts[i].vDev + pts[i - 1].vDev) / 2; dv = v <= lim ? v * dt : ref * dt; }
+      if (doppler && dt <= 10 && vD[i] != null && vD[i - 1] != null) { const v = (vD[i] + vD[i - 1]) / 2; dv = v <= lim ? v * dt : ref * dt; }
       else dv = d / dt <= lim ? d : ref * dt;
       cum[i] = cum[i - 1] + (dv / dt < 30 ? dv : 0);
     }
