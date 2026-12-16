@@ -36,6 +36,8 @@
   .btn.ajM { border: 0; background: none; color: var(--ac); padding: 6px 2px; font-size: 13px; }
   .tuilesM { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
   .tuileM { background: var(--bg); border-radius: 10px; padding: 8px 10px; } .tuileM small { display: block; color: var(--mu); font-size: 12px; } .tuileM b { font-size: 18px; }
+  .prixM { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 6px; } .prixM label { font-size: 12px; color: var(--mu); }
+  .prixM span { display: flex; align-items: center; gap: 6px; margin-top: 3px; color: var(--tx); } .prixM input { width: 100%; min-width: 0; }
   .dernM { display: flex; justify-content: space-between; padding: 7px 2px; border-top: 1px solid var(--ln); color: var(--tx); text-decoration: none; font-size: 14px; }
 </style>
 </head>
@@ -201,11 +203,12 @@ function ouvrirMatos() {
         if (confirm(`Supprimer la catégorie « ${c.nom} » et ses ${c.items.length} entrée(s) ?` + (n ? ` Elle disparaîtra de ${n} séance(s).` : ''))) modif(l => { l.splice(k, 1); });
       }, 'mini'));
       d.append(t);
-      const actifs = c.items.filter(i => !i.archive), archives = c.items.filter(i => i.archive && usage(i.id).n);
+      const actifs = c.items.filter(i => !i.archive), archives = c.items.filter(i => i.archive);
       const ligne = i => {
         const r = document.createElement('div'); r.className = 'itemM' + (i.archive ? ' arch' : '');
         const u = usage(i.id), a = document.createElement('span'); a.textContent = i.nom;
-        const m = document.createElement('small'); m.textContent = u.n ? `${u.n} séance${u.n > 1 ? 's' : ''} · ${S.duree(u.h)}` : 'pas encore utilisé';
+        const m = document.createElement('small'); m.textContent = (u.n ? `${u.n} séance${u.n > 1 ? 's' : ''} · ${S.duree(u.h)}` : 'pas encore utilisé') +
+          (i.achat != null && u.n ? ' · ' + Math.round((i.achat - (i.vente || 0)) / u.n) + ' €/séance' : '');
         r.append(a, m); r.onclick = () => ficheItem(c, i); return r;
       };
       actifs.forEach(i => d.append(ligne(i)));
@@ -222,7 +225,9 @@ function ouvrirMatos() {
     const vt = vents.length ? (vents.length > 1 ? S.vit(Math.min(...vents), 0).n + '–' : '') + S.vit(Math.max(...vents), 0).n + ' ' + S.vit(0).u : '–';
     const tuile = (b, l) => `<div class="tuileM"><small>${l}</small><b>${b}</b></div>`, D = S.dist(dist), V = S.vit(v2);
     g.innerHTML = `<div class="in"><h2 style="margin-top:0"></h2><div class="sub"></div><div class="tuilesM">${tuile(u.n, 'séances')}${tuile(S.duree(u.h), 'sur l\'eau')}` +
-      `${tuile(D.n + ' ' + D.u, 'distance')}${tuile(v2 ? V.n + ' ' + V.u : '–', 'vitesse max (2 s)')}${tuile(vt, 'vent des séances')}</div><div id="fDern"></div>` +
+      `${tuile(D.n + ' ' + D.u, 'distance')}${tuile(v2 ? V.n + ' ' + V.u : '–', 'vitesse max (2 s)')}${tuile(vt, 'vent des séances')}<div class="tuileM" id="fCout"></div></div>` +
+      '<div class="prixM"><label>Prix d’achat<span><input id="fAchat" type="number" min="0" step="1" inputmode="decimal"> €</span></label>' +
+      '<label>Prix de vente<span><input id="fVente" type="number" min="0" step="1" inputmode="decimal" placeholder="pas vendu"> €</span></label></div><div id="fDern"></div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="fRen">Renommer</button><button class="btn" id="fArch"></button><button class="btn" id="fSupp" style="color:var(--dan)">Supprimer</button></div>' +
       '<button class="btn prim" style="width:100%;margin-top:14px" id="fFerm">Fermer</button></div>';
     g.querySelector('h2').textContent = i.nom; g.querySelector('.sub').textContent = c.nom + (i.archive ? ' · archivé' : '');
@@ -233,11 +238,26 @@ function ouvrirMatos() {
       const h = document.createElement('small'); h.textContent = S.duree(s.duree); a.append(h); dern.append(a);
     }
     g.querySelector('#fArch').textContent = i.archive ? 'Réactiver' : 'Archiver (vendu)';
+    // prix : coût net = achat − vente (vente vide : pas encore vendu), divisé par le nombre de séances
+    const eur = v => Math.round(v).toLocaleString('fr-FR') + ' €', num = el => el.value === '' ? null : Math.max(0, +el.value);
+    const fA = g.querySelector('#fAchat'), fV = g.querySelector('#fVente'), fC = g.querySelector('#fCout');
+    fA.value = i.achat ?? ''; fV.value = i.vente ?? '';
+    const cout = () => {
+      const a = num(fA), v = num(fV);
+      fC.innerHTML = a == null ? '<small>coût par séance</small><b>–</b>'
+        : `<small>${v == null ? 'coût par séance' : 'coût net ' + eur(a - v) + ' · par séance'}</small><b>${u.n ? eur((a - (v || 0)) / u.n) : '–'}</b>`;
+    };
+    const majPrix = () => { i.achat = num(fA); i.vente = num(fV); modif(l => { const it = (l.find(x => x.id === c.id) || { items: [] }).items.find(x => x.id === i.id); if (it) { it.achat = i.achat; it.vente = i.vente; } }); cout(); };
+    fA.onchange = fV.onchange = majPrix; cout();
     const fermerF = () => { g.remove(); rendre(); };
     const changer = fn => { modif(l => { const it = (l.find(x => x.id === c.id) || { items: [] }).items.find(x => x.id === i.id); if (it) fn(it, l.find(x => x.id === c.id)); }); fermerF(); };
     g.querySelector('#fFerm').onclick = fermerF; g.onclick = e => { if (e.target === g) fermerF(); };
     g.querySelector('#fRen').onclick = () => { const n = prompt('Nom', i.nom); if (n && n.trim()) changer(it => { it.nom = n.trim(); }); };
-    g.querySelector('#fArch').onclick = () => changer(it => { it.archive = !it.archive; });
+    g.querySelector('#fArch').onclick = () => {
+      let v = null;
+      if (!i.archive && i.vente == null) { const r = prompt('Prix de vente (€) ? Laisser vide si inconnu.', ''); if (r === null) return; v = r.trim() === '' ? null : Math.max(0, +r.replace(',', '.')) || null; }
+      changer(it => { it.archive = !it.archive; if (v != null) it.vente = v; });
+    };
     g.querySelector('#fSupp').onclick = () => { if (confirm(`Supprimer « ${i.nom} » ?` + (u.n ? ` Il disparaîtra de ${u.n} séance(s) ; pour du matos vendu, préfère Archiver.` : ''))) changer((it, cat) => { cat.items.splice(cat.items.indexOf(it), 1); }); };
     document.body.append(g);
   }

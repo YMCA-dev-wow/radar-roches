@@ -2,6 +2,15 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 91,
+      "date": "2026-12-16",
+      "titre": "Mon matos : prix",
+      "points": [
+        "Prix d'achat et de vente sur chaque entrée de Mon matos (fiche de l'entrée) : coût net et coût par séance affichés.",
+        "« Archiver (vendu) » propose de saisir le prix de vente. Les entrées archivées restent toutes visibles en bas de leur catégorie."
+      ]
+    },
+    {
       "id": 90,
       "date": "2026-12-16",
       "titre": "Mon matos",
