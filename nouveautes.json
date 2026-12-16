@@ -2,6 +2,14 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 97,
+      "date": "2026-12-16",
+      "titre": "Nouvelle icône Mon matos",
+      "points": [
+        "L'entrée « Mon matos » du menu a une nouvelle icône : une planche de surf fish."
+      ]
+    },
+    {
       "id": 96,
       "date": "2026-12-16",
       "titre": "Vitesses plus fiables, récap des spots",
