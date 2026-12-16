@@ -2,6 +2,15 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 96,
+      "date": "2026-12-16",
+      "titre": "Vitesses plus fiables, récap des spots",
+      "points": [
+        "Vitesses et distances : les pointes du capteur de vitesse de la montre (certains fichiers 2024 donnaient plus de 100 nd) sont écartées en les comparant aux positions GPS. Les chiffres des séances sont recalculés au premier affichage.",
+        "Récap de l'année : les séances sans nom de spot ne sont plus classées comme spot favori ni comptées comme un spot ; leurs groupes sur la carte s'appellent « Sans nom » avec la date."
+      ]
+    },
+    {
       "id": 95,
       "date": "2026-12-16",
       "titre": "Mon matos : dates d'achat et de vente",

@@ -199,15 +199,25 @@ const Traces = (() => {
     // distance parcourue : intégrale de la vitesse mesurée par le GPS (effet Doppler, bien moins bruitée que l'écart entre
     // deux positions : 27,6 nd sur 2 s avec les positions le 15/11 pour 20 nd réels) quand le fichier la donne, sinon positions
     const doppler = pts.filter(p => p.vDev != null).length > n * 0.8;
+    // garde-fou : vitesse de référence par les positions sur ~10 s (5 s de part et d'autre). Une vitesse du capteur ou un écart
+    // entre deux positions au-delà de 1,5 × cette référence + 3 m/s est une pointe (montres de 2024 : 100+ nd) : on prend la référence
     const cum = new Float64Array(n);
+    let a0 = 0, b0 = 0;
     for (let i = 1; i < n; i++) {
       const d = distM(pts[i - 1], pts[i]), dt = (pts[i].t - pts[i - 1].t) / 1000;
-      const dv = doppler && dt > 0 && dt <= 10 && pts[i].vDev != null && pts[i - 1].vDev != null ? (pts[i].vDev + pts[i - 1].vDev) / 2 * dt : d;
-      cum[i] = cum[i - 1] + (dt > 0 && dv / dt < 30 ? dv : 0);
+      if (!(dt > 0)) { cum[i] = cum[i - 1]; continue; }
+      while (pts[i - 1].t - pts[a0].t > 5000) a0++;
+      if (b0 < i) b0 = i;
+      while (b0 < n - 1 && pts[b0 + 1].t - pts[i].t <= 5000) b0++;
+      const ref = distM(pts[a0], pts[b0]) / Math.max(1, (pts[b0].t - pts[a0].t) / 1000), lim = ref * 1.5 + 3;
+      let dv;
+      if (doppler && dt <= 10 && pts[i].vDev != null && pts[i - 1].vDev != null) { const v = (pts[i].vDev + pts[i - 1].vDev) / 2; dv = v <= lim ? v * dt : ref * dt; }
+      else dv = d / dt <= lim ? d : ref * dt;
+      cum[i] = cum[i - 1] + (dv / dt < 30 ? dv : 0);
     }
     // instantanée : médiane de 3 points (écarte les pointes isolées du GPS)
     let vInst = 0;
-    for (let i = 1; i < n - 1; i++) { const a = [pts[i - 1].v, pts[i].v, pts[i + 1].v].sort((x, y) => x - y)[1]; if (a < 30 && a > vInst) vInst = a; }
+    for (let i = 1; i < n - 1; i++) { const a = [pts[i - 1].v, pts[i].v, pts[i + 1].v].sort((x, y) => x - y)[1], dt = (pts[i + 1].t - pts[i].t) / 1000, vc = dt > 0 ? (cum[i + 1] - cum[i]) / dt : 0; if (a < 30 && a <= vc * 1.5 + 3 && a > vInst) vInst = a; }
     const surDuree = s => { let m = 0; for (let i = 0, j = 0; i < n; i++) { while (j < n && pts[j].t - pts[i].t < s * 1000) j++; if (j >= n) break; const dt = (pts[j].t - pts[i].t) / 1000; if (dt <= s * 2) m = Math.max(m, (cum[j] - cum[i]) / dt); } return m; };
     const surDist = D => { let m = 0; for (let i = 0, j = 0; i < n; i++) { while (j < n && cum[j] - cum[i] < D) j++; if (j >= n) break; const dt = (pts[j].t - pts[i].t) / 1000; if (dt > 0) m = Math.max(m, (cum[j] - cum[i]) / dt); } return m; };
     const duree = pts[n - 1].t - pts[0].t;

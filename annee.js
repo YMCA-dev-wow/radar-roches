@@ -158,7 +158,9 @@ const Annee = (() => {
     // lieux et groupes de spots (départs à moins de 5 km)
     const li = new Map();
     for (const s of ss) { const k = s.lieu || 'Lieu inconnu', o = li.get(k) || { nom: k, n: 0, duree: 0, ss: [] }; o.n++; o.duree += s.duree; o.ss.push(s); li.set(k, o); }
-    C.lieux = [...li.values()].sort((a, b) => b.duree - a.duree);
+    // séances sans nom de spot regroupées en fin de liste (jamais « spot favori ») et non comptées comme un spot
+    C.lieux = [...li.values()].sort((a, b) => (a.nom === 'Lieu inconnu') - (b.nom === 'Lieu inconnu') || b.duree - a.duree);
+    C.nLieux = C.lieux.filter(l => l.nom !== 'Lieu inconnu').length;
     const dep = s => s.trace && s.trace.length ? s.trace[0] : null;
     C.groupes = [];
     for (const s of ss) {
@@ -168,7 +170,7 @@ const Annee = (() => {
       g.ss.push(s); g.duree += s.duree;
     }
     C.groupes.sort((a, b) => b.duree - a.duree);
-    for (const g of C.groupes) { const n = new Map(); for (const s of g.ss) n.set(s.lieu || '?', (n.get(s.lieu || '?') || 0) + s.duree); g.nom = [...n].sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 3).join(', '); }
+    for (const g of C.groupes) { const n = new Map(); for (const s of g.ss) n.set(s.lieu || '?', (n.get(s.lieu || '?') || 0) + s.duree); const ns = [...n].sort((a, b) => (a[0] === '?') - (b[0] === '?') || b[1] - a[1]).map(x => x[0]).filter(x => x !== '?'); g.nom = ns.length ? ns.slice(0, 3).join(', ') : 'Sans nom · ' + new Date(g.ss[0].t0).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }); }
     const fav = C.lieux[0], c0 = fav.ss.map(dep).find(Boolean);
     // la carte s'ouvre sur le groupe où le spot favori pèse le plus
     const poids = g => g.ss.filter(s => (s.lieu || 'Lieu inconnu') === fav.nom).reduce((a, s) => a + s.duree, 0);
@@ -299,11 +301,11 @@ const Annee = (() => {
     // 6. lieux
     {
       const f = C.lieux[0], part = f.duree / (C.duree || 1);
-      const acc = part >= 0.5 ? `${esc(f.nom)},<br>ton jardin.` : C.lieux.length >= 3 ? `${C.lieux.length} spots,<br>l'esprit nomade.` : `${esc(f.nom)} en tête.`;
+      const acc = part >= 0.5 ? `${esc(f.nom)},<br>ton jardin.` : C.nLieux >= 3 ? `${C.nLieux} spots,<br>l'esprit nomade.` : `${esc(f.nom)} en tête.`;
       E.push({ k: 'Tes spots', carte: 'traces', h: `<p class="anTitre">${acc}</p>
         <div class="anCarte"><canvas></canvas>${C.groupes.length > 1 ? `<div class="anChips">${C.groupes.map((g, i) => `<button data-g="${i}" class="${i ? '' : 'on'}">${esc(g.nom.split(', ')[0])}</button>`).join('')}</div>` : ''}</div>
         <div>${C.lieux.slice(0, 3).map((l, i) => `<div class="anLigne"><span class="anPast" style="background:${i ? '#1f5a57' : '#5ee6d6'}"></span><span class="g">${esc(l.nom)}<small>${l.n} séance${l.n > 1 ? 's' : ''} · ${Math.round(l.duree / 36e5)} h</small></span><span class="v">${Math.round(l.duree / (C.duree || 1) * 100)} %</span></div>`).join('')}</div>
-        <div class="anNote">${C.lieux.length} spot${C.lieux.length > 1 ? 's' : ''} différent${C.lieux.length > 1 ? 's' : ''} cette année${C.lointain ? ` · le plus loin : ${esc(C.lointain.nom)}, ${Math.round(C.lointain.d / 1000)} km` : ''}.</div>` });
+        <div class="anNote">${C.nLieux} spot${C.nLieux > 1 ? 's' : ''} différent${C.nLieux > 1 ? 's' : ''} cette année${C.lointain ? ` · le plus loin : ${esc(C.lointain.nom)}, ${Math.round(C.lointain.d / 1000)} km` : ''}.</div>` });
     }
     // 7. sécurité
     {
