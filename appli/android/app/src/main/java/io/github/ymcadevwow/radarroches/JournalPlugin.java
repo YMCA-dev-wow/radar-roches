@@ -34,7 +34,10 @@ import java.util.Arrays;
  */
 @CapacitorPlugin(name = "Journal")
 public class JournalPlugin extends Plugin {
-    private static final int GARDER = 400; // journaux conservés (15/11/2026 : historique des séances, ~1 Mo par séance de 2 h)
+    // Plus de nombre maximal de journaux (400 jusqu'au 17/12/2026) : ce sont les séances. Seuls les lancements sans navigation
+    // (ni position ni saut) de plus de 2 jours sont supprimés ; une séance n'est jamais supprimée automatiquement.
+    private static final long AGE_VIDE = 2L * 24 * 3600 * 1000;
+    private static final long TAILLE_EXAMEN = 2L * 1024 * 1024; // au-delà, un journal contient forcément des positions
     private FileWriter sortie; private String nom;
     private HandlerThread filBattement; private Handler battement;
     private volatile boolean ecranAllume = true;
@@ -80,7 +83,7 @@ public class JournalPlugin extends Plugin {
                 if (battement != null) battement.postDelayed(this, 10000);
             }
         }, 10000);
-        purger();
+        battement.post(this::purger); // hors du fil de l'interface
         JSObject r = new JSObject(); r.put("nom", nom); call.resolve(r);
     }
 
@@ -109,9 +112,21 @@ public class JournalPlugin extends Plugin {
 
     private void purger() {
         File[] l = dossier().listFiles();
-        if (l == null || l.length <= GARDER) return;
-        Arrays.sort(l, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
-        for (int i = 0; i < l.length - GARDER; i++) l[i].delete();
+        if (l == null) return;
+        long limite = System.currentTimeMillis() - AGE_VIDE;
+        for (File f : l) {
+            if (f.getName().equals(nom) || f.lastModified() > limite || f.length() > TAILLE_EXAMEN) continue;
+            if (!contientPosition(f)) { f.delete(); File b = brutDe(f.getName()); if (b.exists()) b.delete(); }
+        }
+    }
+
+    // lancement sans navigation : ni position ni saut (une séance sans GPS peut avoir des sauts, 10/12/2026)
+    private static boolean contientPosition(File f) {
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(f), java.nio.charset.StandardCharsets.UTF_8))) {
+            String s;
+            while ((s = r.readLine()) != null) if (s.contains("\"type\":\"pos\"") || s.contains("\"type\":\"saut\"")) return true;
+            return false;
+        } catch (IOException e) { return true; } // illisible : gardé
     }
 
     @PluginMethod

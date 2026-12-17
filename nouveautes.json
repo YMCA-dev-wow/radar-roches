@@ -2,6 +2,15 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 104,
+      "date": "2026-12-17",
+      "titre": "Séances : historique sans limite",
+      "points": [
+        "Les séances enregistrées par l'appli ne sont plus effacées au-delà de 400 : seuls les lancements sans navigation (ni position ni saut) sont supprimés après 2 jours.",
+        "Calendrier, vue Année : le nombre de séances n'est plus répété à côté de l'année (il reste dans les cumuls en dessous)."
+      ]
+    },
+    {
       "id": 103,
       "date": "2026-12-17",
       "titre": "Correction",

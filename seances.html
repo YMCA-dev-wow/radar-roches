@@ -365,7 +365,7 @@ function htmlCal(d, pj) {
     for (let j = 1; j <= n; j++) { const l = pj.get(y + '-' + (m + 1) + '-' + j); h += `<i${l ? ` style="background:${S.couleur(l[0])}"` : ''}></i>`; }
     h += '</div></div>';
   }
-  return { titre: y + ` · ${toutes.filter(s => new Date(s.t0).getFullYear() === y).length} séances`, h: h + '</div>' };
+  return { titre: '' + y, h: h + '</div>' }; // nombre de séances : dans les cumuls sous le calendrier
 }
 function rendreCal() {
   document.querySelectorAll('#calMode button').forEach(b => b.classList.toggle('on', b.dataset.v === calMode));
