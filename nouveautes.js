@@ -40,11 +40,20 @@
       const max = Math.max(...liste.map(e => e.id));
       const vue = lire(CLE);
       ecrire(CLE, max);
-      if (tout) return feuille(liste, 'Nouveautés');
+      // entrée récap (« couvre »: [de, à]) : remplace le détail qu'elle résume pour qui n'en a rien vu ;
+      // l'historique complet garde le détail, sans le récap
+      const recaps = liste.filter(e => e.couvre);
+      if (tout) return feuille(liste.filter(e => !e.couvre), 'Nouveautés');
       let neuves;
       if (vue != null) neuves = liste.filter(e => e.id > vue);
       else if (dejaUtilisee) neuves = liste.filter(e => Date.now() - new Date(e.date) < 14 * 864e5).slice(0, 3); // avant ce journal
       else neuves = [];
+      const v = vue == null ? -Infinity : vue;
+      for (const r of recaps) {
+        if (!neuves.includes(r)) continue;
+        if (v < r.couvre[0]) neuves = neuves.filter(e => e === r || e.id < r.couvre[0] || e.id > r.couvre[1]);
+        else neuves = neuves.filter(e => e !== r); // une partie du détail déjà vue : le reste suffit
+      }
       if (neuves.length) feuille(neuves, 'Quoi de neuf ?');
     },
   };

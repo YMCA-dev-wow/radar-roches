@@ -2,6 +2,22 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 101,
+      "date": "2026-12-17",
+      "titre": "Les nouveautés de décembre",
+      "couvre": [
+        79,
+        100
+      ],
+      "points": [
+        "Sauts de kite : les grands sauts, quand le rider se balance sous l'aile, sont mieux détectés. La hauteur est calculée du décollage à la réception.",
+        "Radar : plus d'alertes une fois à terre, et moins de fausses roches sur les rides de sable et les bords de trous d'eau.",
+        "Récap de l'année (Séances → Récap) : séances, heures, distance, records, sauts, spots favoris et contacts possibles avec les roches, avec une image à partager.",
+        "Séances : séances manuelles quand la montre est oubliée, noms de spots automatiques (« Commune · Plage »), description Suunto reprise en commentaire, vitesses max plus fiables.",
+        "Mon matos (Plus → Mon matos) : ailes, planches, foils… par sport, à choisir sur chaque séance, avec prix, réparations et coût par séance. Un onglet Stats montre quel matos est le plus utilisé selon le vent, les setups fréquents, et la hauteur et le temps de vol des sauts par aile."
+      ]
+    },
+    {
       "id": 100,
       "date": "2026-12-17",
       "titre": "Mon matos : page dédiée",
