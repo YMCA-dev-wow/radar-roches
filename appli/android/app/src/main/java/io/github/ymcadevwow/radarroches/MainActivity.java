@@ -6,8 +6,11 @@ import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    static boolean canalDev = false; // APK fabriqué pour le canal développement
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(InspectionPlugin.class); // accès USB (débogage de la page) si canal dev choisi dans Plus
         registerPlugin(VeillePlugin.class); // maintien du processeur pendant la navigation, écran éteint
         registerPlugin(SonPlugin.class);    // sons et voix joués par Android (continuent écran éteint)
         registerPlugin(JournalPlugin.class); // journal de session, état de l'appareil
@@ -17,11 +20,13 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CalculPlugin.class);  // calcul long en tâche de fond (récap de l'année), notification de progression
         registerPlugin(SantePlugin.class);   // Health Connect : séances et fréquence cardiaque des autres applis (prototype)
         super.onCreate(savedInstanceState);
-        // Canal dev : page inspectable par USB (chrome://inspect) pour diagnostiquer sur le téléphone ; jamais sur « testeurs »
+        // Page inspectable par USB (chrome://inspect, import depuis l'ordinateur) : APK du canal dev, ou canal « développement »
+        // choisi dans Plus (InspectionPlugin) ; jamais pour un testeur resté sur le canal testeurs
         try (java.io.InputStream in = getAssets().open("public/version.json")) {
             String v = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A").next();
-            if (v.contains("\"canal\":\"dev\"")) android.webkit.WebView.setWebContentsDebuggingEnabled(true);
-        } catch (Exception e) { /* version inconnue : pas d'inspection */ }
+            canalDev = v.contains("\"canal\":\"dev\"");
+        } catch (Exception e) { /* version inconnue : canal testeurs */ }
+        if (canalDev || InspectionPlugin.choisie(this)) android.webkit.WebView.setWebContentsDebuggingEnabled(true);
 
         // Geste retour : page précédente ; pendant la navigation radar, il ne quitte jamais le radar
         // (l'appli passe seulement en arrière-plan, le radar continue) ; depuis l'accueil, l'appli passe en arrière-plan.

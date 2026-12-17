@@ -2,6 +2,14 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 102,
+      "date": "2026-12-17",
+      "titre": "Import depuis un ordinateur",
+      "points": [
+        "Avec le canal « développement » choisi dans Plus → Canal de mise à jour, l'appli accepte d'être pilotée par câble USB depuis un ordinateur : c'est ce qui permet d'importer d'un coup ses séances Suunto et d'y affecter son matos (notice fournie à part). Sur le canal testeurs, rien ne change."
+      ]
+    },
+    {
       "id": 101,
       "date": "2026-12-17",
       "titre": "Les nouveautés de décembre",

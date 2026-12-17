@@ -29,6 +29,11 @@
   const appli = !!window.androidBridge;
   document.documentElement.classList.toggle('appli', appli);
   if (!appli) return;
+  // accès USB depuis l'ordinateur (import Suunto…) : ouvert si le canal « développement » est choisi dans Plus
+  try {
+    const C = window.Capacitor, c = JSON.parse(localStorage.getItem('radar.maj.canal'));
+    if (C && C.registerPlugin) C.registerPlugin('Inspection').regler({ actif: c === 'dev' }).catch(() => {});
+  } catch {}
   const onglets = [['radar', 'radar.html', 'Radar'], ['seances', 'seances.html', 'Séances'], ['plus', 'plus.html', 'Plus']];
   document.addEventListener('DOMContentLoaded', () => {
     if (document.body.dataset.sansBarre != null) return;
