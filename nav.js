@@ -30,10 +30,14 @@
   document.documentElement.classList.toggle('appli', appli);
   if (!appli) return;
   // accès USB depuis l'ordinateur (import Suunto…) : ouvert si le canal « développement » est choisi dans Plus
-  try {
-    const C = window.Capacitor, c = JSON.parse(localStorage.getItem('radar.maj.canal'));
-    if (C && C.registerPlugin) C.registerPlugin('Inspection').regler({ actif: c === 'dev' }).catch(() => {});
-  } catch {}
+  // (après le chargement : capacitor.js, ajouté à certaines pages, vient après nav.js ; sinon appel direct par le pont natif)
+  window.addEventListener('load', () => {
+    try {
+      const C = window.Capacitor, c = JSON.parse(localStorage.getItem('radar.maj.canal')), o = { actif: c === 'dev' };
+      const p = C && C.registerPlugin ? C.registerPlugin('Inspection').regler(o) : C && C.nativePromise ? C.nativePromise('Inspection', 'regler', o) : null;
+      if (p) p.catch(() => {});
+    } catch {}
+  });
   const onglets = [['radar', 'radar.html', 'Radar'], ['seances', 'seances.html', 'Séances'], ['plus', 'plus.html', 'Plus']];
   document.addEventListener('DOMContentLoaded', () => {
     if (document.body.dataset.sansBarre != null) return;
