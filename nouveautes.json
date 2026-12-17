@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 105,
+      "date": "2026-12-17",
+      "titre": "Résumé de séance et filtre matos",
+      "points": [
+        "Ouvrir une séance affiche d'abord un résumé : trace colorée par la vitesse, chiffres clés, commentaire, matos, vitesses, sauts et conditions. « Détail › » ou « Carte et rejeu » mènent à la vue complète.",
+        "Commentaire et matos se modifient directement depuis le résumé ; les catégories de matos encore vides sont signalées en orange.",
+        "Récap → Filtres → Matos : séances avec un matos précis, sans une catégorie (ex. sans planche) ou sans aucun matos. Le filtre s'applique aussi à la Liste et au Calendrier."
+      ]
+    },
+    {
       "id": 104,
       "date": "2026-12-17",
       "titre": "Séances : historique sans limite",

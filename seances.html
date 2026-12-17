@@ -71,6 +71,11 @@
   details.filtres summary { cursor: pointer; font-size: 13px; color: var(--ac); }
   .grilleF { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px 8px; align-items: center; margin-top: 8px; font-size: 13px; }
   .grilleF input { width: 100%; padding: 6px 8px; }
+  .titreF { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--mu); margin: 12px 0 6px; }
+  .grilleM { display: grid; grid-template-columns: minmax(70px, auto) 1fr; gap: 6px 8px; align-items: center; font-size: 13px; }
+  .grilleM select { width: 100%; padding: 6px 8px; } .grilleM select.on { border-color: var(--ac); color: var(--ac); }
+  .sansM { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 8px; }
+  .filtreListe .chip { cursor: pointer; margin: 0 6px 6px 0; }
   .chipsSport { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .chipsSport button { padding: 4px 10px; font-size: 12px; border-radius: 16px; }
   .chipsSport button.on { border-color: var(--ac); color: var(--ac); }
@@ -124,6 +129,7 @@
     <div class="ligneOuvrir"><button class="ouvrir" id="bOuvrir" title="FIT, GPX ou journal">＋ Ouvrir un fichier</button><button class="ouvrir" id="bManuelle" title="Montre oubliée : durée, parcours dessiné sur la carte">＋ Séance manuelle</button></div>
     <input type="file" id="fichier" accept=".gpx,.fit,.jsonl" hidden>
     <div class="filtreListe" id="filtreListe" hidden></div>
+    <div class="filtreListe" id="fmListe" hidden></div>
     <div id="liste"></div>
     <div class="groupe">Exemples</div>
     <div id="exemples"></div>
@@ -131,6 +137,7 @@
 
   <section id="vCal" hidden>
     <div class="sel" id="calMode"><button data-v="semaine">Semaine</button><button data-v="mois">Mois</button><button data-v="annee">Année</button></div>
+    <div class="filtreListe" id="fmCal" hidden></div>
     <div class="navPer"><button class="ico" id="calPrec">‹</button><b id="calTitre"></b><button class="ico" id="calSuiv">›</button></div>
     <div id="calCorps"></div>
     <div id="calRecap"></div>
@@ -158,6 +165,9 @@
         <span>Distance (<span class="uD">km</span>)</span><input type="number" id="rDmin" placeholder="min" min="0" step="1"><input type="number" id="rDmax" placeholder="max" min="0" step="1">
         <span>Durée (min)</span><input type="number" id="rTmin" placeholder="min" min="0" step="5"><input type="number" id="rTmax" placeholder="max" min="0" step="5">
       </div>
+      <div class="titreF">Matos</div>
+      <div class="grilleM" id="rMatos"></div>
+      <label class="sansM"><input type="checkbox" id="rSansM"> Séances sans aucun matos</label>
       <button id="rRaz" style="margin-top:8px;padding:6px 10px;font-size:13px">Réinitialiser</button>
     </details>
     <div class="sel" id="rGroupe"><button data-v="seance">Séance</button><button data-v="semaine">Semaine</button><button data-v="mois">Mois</button><button data-v="annee">Année</button></div>
@@ -185,7 +195,7 @@ let toutes = [], vue = S.pref('vue', 'liste'), selMode = false, choisies = new S
 // revenait sur aujourd'hui, pénible pour corriger une à une les séances d'un import ancien)
 const ouvrirSeance = id => {
   try { sessionStorage.setItem('seances.retour', JSON.stringify({ calDate: +calDate, calMode, calJour })); } catch {}
-  location.href = 'rejeu.html?seance=' + encodeURIComponent(id);
+  location.href = 'seance.html?id=' + encodeURIComponent(id);
 };
 const jourCle = t => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 const MOISC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -263,8 +273,9 @@ async function ventsManquants() {
 // ---------- liste ----------
 function rendreListe() {
   const l = $('liste'); l.innerHTML = '';
-  let ss = toutes;
+  let ss = toutes.filter(s => okMatos(s));
   if (filtreListe) ss = ss.filter(filtreListe.f);
+  puceMatos('fmListe', rendreListe);
   $('filtreListe').hidden = !filtreListe;
   if (filtreListe) { $('filtreListe').innerHTML = '<span class="chip"></span>'; const c = $('filtreListe').firstChild; c.textContent = 'Filtre : ' + filtreListe.lib + '  ✕'; c.style.cursor = 'pointer'; c.onclick = () => { filtreListe = null; rendreListe(); }; }
   if (!ss.length) l.innerHTML = `<div class="sub" style="padding:8px 2px">${S.APPLI ? 'Pas encore de séance : chaque lancement du radar en crée une (les lancements sans navigation sont masqués).' : 'Ouvre une trace FIT ou GPX : elle sera gardée ici, dans ce navigateur.'}</div>`;
@@ -337,7 +348,7 @@ let calMode = S.pref('cal.mode', 'mois'), calDate = new Date(), calJour = null;
 // retour d'une séance : même période et même jour qu'avant (aujourd'hui : glisser, ou toucher à nouveau Semaine/Mois/Année)
 const retourCal = (() => { try { const r = JSON.parse(sessionStorage.getItem('seances.retour')); sessionStorage.removeItem('seances.retour'); return r; } catch { return null; } })();
 if (retourCal && retourCal.calDate) { calDate = new Date(retourCal.calDate); if (retourCal.calMode) calMode = retourCal.calMode; }
-const parJour = () => { const m = new Map(); for (const s of toutes) { const k = jourCle(s.t0); if (!m.has(k)) m.set(k, []); m.get(k).push(s); } return m; };
+const parJour = () => { const m = new Map(), mA = matosActif(); for (const s of toutes) { if (!okMatos(s, mA)) continue; const k = jourCle(s.t0); if (!m.has(k)) m.set(k, []); m.get(k).push(s); } return m; };
 const points = l => (l || []).slice(0, 3).map(s => `<i style="background:${S.couleur(s)}"></i>`).join('');
 // contenu du calendrier pour la période contenant d (mode courant) : titre et HTML (sert aussi aux périodes voisines pendant le glissement)
 function htmlCal(d, pj) {
@@ -369,6 +380,7 @@ function htmlCal(d, pj) {
 }
 function rendreCal() {
   document.querySelectorAll('#calMode button').forEach(b => b.classList.toggle('on', b.dataset.v === calMode));
+  puceMatos('fmCal', rendreCal);
   const pj = parJour(), corps = $('calCorps'), r = htmlCal(calDate, pj);
   $('calTitre').textContent = r.titre; corps.innerHTML = r.h;
   // vue année : toucher un mois (son nom ou sa grille) ouvre ce mois
@@ -378,7 +390,7 @@ function rendreCal() {
 }
 // sous le calendrier : cumuls de la période affichée (tous sports), puis par sport (couleurs = légende des pastilles)
 function recapCal() {
-  const [a, b] = bornesPer(calMode, calDate), l = toutes.filter(s => s.t0 >= +a && s.t0 < +b);
+  const [a, b] = bornesPer(calMode, calDate), mA = matosActif(), l = toutes.filter(s => s.t0 >= +a && s.t0 < +b && okMatos(s, mA));
   const D = m => S.dist(m, m < 10000 ? 1 : 0), cum = x => ({ n: x.length, t: x.reduce((k, s) => k + s.duree, 0), d: x.reduce((k, s) => k + s.dist, 0) });
   const T = cum(l), dT = D(T.d);
   const parSport = new Map(); for (const s of l) { if (!parSport.has(s.sport)) parSport.set(s.sport, []); parSport.get(s.sport).push(s); }
@@ -500,11 +512,43 @@ $('cDu').onchange = $('cAu').onchange = rendreCarte;
 $('cFonds').onclick = () => { $('fondsPan').hidden = !$('fondsPan').hidden; };
 
 // ---------- récapitulatif ----------
-const RF_DEF = { sports: [], du: '', au: '', dmin: '', dmax: '', tmin: '', tmax: '', groupe: 'mois' };
+const RF_DEF = { sports: [], du: '', au: '', dmin: '', dmax: '', tmin: '', tmax: '', groupe: 'mois', matos: {}, sansMatos: false };
 let rf = Object.assign({}, RF_DEF, S.pref('recap', {}));
+// filtre matos (récap, liste et calendrier) : par catégorie, une entrée précise ou « sans » (catégorie du sport laissée vide) ;
+// « sans aucun matos » : séances sans aucune entrée. Les catégories ou entrées supprimées du quiver sont oubliées.
+function matosActif() {
+  const Q = S.quiver(), m = {};
+  for (const [c, v] of Object.entries(rf.matos || {})) { const cat = Q.categories.find(x => x.id === c); if (cat && (v === 'sans' || cat.items.some(i => i.id === v))) m[c] = v; }
+  return m;
+}
+function okMatos(s, m = matosActif()) {
+  if (rf.sansMatos && S.matosDe(s).length) return false;
+  for (const [c, v] of Object.entries(m)) {
+    const cat = S.categories(s.sport).find(x => x.id === c);
+    if (!cat) return false;   // catégorie qui ne sert pas au sport de la séance
+    const it = s.matos && cat.items.find(i => i.id === s.matos[c]);
+    if (v === 'sans' ? it : !it || it.id !== v) return false;
+  }
+  return true;
+}
+function libMatos() {
+  const Q = S.quiver(), l = Object.entries(matosActif()).map(([c, v]) => { const cat = Q.categories.find(x => x.id === c); return v === 'sans' ? 'sans ' + cat.nom.toLowerCase() : cat.items.find(i => i.id === v).nom; });
+  if (rf.sansMatos) l.push('sans aucun matos');
+  return l.join(' · ');
+}
+const filtreMatosActif = () => rf.sansMatos || Object.keys(matosActif()).length > 0;
+// puce « Matos : … ✕ » en tête de la liste et du calendrier ; toucher le texte : filtres du récap
+function puceMatos(id, apres) {
+  const el = $(id); el.hidden = !filtreMatosActif(); if (el.hidden) return;
+  el.innerHTML = '<span class="chip"></span>'; const c = el.firstChild;
+  c.innerHTML = '<span></span><b style="margin-left:6px">✕</b>'; c.firstChild.textContent = 'Matos : ' + libMatos();
+  c.firstChild.onclick = () => { changerVue('recap'); $('rFiltres').open = true; };
+  c.lastChild.onclick = () => { rf.matos = {}; rf.sansMatos = false; S.setPref('recap', rf); apres(); };
+}
 function filtrees() {
   const kD = S.unites().d === 'mi' ? 1852 : 1000;
-  return toutes.filter(s => (!rf.sports.length || rf.sports.includes(s.sport)) && (!rf.du || s.t0 >= +new Date(rf.du)) && (!rf.au || s.t0 < +new Date(rf.au) + 864e5)
+  const m = matosActif();
+  return toutes.filter(s => okMatos(s, m) && (!rf.sports.length || rf.sports.includes(s.sport)) && (!rf.du || s.t0 >= +new Date(rf.du)) && (!rf.au || s.t0 < +new Date(rf.au) + 864e5)
     && (rf.dmin === '' || s.dist >= rf.dmin * kD) && (rf.dmax === '' || s.dist <= rf.dmax * kD) && (rf.tmin === '' || s.duree >= rf.tmin * 60000) && (rf.tmax === '' || s.duree <= rf.tmax * 60000));
 }
 function cleGroupe(s, g) {
@@ -526,7 +570,22 @@ function rendreRecap() {
     $('rSports').append(b);
   }
   for (const [k, id] of [['du', 'rDu'], ['au', 'rAu'], ['dmin', 'rDmin'], ['dmax', 'rDmax'], ['tmin', 'rTmin'], ['tmax', 'rTmax']]) $(id).value = rf[k];
-  const nf = ['du', 'au', 'dmin', 'dmax', 'tmin', 'tmax'].filter(k => rf[k] !== '').length + (rf.sports.length ? 1 : 0);
+  // matos : catégories des sports choisis (toutes si aucun sport choisi) ; entrées archivées en fin de liste
+  const mA = matosActif(), Q = S.quiver();
+  const cats = Q.categories.filter(c => !rf.sports.length || rf.sports.some(sp => S.categories(sp).some(x => x.id === c.id)) || mA[c.id]);
+  $('rMatos').innerHTML = cats.length ? '' : '<span class="sub" style="grid-column:1/-1">Pas de matos : Plus → Mon matos.</span>';
+  for (const c of cats) {
+    const lab = document.createElement('span'); lab.textContent = c.nom;
+    const sel = document.createElement('select');
+    sel.append(new Option('toutes', ''));
+    for (const i of [...c.items.filter(i => !i.archive), ...c.items.filter(i => i.archive)]) sel.append(new Option(i.nom + (i.archive ? ' (archivé)' : ''), i.id));
+    sel.append(new Option('sans ' + c.nom.toLowerCase(), 'sans'));
+    sel.value = mA[c.id] || ''; sel.classList.toggle('on', !!mA[c.id]);
+    sel.onchange = () => { rf.matos = Object.assign({}, mA); if (sel.value) rf.matos[c.id] = sel.value; else delete rf.matos[c.id]; rendreRecap(); };
+    $('rMatos').append(lab, sel);
+  }
+  $('rSansM').checked = !!rf.sansMatos;
+  const nf = ['du', 'au', 'dmin', 'dmax', 'tmin', 'tmax'].filter(k => rf[k] !== '').length + (rf.sports.length ? 1 : 0) + Object.keys(mA).length + (rf.sansMatos ? 1 : 0);
   $('rResume').textContent = 'Filtres' + (nf ? ` (${nf} actif${nf > 1 ? 's' : ''})` : ' : toutes les séances');
   document.querySelectorAll('#rGroupe button').forEach(b => b.classList.toggle('on', b.dataset.v === rf.groupe));
   const ss = filtrees(), grp = new Map();
@@ -551,6 +610,7 @@ function rendreRecap() {
 }
 for (const [k, id] of [['du', 'rDu'], ['au', 'rAu'], ['dmin', 'rDmin'], ['dmax', 'rDmax'], ['tmin', 'rTmin'], ['tmax', 'rTmax']]) $(id).onchange = () => { rf[k] = $(id).value === '' ? '' : $(id).type === 'number' ? +$(id).value : $(id).value; rendreRecap(); };
 document.querySelectorAll('#rGroupe button').forEach(b => b.onclick = () => { rf.groupe = b.dataset.v; rendreRecap(); });
+$('rSansM').onchange = () => { rf.sansMatos = $('rSansM').checked; rendreRecap(); };
 $('rRaz').onclick = () => { rf = Object.assign({}, RF_DEF, { groupe: rf.groupe }); rendreRecap(); };
 
 // ---------- vues ----------

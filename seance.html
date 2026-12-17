@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<script src="diagnostic.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Séance</title>
+<meta name="theme-color" content="#071318">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="theme.css">
+<script src="nav.js"></script>
+<style>
+  /* Résumé d'une séance (façon Suunto) : carte fixe, chiffres clés, commentaire, matos, blocs ; « Détail › » → rejeu.html */
+  #tete { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 10px 12px 8px; background: var(--bg); }
+  #tete .t { flex: 1; min-width: 0; } #tete .t b { display: block; font-size: 17px; }
+  #tete .t small { display: block; color: var(--mu); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ico { width: 38px; height: 38px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: var(--p2); border: 1px solid var(--ln); color: var(--tx); font-size: 18px; padding: 0; flex: none; text-decoration: none; }
+  #page { padding: 0 12px 96px; max-width: 640px; margin: 0 auto; }
+  .carteR { position: relative; border-radius: 16px; overflow: hidden; border: 1px solid var(--ln); background: #0c2329; margin-bottom: 10px; cursor: pointer; }
+  .carteR svg { display: block; width: 100%; height: auto; }
+  .carteR .pil { position: absolute; background: rgba(7,19,24,.88); border: 1px solid var(--ln); border-radius: 12px; padding: 3px 9px; font-size: 12px; }
+  .carteR .vent { left: 8px; top: 8px; } .carteR .aller { right: 8px; bottom: 8px; color: var(--ac); border-color: var(--ln2); border-radius: 16px; padding: 5px 11px; }
+  .carteR .leg { left: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--mu); }
+  .carteR .leg i { width: 46px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #2f7fa3, #5ee6d6, #ffd60a, #ff9f0a); }
+  .bloc { background: var(--p1); border: 1px solid var(--ln); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
+  .titreB { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--mu); margin-bottom: 6px; }
+  .titreB a, .titreB button { color: var(--ac); text-transform: none; letter-spacing: 0; font-size: 13px; text-decoration: none; background: none; border: 0; padding: 2px 4px; cursor: pointer; }
+  .grille { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .grille div { padding: 8px 5px; border-right: 1px solid var(--ln); border-bottom: 1px solid var(--ln); min-width: 0; }
+  .grille div:nth-child(3n) { border-right: 0; } .grille div:nth-last-child(-n+3) { border-bottom: 0; }
+  .grille b { font-size: 20px; font-variant-numeric: tabular-nums; display: block; line-height: 1.15; white-space: nowrap; }
+  .grille b u { text-decoration: none; font-size: 11px; color: var(--mu); font-weight: 400; margin-left: 2px; }
+  .grille small { font-size: 11px; color: var(--mu); }
+  .com { font-size: 14px; line-height: 1.45; white-space: pre-wrap; }
+  .vide { color: var(--mu); font-size: 13px; cursor: pointer; }
+  .chipM { display: inline-flex; align-items: center; gap: 5px; border-radius: 20px; padding: 4px 10px; font-size: 12.5px; background: var(--p2); border: 1px solid var(--ln); margin: 0 5px 5px 0; cursor: pointer; }
+  .chipM small { color: var(--mu); font-size: 11px; }
+  .chipM.manque { color: var(--warn); border-style: dashed; }
+  .courbe { display: block; width: 100%; height: 48px; margin-bottom: 4px; }
+  .barresH { display: flex; align-items: flex-end; gap: 3px; height: 38px; margin-top: 8px; }
+  .barresH i { flex: 1; background: var(--ac); border-radius: 2px 2px 0 0; opacity: .85; min-height: 2px; }
+  .btnL { display: flex; justify-content: center; width: 100%; background: var(--p2); border: 1px solid var(--ln2); color: var(--ac); border-radius: 12px; padding: 11px; font-size: 14px; font-weight: 600; margin: 2px 0 10px; text-decoration: none; }
+  .pied { text-align: center; color: var(--mu); font-size: 12px; }
+  #charge { color: var(--mu); font-size: 13px; padding: 20px 4px; }
+  .menuS { position: fixed; inset: 0; z-index: 3100; background: rgba(0,0,0,.5); display: flex; align-items: flex-end; justify-content: center; }
+  .menuS > .in { background: var(--p1); border: 1px solid var(--ln2); border-radius: 20px 20px 0 0; width: 100%; max-width: 560px; padding: 10px 12px 24px; }
+  html.appli .menuS > .in { padding-bottom: 80px; }
+  .menuS button { width: 100%; justify-content: flex-start; margin-bottom: 6px; background: var(--bg); }
+  .menuS button small { display: block; color: var(--mu); font-size: 12px; }
+</style>
+</head>
+<body data-onglet="seances">
+<div id="tete">
+  <a class="ico" href="seances.html" id="retour" title="Séances">‹</a>
+  <div class="t"><b id="titre">Séance</b><small id="sousTitre"></small></div>
+  <button class="ico" id="bMenu" title="Menu">⋮</button>
+</div>
+<div id="page"><div id="charge">Lecture de la séance…</div></div>
+
+<script src="traces.js"></script>
+<script src="seances.js"></script>
+<script src="vent.js"></script>
+<script src="modif_seance.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), S = Seances;
+const ID = new URLSearchParams(location.search).get('id');
+const detail = vue => 'rejeu.html?seance=' + encodeURIComponent(ID) + (vue ? '&vue=' + vue : '');
+// retour : page précédente de l'appli (liste, calendrier, récap…) ; ouvert par un lien : onglet Séances
+$('retour').onclick = e => { try { if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin && !new URL(document.referrer).pathname.endsWith('/rejeu.html')) { e.preventDefault(); history.back(); } } catch {} };
+const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const V = ms => { const v = S.vit(ms); return `${v.n}<u>${v.u}</u>`; };
+const cellule = (b, l) => `<div><b>${b}</b><small>${l}</small></div>`;
+const fr1 = x => (Math.round(x * 10) / 10).toString().replace('.', ',');
+let s = null, COTE = [], pts = null, ch = null, bilans = [], meteo = null;
+
+// ---------- carte fixe : trait de côte + trace colorée par la vitesse (image, ne défile pas) ----------
+const COUL = ['#2f7fa3', '#5ee6d6', '#ffd60a', '#ff9f0a'];
+function carteSVG() {
+  const W = Math.max(280, Math.round(($('page').clientWidth || 340) - 2)), H = 210;
+  const tr = pts && pts.length > 1 ? pts.map(p => [p.lat, p.lon, p.v]) : (s.trace || []).map(p => [p[0], p[1], null]);
+  if (tr.length < 2) return `<svg viewBox="0 0 ${W} ${H}"></svg>`;
+  const k = Math.cos(tr[0][0] * Math.PI / 180), xs = tr.map(p => p[1] * k), ys = tr.map(p => -p[0]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), m = 18;
+  const r = Math.min((W - 2 * m) / Math.max(x1 - x0, 1e-5), (H - 2 * m) / Math.max(y1 - y0, 1e-5));
+  const ox = (W - (x1 - x0) * r) / 2, oy = (H - (y1 - y0) * r) / 2;
+  const X = p => (ox + (p[1] * k - x0) * r).toFixed(1), Y = p => (oy + (-p[0] - y0) * r).toFixed(1);
+  const la0 = -(y0 + (H - oy) / r), la1 = -(y0 - oy / r), lo0 = (x0 - ox / r) / k, lo1 = (x0 + (W - ox) / r) / k;
+  let dc = '';
+  for (const c of COTE) if (c.b[0] <= la1 && c.b[2] >= la0 && c.b[1] <= lo1 && c.b[3] >= lo0) dc += c.l.map((p, i) => (i ? 'L' : 'M') + X(p) + ' ' + Y(p)).join('');
+  // couleur : quartiles des vitesses en mouvement (> 1,5 m/s) ; sans vitesse (trace seule) : turquoise
+  const vs = tr.map(p => p[2]).filter(v => v != null && v > 1.5).sort((a, b) => a - b), qv = f => vs[Math.floor(f * (vs.length - 1))];
+  const q = vs.length > 20 ? [qv(.25), qv(.5), qv(.75)] : null, bin = v => v == null || !q ? 1 : v < q[0] ? 0 : v < q[1] ? 1 : v < q[2] ? 2 : 3;
+  let chemins = ['', '', '', ''], cour = -1;
+  const pas = Math.max(1, Math.floor(tr.length / 1500));
+  for (let i = 0; i < tr.length; i += pas) {
+    const b = bin(tr[i][2]), p = X(tr[i]) + ' ' + Y(tr[i]);
+    if (b !== cour) { if (i > 0) { const q = tr[Math.max(0, i - pas)]; chemins[b] += 'M' + X(q) + ' ' + Y(q) + 'L' + p; } else chemins[b] += 'M' + p; cour = b; }
+    else chemins[b] += 'L' + p;
+  }
+  const deb = tr[0], fin = tr[tr.length - 1];
+  return `<svg viewBox="0 0 ${W} ${H}" ><rect width="${W}" height="${H}" fill="#0c2329"/>` +
+    (dc ? `<path d="${dc}" fill="none" stroke="#6f97a1" stroke-width="1.2" stroke-linejoin="round"/>` : '') +
+    chemins.map((d, i) => d ? `<path d="${d}" fill="none" stroke="${COUL[i]}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>` : '').join('') +
+    `<circle cx="${X(deb)}" cy="${Y(deb)}" r="5" fill="#30d158" stroke="#071318" stroke-width="2"/><circle cx="${X(fin)}" cy="${Y(fin)}" r="5" fill="#ff3b30" stroke="#071318" stroke-width="2"/></svg>`;
+}
+// courbe de vitesse : médiane par tranche (≈ 120 tranches)
+function courbeSVG() {
+  if (!pts || pts.length < 10) return '';
+  const n = 120, t0 = pts[0].t, dt = (pts[pts.length - 1].t - t0) / n || 1, l = Array.from({ length: n }, () => []);
+  for (const p of pts) if (p.v != null) l[Math.min(n - 1, Math.floor((p.t - t0) / dt))].push(p.v);
+  const v = l.map(x => x.length ? x.sort((a, b) => a - b)[x.length >> 1] : null), mx = Math.max(1, ...v.filter(x => x != null));
+  let d = '', h = 46;
+  v.forEach((x, i) => { if (x == null) return; d += (d ? 'L' : 'M') + (i * 300 / (n - 1)).toFixed(1) + ' ' + (h - x / mx * (h - 4)).toFixed(1); });
+  return `<svg class="courbe" viewBox="0 0 300 48" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="var(--ac)" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+// ---------- affichage ----------
+function rendre() {
+  const d = new Date(s.t0), sp = S.sport(s.sport), hm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  document.title = S.titre(s);
+  $('titre').textContent = S.titre(s) + ' · ' + d.toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+  $('sousTitre').textContent = [hm(s.t0) + ' – ' + hm(s.t1), s.lieu, d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() : ''].filter(Boolean).join(' · ');
+  const man = s.manuel, W = Vent.courant(s.id), vr = W ? Vent.resume(W, s.t0, s.t1) : null;
+  const ventM = vr ? vr.v : meteo && meteo.vent, rafM = vr && vr.raf ? vr.raf : meteo && meteo.raf;
+  const sautsB = bilans.flatMap(b => b.sauts || []), evites = bilans.reduce((a, b) => a + (b.evites || []).length, 0), contacts = bilans.reduce((a, b) => a + (b.contacts || []).length, 0);
+  const nS = s.nSauts || sautsB.length, hMax = s.hMax || (sautsB.length ? Math.max(...sautsB.map(x => x.h || 0)) : 0);
+  const D = S.dist(s.dist);
+  // chiffres clés (6) : selon ce que la séance contient
+  const cles = [[S.duree(s.duree), 'Durée'], [`${D.n}<u>${D.u}</u>`, 'Distance']];
+  if (man) cles.push([V(s.duree > 0 ? s.dist / (s.duree / 1000) : 0), 'Moyenne']);
+  else {
+    cles.push([V(s.v2s), 'Vitesse max'], [ch && ch.tDepl ? V(ch.vDepl) : ch ? V(ch.vmoy) : '–', ch && ch.tDepl ? 'Moy. en déplacement' : 'Moyenne']);
+    if (nS) cles.push([`${nS}`, `Sauts · max ${fr1(hMax)} m`]); else cles.push([V(s.v500), 'Max sur 500 m']);
+    if (ventM != null) cles.push([V(ventM), 'Vent moyen']); else cles.push([ch ? S.duree(ch.tDepl) : '–', 'En déplacement']);
+  }
+  const fl = vr ? '↑↗→↘↓↙←↖'[Math.round(((vr.dir + 180) % 360) / 45) % 8] + ' ' : '';
+  const ventTxt = ventM != null ? `${fl}${S.vit(ventM).n} ${S.vit(ventM).u}${rafM ? ' · raf. ' + S.vit(rafM).n : ''}${vr ? ' · ' + Vent.cardinal(vr.dir) : ''}` : '';
+  // matos : entrées choisies, puis catégories du sport encore vides (à compléter)
+  const cats = S.categories(s.sport), m = s.matos || {};
+  const chipsM = cats.map(c => { const it = c.items.find(i => i.id === m[c.id]); return it ? `<span class="chipM" data-z="matos">${esc(it.nom)}</span>` : `<span class="chipM manque" data-z="matos">＋ ${esc(c.nom)}</span>`; }).join('');
+  const sautsT = sautsB.slice().sort((a, b) => a.t - b.t), hmx = Math.max(0.1, ...sautsT.map(x => x.h || 0)), volMax = sautsT.length ? Math.max(...sautsT.map(x => x.vol || 0)) : 0;
+  let h = `<div class="carteR" id="carte">${carteSVG()}${ventTxt ? `<span class="pil vent">${ventTxt}</span>` : ''}${pts && ch && !man ? '<span class="pil leg"><i></i>vitesse</span>' : ''}<span class="pil aller">Carte et rejeu ›</span></div>`;
+  h += `<div class="bloc"><div class="grille">${cles.map(([b, l]) => cellule(b, l)).join('')}</div></div>`;
+  h += `<div class="bloc"><div class="titreB">Commentaire <button data-z="commentaire" title="Modifier">✎</button></div>` +
+    (s.commentaire ? `<div class="com" data-z="commentaire">${esc(s.commentaire)}</div>` : '<div class="vide" data-z="commentaire">Ajouter un commentaire…</div>') + '</div>';
+  h += `<div class="bloc"><div class="titreB">Matos <button data-z="matos" title="Modifier">✎</button></div>` +
+    (cats.length ? chipsM : '<div class="vide"><a href="matos.html">Plus → Mon matos</a> pour ajouter du matos à ce sport.</div>') + '</div>';
+  if (!man) {
+    h += `<div class="bloc"><div class="titreB">Vitesses <a href="${detail('vitesses')}">Détail ›</a></div>${courbeSVG()}` +
+      `<div class="grille">${cellule(V(s.v2s), 'max sur 2 s')}${cellule(V(s.v100), 'max sur 100 m')}${cellule(V(s.v500), 'max sur 500 m')}</div></div>`;
+    if (nS) h += `<div class="bloc"><div class="titreB">Sauts <a href="${detail('sauts')}">Détail ›</a></div>` +
+      `<div class="grille">${cellule(nS, nS > 1 ? 'sauts' : 'saut')}${cellule(fr1(hMax) + '<u>m</u>', 'plus haut')}${cellule(volMax ? fr1(volMax) + '<u>s</u>' : '–', 'plus long vol')}</div>` +
+      (sautsT.length > 1 ? `<div class="barresH">${sautsT.map(x => `<i style="height:${Math.max(4, (x.h || 0) / hmx * 100)}%" title="${fr1(x.h || 0)} m"></i>`).join('')}</div>` : '') + '</div>';
+    if (s.sources.some(x => x.startsWith('j:')) && bilans.length) h += `<div class="bloc"><div class="titreB">Radar <a href="${detail('radar')}">Détail ›</a></div>` +
+      `<div class="grille">${cellule(evites, evites > 1 ? 'cailloux évités' : 'caillou évité')}${cellule(contacts, contacts > 1 ? 'contacts possibles' : 'contact possible')}${cellule(ch ? S.duree(ch.tDepl) : '–', 'en déplacement')}</div></div>`;
+  }
+  if (ventM != null || meteo) h += `<div class="bloc"><div class="titreB">Conditions</div><div class="grille">` +
+    cellule(ventM != null ? V(ventM) : '–', 'vent moyen') + cellule(rafM ? V(rafM) : '–', 'rafales') + cellule(meteo && meteo.temp != null ? Math.round(meteo.temp) + '<u>°C</u>' : '–', 'air') + '</div></div>';
+  h += `<a class="btnL" href="${detail()}">▶ Carte et rejeu de la séance</a>`;
+  h += `<div class="pied">${s.sources.length > 1 ? s.sources.length + ' fichiers regroupés' : esc(s.sources[0].startsWith('j:') ? 'Journal du radar' : s.sources[0].startsWith('f:') ? 'Fichier importé' : 'Séance')}${man ? ' · séance manuelle' : ''}</div>`;
+  $('page').innerHTML = h;
+  $('carte').onclick = () => { location.href = detail(); };
+  $('page').querySelectorAll('[data-z]').forEach(e => e.onclick = () => ModifSeance.ouvrir(s, { focus: e.dataset.z, apres: rendre }));
+}
+
+$('bMenu').onclick = () => {
+  if (!s) return;
+  const f = document.createElement('div'); f.className = 'menuS';
+  f.innerHTML = '<div class="in"></div>';
+  const ajout = (ic, t, st, fn) => { const b = document.createElement('button'); b.innerHTML = `<span style="font-size:18px;width:24px">${ic}</span><span>${esc(t)}<small>${esc(st)}</small></span>`; b.onclick = () => { f.remove(); fn(); }; f.firstChild.append(b); };
+  ajout('✎', 'Modifier', 'sport, matos, commentaire, lieu', () => ModifSeance.ouvrir(s, { apres: rendre }));
+  ajout('▶', 'Carte et rejeu', 'carte, curseur, radar, vent, export', () => { location.href = detail(); });
+  f.onclick = e => { if (e.target === f) f.remove(); };
+  document.body.append(f);
+};
+
+(async () => {
+  try {
+    const l = await S.liste(); s = l.find(x => x.id === ID);
+    if (!s) { $('page').innerHTML = '<div id="charge">Séance introuvable (supprimée ou regroupée). <a href="seances.html">Retour aux séances</a></div>'; return; }
+  } catch (e) { $('charge').textContent = 'Lecture impossible : ' + e.message; return; }
+  try { meteo = await S.cacheLire('meteo:' + s.id); } catch {}
+  try { bilans = (await Promise.all(s.sources.map(x => S.cacheLire('bilan:' + x).catch(() => null)))).filter(Boolean); } catch {}
+  try { COTE = (await S.cote()).map(l => { const la = l.map(p => p[0]), lo = l.map(p => p[1]); return { l, b: [Math.min(...la), Math.min(...lo), Math.max(...la), Math.max(...lo)] }; }); } catch {}
+  rendre();
+  // trace complète : vitesses (couleur de la carte, courbe) et moyenne en déplacement
+  if (s.manuel) return;
+  try {
+    const R = [];
+    for (const src of s.sources) R.push(Traces.lire(await S.contenu(src), await S.nomSource(src)));
+    pts = Traces.completer(R.flatMap(r => r.pts).sort((a, b) => a.t - b.t));
+    ch = pts.length > 1 ? Traces.chiffres(pts, S.seuilDepl()) : null;
+    rendre();
+  } catch { /* fichier illisible : résumé sans les vitesses détaillées */ }
+})();
+</script>
+</body>
+</html>

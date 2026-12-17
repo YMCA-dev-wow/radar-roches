@@ -191,7 +191,7 @@ $('creer').onclick = async () => {
     if (src) await S.modifierManuelle(src, M); else src = await S.ajouterManuelle(M);
     const id = seanceEdit ? seanceEdit.id : src, lieu = $('lieu').value.trim();
     S.modifier(id, { sport, commentaire: $('comm').value.trim(), lieu: lieu && (!seanceEdit || lieu !== seanceEdit.lieuAuto) ? lieu : null });
-    location.replace('rejeu.html?seance=' + encodeURIComponent(id));
+    location.replace('seance.html?id=' + encodeURIComponent(id));
   } catch (e) { $('creer').disabled = false; err('Enregistrement impossible : ' + e.message); }
 };
 

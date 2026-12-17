@@ -189,7 +189,7 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
     g.querySelector('#fRep').textContent = ps.length > 1 ? ps.map(([sp, n]) => (sp ? nomSport(sp) : 'sans sport') + ' ' + n).join(' · ') : '';
     const dern = g.querySelector('#fDern');
     for (const s of u.l.sort((a, b) => b.t0 - a.t0).slice(0, 6)) {
-      const a = document.createElement('a'); a.className = 'dernM'; a.href = 'rejeu.html?seance=' + encodeURIComponent(s.id);
+      const a = document.createElement('a'); a.className = 'dernM'; a.href = 'seance.html?id=' + encodeURIComponent(s.id);
       a.textContent = new Date(s.t0).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }) + (ps.length > 1 && s.sport ? ' · ' + nomSport(s.sport) : '') + (s.lieu ? ' · ' + s.lieu : '');
       const h = document.createElement('small'); h.textContent = S.duree(s.duree); a.append(h); dern.append(a);
     }
