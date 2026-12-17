@@ -2,6 +2,17 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 99,
+      "date": "2026-12-17",
+      "titre": "Mon matos : onglet Stats",
+      "points": [
+        "Mon matos a deux onglets : Matos (les catégories et entrées, comme avant) et Stats.",
+        "Stats par sport : quel matos est le plus utilisé selon le vent, la plage de vent de chaque entrée, les setups les plus fréquents, et les sauts par entrée (hauteur, temps de vol), en tout ou selon le vent.",
+        "Stats par matos : séances par mois, dernière sortie (« dort » après 3 mois), plage de vent, vitesse max, coût par séance et par heure. Quiver : investi, réparations, revendu, coût net, et la part des séances où le matos est renseigné.",
+        "La météo des séances qui n'en ont pas encore est récupérée à l'ouverture de l'onglet (quelques minutes la première fois, connexion nécessaire)."
+      ]
+    },
+    {
       "id": 98,
       "date": "2026-12-16",
       "titre": "Vitesses : trous du capteur",

@@ -42,6 +42,25 @@
   .reparL { display: grid; grid-template-columns: 1fr auto 34px; gap: 8px; align-items: center; padding: 6px 2px; border-top: 1px solid var(--ln); font-size: 14px; }
   .reparN { display: grid; grid-template-columns: 1fr 72px 40px; gap: 6px; margin: 6px 0 4px; } .reparN input { min-width: 0; } .reparN .btn { padding: 0; justify-content: center; }
   .dernM { display: flex; justify-content: space-between; padding: 7px 2px; border-top: 1px solid var(--ln); color: var(--tx); text-decoration: none; font-size: 14px; }
+  /* Mon matos : onglets Matos / Stats (comme Carte : Télécharger / Repérage) */
+  .vuesM { display: flex; margin: 4px 0 10px; background: var(--bg); border: 1px solid var(--ln); border-radius: 12px; padding: 3px; position: sticky; top: -16px; z-index: 2; }
+  .vuesM button { flex: 1; justify-content: center; font: inherit; font-size: 14px; color: var(--mu); background: none; border: 0; border-radius: 9px; padding: 8px 0; cursor: pointer; }
+  .vuesM button.on { background: var(--ac); color: var(--ac-on); font-weight: 650; }
+  .feuille.matosStats #mMatos, .feuille:not(.matosStats) #mStats { display: none; }
+  .etatM { color: var(--ac); margin: 2px 2px 6px; }
+  .barM { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 7px 0; }
+  .barM .n { width: 104px; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .barM .t { flex: 1; height: 10px; background: var(--bg); border-radius: 5px; position: relative; }
+  .barM .t i { position: absolute; top: 0; bottom: 0; border-radius: 5px; } .barM .t i.ext { background: var(--ln2); top: 4px; bottom: 4px; }
+  .barM .t b { position: absolute; top: -2px; width: 3px; height: 14px; margin-left: -1px; background: var(--tx); border-radius: 2px; }
+  .barM .v { width: 52px; flex: none; text-align: right; color: var(--mu); font-size: 12px; }
+  .axeM { position: relative; height: 14px; margin: 0 60px 0 112px; font-size: 10px; color: var(--mu); } .axeM span { position: absolute; transform: translateX(-50%); }
+  .tabM { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 4px; }
+  .tabM th { font-weight: 500; color: var(--mu); font-size: 12px; text-align: left; padding: 4px 4px 4px 0; }
+  .tabM td { border-top: 1px solid var(--ln); padding: 6px 4px 6px 0; vertical-align: top; } .tabM td small { display: block; color: var(--mu); font-size: 11px; }
+  .statM { padding: 8px 2px; border-top: 1px solid var(--ln); cursor: pointer; } .statM .l1 { display: flex; justify-content: space-between; gap: 8px; }
+  .statM .l1 small, .statM .l2 { color: var(--mu); font-size: 12px; } .statM .l2 { margin-top: 2px; } .statM.arch .l1 span { color: var(--mu); }
+  .dortM { font-style: normal; font-size: 11px; color: var(--warn); background: rgba(255, 159, 10, .15); border-radius: 6px; padding: 0 6px; }
 </style>
 </head>
 <body data-onglet="plus">
@@ -103,7 +122,11 @@ fetch('version.json').then(r => r.ok ? r.json() : null).catch(() => null).then(v
 <script src="maj.js"></script>
 <script>verifierMaj(document.getElementById('maj'));</script>
 <script src="journal.js"></script>
+<script src="traces.js"></script>
 <script src="seances.js"></script>
+<script src="vent.js"></script>
+<script src="meteo_seances.js"></script>
+<script src="matos_stats.js"></script>
 <script>
 if (location.hash === '#zones') location.replace('carte.html#zones');   // ancien lien : les zones sont dans la carte
 
@@ -172,9 +195,10 @@ if (location.hash === '#reglages') ouvrirReglagesGeneraux();
 // Entrée archivée (matos vendu) : plus proposée, toujours affichée sur ses séances. Toucher une entrée : ses chiffres, prix et réparations.
 function ouvrirMatos() {
   const S = Seances, f = document.createElement('div'); f.className = 'feuille on';
-  f.innerHTML = '<div class="in"><h2 style="margin-top:0">Mon matos</h2><div class="sub">Crée tes catégories (ailes, planches, foils, combinaisons…) et rattache-les à un ou plusieurs sports, puis ajoute tes entrées. ' +
+  f.innerHTML = '<div class="in"><h2 style="margin-top:0">Mon matos</h2><div class="vuesM"><button data-v="matos">Matos</button><button data-v="stats">Stats</button></div>' +
+    '<div id="mMatos"><div class="sub">Crée tes catégories (ailes, planches, foils, combinaisons…) et rattache-les à un ou plusieurs sports, puis ajoute tes entrées. ' +
     'Sur une séance, le matos se choisit dans le rejeu (⋮ → Modifier).</div><div class="chipsM" id="mSp"></div><div id="mCats"></div>' +
-    '<button class="btn" id="mNouvCat" style="width:100%;margin-top:10px">＋ Nouvelle catégorie</button>' +
+    '<button class="btn" id="mNouvCat" style="width:100%;margin-top:10px">＋ Nouvelle catégorie</button></div><div id="mStats"></div>' +
     '<button class="btn prim" style="width:100%;margin-top:16px" id="mFermer">Fermer</button></div>';
   document.body.append(f);
   const fermer = () => { f.remove(); if (location.hash === '#matos') history.replaceState(null, '', 'plus.html'); };
@@ -345,8 +369,19 @@ function ouvrirMatos() {
     document.body.append(g);
   }
   f.querySelector('#mNouvCat').onclick = () => ficheCat(null);
+  // onglets Matos / Stats (onglet gardé d'une ouverture à l'autre) ; les stats se calculent à la première ouverture de l'onglet
+  let stats = null, charge = false;
+  const vue = v => {
+    S.setPref('matos.vue', v); f.classList.toggle('matosStats', v === 'stats');
+    f.querySelectorAll('.vuesM button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+    if (v === 'stats' && !charge) f.querySelector('#mStats').innerHTML = '<div class="sub">Lecture des séances…</div>';
+    else if (v === 'stats' && !stats) stats = MatosStats.rendre(f.querySelector('#mStats'), { toutes, ouvrir: (c, i) => ficheItem(c, i) });
+    else if (v === 'stats' && stats) stats.dessiner();
+  };
+  f.querySelectorAll('.vuesM button').forEach(b => b.onclick = () => vue(b.dataset.v));
+  vue(S.pref('matos.vue', 'matos') === 'stats' ? 'stats' : 'matos');
   rendre();
-  S.liste().then(l => { toutes = l; rendre(); }).catch(() => {});
+  S.liste().then(l => { toutes = l; charge = true; rendre(); if (f.classList.contains('matosStats')) vue('stats'); }).catch(() => {});
 }
 if (location.hash === '#matos') ouvrirMatos();
 if (location.hash === '#sante') ouvrirSante();
