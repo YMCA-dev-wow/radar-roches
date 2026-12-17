@@ -83,7 +83,7 @@ const ENTREES = [
   ['roches', 'editeur_zones.html', 'Mes roches', 'marquer les roches et hauts-fonds que le relevé ne voit pas'],
   ['profils', 'radar.html#profils', 'Profils de navigation', 'créer, modifier, dupliquer'],
   ['reglages', '#reglages', 'Réglages généraux', 'unités de vitesse et de distance, liste des sports'],
-  ['matos', '#matos', 'Mon matos', 'ailes, planches, foils… par sport, à choisir sur chaque séance'],
+  ['matos', 'matos.html', 'Mon matos', 'ailes, planches, foils… par sport, à choisir sur chaque séance'],
   ['notice', 'notice.html', 'Notice', 'tout le détail : réglages, dépannage'],
   ['nouveautes', '#nouveautes', 'Nouveautés', 'ce qui a changé à chaque version'],
   null,
@@ -106,7 +106,6 @@ for (const e of ENTREES) {
   if (href === '#nouveautes') a.onclick = e => { e.preventDefault(); nouveautes.ouvrir(true); };
   if (href === '#journaux') a.onclick = e => { e.preventDefault(); ouvrirJournaux(); };
   if (href === '#reglages') a.onclick = e => { e.preventDefault(); ouvrirReglagesGeneraux(); };
-  if (href === '#matos') a.onclick = e => { e.preventDefault(); ouvrirMatos(); };
   if (href === '#canal') a.onclick = e => { e.preventDefault(); ouvrirCanal(); };
   if (href === '#sante') a.onclick = e => { e.preventDefault(); ouvrirSante(); };
   cible.append(a);
@@ -122,11 +121,7 @@ fetch('version.json').then(r => r.ok ? r.json() : null).catch(() => null).then(v
 <script src="maj.js"></script>
 <script>verifierMaj(document.getElementById('maj'));</script>
 <script src="journal.js"></script>
-<script src="traces.js"></script>
 <script src="seances.js"></script>
-<script src="vent.js"></script>
-<script src="meteo_seances.js"></script>
-<script src="matos_stats.js"></script>
 <script>
 if (location.hash === '#zones') location.replace('carte.html#zones');   // ancien lien : les zones sont dans la carte
 
@@ -191,199 +186,7 @@ function ouvrirReglagesGeneraux() {
 }
 if (location.hash === '#reglages') ouvrirReglagesGeneraux();
 
-// Mon matos (quiver) : catégories rattachées à un ou plusieurs sports (ou à tous), puis entrées ; choisies sur chaque séance (rejeu → Modifier).
-// Entrée archivée (matos vendu) : plus proposée, toujours affichée sur ses séances. Toucher une entrée : ses chiffres, prix et réparations.
-function ouvrirMatos() {
-  const S = Seances, f = document.createElement('div'); f.className = 'feuille on';
-  f.innerHTML = '<div class="in"><h2 style="margin-top:0">Mon matos</h2><div class="vuesM"><button data-v="matos">Matos</button><button data-v="stats">Stats</button></div>' +
-    '<div id="mMatos"><div class="sub">Crée tes catégories (ailes, planches, foils, combinaisons…) et rattache-les à un ou plusieurs sports, puis ajoute tes entrées. ' +
-    'Sur une séance, le matos se choisit dans le rejeu (⋮ → Modifier).</div><div class="chipsM" id="mSp"></div><div id="mCats"></div>' +
-    '<button class="btn" id="mNouvCat" style="width:100%;margin-top:10px">＋ Nouvelle catégorie</button></div><div id="mStats"></div>' +
-    '<button class="btn prim" style="width:100%;margin-top:16px" id="mFermer">Fermer</button></div>';
-  document.body.append(f);
-  const fermer = () => { f.remove(); if (location.hash === '#matos') history.replaceState(null, '', 'plus.html'); };
-  f.querySelector('#mFermer').onclick = fermer; f.onclick = e => { if (e.target === f) fermer(); };
-  let filtre = S.pref('matos.sport', '*'), toutes = [];
-  if (filtre !== '*' && !S.sports().some(x => x.id === filtre)) filtre = '*';
-  const modif = fn => { const q = S.quiver(); fn(q.categories); S.setQuiver(q); rendre(); };
-  const usage = id => { const l = toutes.filter(s => s.matos && Object.values(s.matos).includes(id)); return { n: l.length, h: l.reduce((a, s) => a + s.duree, 0), l }; };
-  const bouton = (txt, titre, fn, cls) => { const b = document.createElement('button'); b.className = 'btn' + (cls ? ' ' + cls : ''); b.textContent = txt; b.title = titre; b.onclick = fn; return b; };
-  const eur = v => Math.round(v).toLocaleString('fr-FR') + ' €';
-  const nomSport = id => (S.sports().find(x => x.id === id) || { nom: '?' }).nom;
-  // pastilles des sports d'une catégorie
-  const pastilles = c => {
-    const el = document.createElement('span'); el.className = 'pastM';
-    if (c.sports === '*') { el.textContent = 'tous les sports'; return el; }
-    for (const id of c.sports || []) { const x = S.sports().find(y => y.id === id); if (!x) continue; const i = document.createElement('i'); i.style.background = x.c; i.title = x.nom; el.append(i); }
-    if (filtre === '*' || (c.sports || []).length > 1) el.title = (c.sports || []).map(nomSport).join(', ');
-    return el;
-  };
-  function rendre() {
-    const sp = f.querySelector('#mSp'); sp.innerHTML = '';
-    const chip = (id, nom, coul) => {
-      const b = document.createElement('button'); b.className = 'chipM' + (id === filtre ? ' on' : '');
-      const n = (id === '*' ? S.quiver().categories : S.categories(id)).reduce((a, c) => a + c.items.filter(i => !i.archive).length, 0);
-      if (coul) b.innerHTML = `<i style="background:${coul}"></i>`; b.append(nom + (n ? ' · ' + n : ''));
-      b.onclick = () => { filtre = id; S.setPref('matos.sport', id); rendre(); };
-      sp.append(b);
-    };
-    chip('*', 'Tous'); for (const x of S.sports()) chip(x.id, x.nom, x.c);
-    const box = f.querySelector('#mCats'), tout = S.quiver().categories, cats = tout.filter(c => filtre === '*' || S.pourSport(c, filtre)); box.innerHTML = '';
-    if (!cats.length) box.innerHTML = `<div class="sub" style="margin:12px 2px">Pas encore de matos${filtre === '*' ? '' : ' pour ce sport'}.</div>`;
-    cats.forEach((c, k) => {
-      const d = document.createElement('div'); d.className = 'catM';
-      const t = document.createElement('div'); t.className = 'catT';
-      const nom = document.createElement('b'); nom.textContent = c.nom; t.append(nom, pastilles(c));
-      t.append(bouton('✎', 'Catégorie : nom, sports, fusion', () => ficheCat(c), 'mini'));
-      if (k > 0) t.append(bouton('↑', 'Monter', () => modif(l => { const a = l.findIndex(x => x.id === cats[k - 1].id), b = l.findIndex(x => x.id === c.id); [l[a], l[b]] = [l[b], l[a]]; }), 'mini'));
-      d.append(t);
-      const actifs = c.items.filter(i => !i.archive), archives = c.items.filter(i => i.archive);
-      const ligne = i => {
-        const r = document.createElement('div'); r.className = 'itemM' + (i.archive ? ' arch' : '');
-        const u = usage(i.id), a = document.createElement('span'), ct = S.coutMatos(i); a.textContent = i.nom;
-        const m = document.createElement('small'); m.textContent = (u.n ? `${u.n} séance${u.n > 1 ? 's' : ''} · ${S.duree(u.h)}` : 'pas encore utilisé') +
-          (ct != null && u.n ? ' · ' + Math.round(ct / u.n) + ' €/séance' : '');
-        r.append(a, m); r.onclick = () => ficheItem(c, i); return r;
-      };
-      actifs.forEach(i => d.append(ligne(i)));
-      if (archives.length) { const s = document.createElement('div'); s.className = 'sub'; s.style.margin = '8px 0 2px'; s.textContent = 'Archivé (vendu, ou ajouté sur une seule séance)'; d.append(s); archives.forEach(i => d.append(ligne(i))); }
-      d.append(bouton('＋ Ajouter', 'Ajouter une entrée', () => { const n = prompt(`Nouvelle entrée dans « ${c.nom} »`); if (n && n.trim()) modif(l => { l.find(x => x.id === c.id).items.push({ id: S.nid(), nom: n.trim(), archive: false }); }); }, 'ajM'));
-      box.append(d);
-    });
-  }
-  // fiche d'une catégorie (c null : nouvelle) : nom, sports rattachés, fusion avec une autre catégorie, suppression
-  function ficheCat(c) {
-    const g = document.createElement('div'); g.className = 'feuille on'; g.style.zIndex = 60;
-    let sports = c ? (c.sports === '*' ? '*' : [...(c.sports || [])]) : (filtre === '*' ? [] : [filtre]);
-    const autres = S.quiver().categories.filter(x => !c || x.id !== c.id);
-    g.innerHTML = `<div class="in"><h2 style="margin-top:0">${c ? 'Catégorie' : 'Nouvelle catégorie'}</h2><input id="cNom" placeholder="Nom (ex. Foils, Planches, Combinaisons)" style="width:100%">` +
-      '<h2>Sports</h2><div class="sub">La catégorie est proposée sur les séances de ces sports ; une entrée cumule les séances de tous ses sports.</div><div class="chipsM" id="cSp"></div>' +
-      (c && autres.length ? '<h2>Fusionner</h2><div class="sub">Regroupe une catégorie en double (ex. « Foils » créée en wing et en windfoil) : ses entrées et ses séances passent dans celle-ci.</div><select id="cFus" style="width:100%;margin-top:6px"><option value="">Fusionner avec…</option></select>' : '') +
-      '<div style="display:flex;gap:8px;margin-top:16px">' + (c ? '<button class="btn" id="cSupp" style="color:var(--dan)">Supprimer</button>' : '') +
-      '<button class="btn" id="cAnn" style="margin-left:auto">Annuler</button><button class="btn prim" id="cOk">Enregistrer</button></div></div>';
-    const fermerC = () => g.remove();
-    g.querySelector('#cNom').value = c ? c.nom : '';
-    const chips = () => {
-      const box = g.querySelector('#cSp'); box.innerHTML = '';
-      const ch = (on, txt, coul, fn) => { const b = document.createElement('button'); b.className = 'chipM' + (on ? ' on' : ''); if (coul) b.innerHTML = `<i style="background:${coul}"></i>`; b.append(txt); b.onclick = () => { fn(); chips(); }; box.append(b); };
-      ch(sports === '*', 'Tous les sports', null, () => { sports = sports === '*' ? [] : '*'; });
-      for (const x of S.sports()) ch(sports === '*' || sports.includes(x.id), x.nom, x.c, () => {
-        if (sports === '*') sports = S.sports().map(y => y.id).filter(y => y !== x.id);
-        else sports = sports.includes(x.id) ? sports.filter(y => y !== x.id) : [...sports, x.id];
-      });
-    };
-    chips();
-    const fus = g.querySelector('#cFus');
-    if (fus) for (const x of autres) fus.append(new Option(x.nom + ' (' + (x.sports === '*' ? 'tous' : (x.sports || []).map(nomSport).join(', ')) + ', ' + x.items.length + ' entrée' + (x.items.length > 1 ? 's' : '') + ')', x.id));
-    g.querySelector('#cAnn').onclick = fermerC; g.onclick = e => { if (e.target === g) fermerC(); };
-    g.querySelector('#cOk').onclick = () => {
-      const nom = g.querySelector('#cNom').value.trim(); if (!nom) return g.querySelector('#cNom').focus();
-      if (sports !== '*' && !sports.length) return alert('Choisis au moins un sport (ou « Tous les sports »).');
-      const de = fus && fus.value, x = de && autres.find(y => y.id === de);
-      if (x && !confirm(`Fusionner « ${x.nom} » (${x.items.length} entrée(s)) dans « ${nom} » ? « ${x.nom} » disparaît, ses entrées et ses séances passent ici.`)) return;
-      modif(l => { if (c) { const y = l.find(z => z.id === c.id); y.nom = nom; y.sports = sports; } else l.push({ id: S.nid(), nom, sports, items: [] }); });
-      if (x) { S.fusionnerMatos(de, c.id); rendre(); S.liste().then(l => { toutes = l; rendre(); }).catch(() => {}); }
-      fermerC();
-    };
-    if (c) g.querySelector('#cSupp').onclick = () => {
-      const n = c.items.reduce((a, i) => a + usage(i.id).n, 0);
-      if (confirm(`Supprimer la catégorie « ${c.nom} » et ses ${c.items.length} entrée(s) ?` + (n ? ` Elle disparaîtra de ${n} séance(s).` : ''))) { modif(l => { l.splice(l.findIndex(z => z.id === c.id), 1); }); fermerC(); }
-    };
-    document.body.append(g); if (!c) g.querySelector('#cNom').focus();
-  }
-  // fiche d'une entrée : chiffres (séances, heures, distance, vitesse max, vent d'après la météo des séances), répartition par sport,
-  // prix d'achat, réparations, prix de vente → coût net et par séance
-  async function ficheItem(c, i) {
-    const u = usage(i.id), g = document.createElement('div'); g.className = 'feuille on'; g.style.zIndex = 60;
-    const v2 = u.l.filter(s => !s.manuel).reduce((m, s) => Math.max(m, s.v2s || 0), 0), dist = u.l.reduce((a, s) => a + s.dist, 0);
-    const vents = []; for (const s of u.l) { const m = await S.cacheLire('meteo:' + s.id); if (m && m.vent != null) vents.push(m.vent); }
-    const vt = vents.length ? (vents.length > 1 ? S.vit(Math.min(...vents), 0).n + '–' : '') + S.vit(Math.max(...vents), 0).n + ' ' + S.vit(0).u : '–';
-    const tuile = (b, l) => `<div class="tuileM"><small>${l}</small><b>${b}</b></div>`, D = S.dist(dist), V = S.vit(v2);
-    g.innerHTML = `<div class="in"><h2 style="margin-top:0"></h2><div class="sub" id="fCat"></div><div class="tuilesM">${tuile(u.n, 'séances')}${tuile(S.duree(u.h), 'sur l\'eau')}` +
-      `${tuile(D.n + ' ' + D.u, 'distance')}${tuile(v2 ? V.n + ' ' + V.u : '–', 'vitesse max (2 s)')}${tuile(vt, 'vent des séances')}<div class="tuileM" id="fCout"></div></div>` +
-      '<div class="sub" id="fRep" style="margin-top:8px"></div>' +
-      '<div class="prixM"><label>Prix d’achat<span><input id="fAchat" type="number" min="0" step="1" inputmode="decimal"> €</span></label>' +
-      '<label>Prix de vente<span><input id="fVente" type="number" min="0" step="1" inputmode="decimal" placeholder="pas vendu"> €</span></label>' +
-      '<label>Date d’achat<span><input id="fDAchat" type="date"></span></label><label>Date de vente<span><input id="fDVente" type="date"></span></label></div>' +
-      '<h2>Réparations</h2><div id="fRepar"></div><div class="reparN"><input id="rDesc" placeholder="Description (ex. reprise de stratifié)"><input id="rMont" type="number" min="0" step="1" inputmode="decimal" placeholder="€"><button class="btn" id="rAj">＋</button></div>' +
-      '<div id="fDern"></div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="fRen">Renommer</button><button class="btn" id="fArch"></button><button class="btn" id="fSupp" style="color:var(--dan)">Supprimer</button></div>' +
-      '<button class="btn prim" style="width:100%;margin-top:14px" id="fFerm">Fermer</button></div>';
-    g.querySelector('h2').textContent = i.nom;
-    g.querySelector('#fCat').textContent = c.nom + ' · ' + (c.sports === '*' ? 'tous les sports' : (c.sports || []).map(nomSport).join(', ')) + (i.archive ? ' · archivé' : '');
-    const dfr = x => x ? x.split('-').reverse().join('/') : '';
-    if (i.dateAchat || i.dateVente) g.querySelector('#fCat').textContent += ' · ' + [i.dateAchat && 'acheté le ' + dfr(i.dateAchat), i.dateVente && 'vendu le ' + dfr(i.dateVente)].filter(Boolean).join(', ');
-    // répartition par sport (utile quand la catégorie sert à plusieurs sports)
-    const parSport = {}; for (const s of u.l) parSport[s.sport || ''] = (parSport[s.sport || ''] || 0) + 1;
-    const ps = Object.entries(parSport).sort((a, b) => b[1] - a[1]);
-    g.querySelector('#fRep').textContent = ps.length > 1 ? ps.map(([sp, n]) => (sp ? nomSport(sp) : 'sans sport') + ' ' + n).join(' · ') : '';
-    const dern = g.querySelector('#fDern');
-    for (const s of u.l.sort((a, b) => b.t0 - a.t0).slice(0, 6)) {
-      const a = document.createElement('a'); a.className = 'dernM'; a.href = 'rejeu.html?seance=' + encodeURIComponent(s.id);
-      a.textContent = new Date(s.t0).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }) + (ps.length > 1 && s.sport ? ' · ' + nomSport(s.sport) : '') + (s.lieu ? ' · ' + s.lieu : '');
-      const h = document.createElement('small'); h.textContent = S.duree(s.duree); a.append(h); dern.append(a);
-    }
-    g.querySelector('#fArch').textContent = i.archive ? 'Réactiver' : 'Archiver (vendu)';
-    const ecrire = fn => { const q = S.quiver(), it = (q.categories.find(x => x.id === c.id) || { items: [] }).items.find(x => x.id === i.id); if (it) { fn(it); Object.assign(i, it); S.setQuiver(q); } };
-    const num = el => el.value === '' ? null : Math.max(0, +el.value);
-    const fA = g.querySelector('#fAchat'), fV = g.querySelector('#fVente'), fC = g.querySelector('#fCout');
-    fA.value = i.achat ?? ''; fV.value = i.vente ?? '';
-    const fDA = g.querySelector('#fDAchat'), fDV = g.querySelector('#fDVente');
-    fDA.value = i.dateAchat || ''; fDV.value = i.dateVente || '';
-    fDA.onchange = fDV.onchange = () => ecrire(it => { it.dateAchat = fDA.value || null; it.dateVente = fDV.value || null; });
-    // coût net = achat + réparations − vente (vente vide : pas encore vendu)
-    const cout = () => {
-      const ct = S.coutMatos(i), rep = (i.reparations || []).reduce((a, r) => a + (+r.montant || 0), 0);
-      const det = i.achat == null ? '' : (rep || i.vente != null ? 'coût net ' + eur(ct) + ' · ' : '');
-      fC.innerHTML = `<small>${det}par séance</small><b>${ct != null && u.n ? eur(ct / u.n) : '–'}</b>`;
-    };
-    const reparations = () => {
-      const box = g.querySelector('#fRepar'); box.innerHTML = '';
-      for (const r of i.reparations || []) {
-        const l = document.createElement('div'); l.className = 'reparL';
-        const d = document.createElement('span'); d.textContent = r.desc; const m = document.createElement('b'); m.textContent = eur(+r.montant || 0);
-        l.append(d, m, bouton('✕', 'Supprimer la réparation', () => { if (confirm('Supprimer « ' + r.desc + ' » ?')) { ecrire(it => { it.reparations = (it.reparations || []).filter(x => x.id !== r.id); }); reparations(); cout(); } }, 'mini'));
-        box.append(l);
-      }
-      const tot = (i.reparations || []).reduce((a, r) => a + (+r.montant || 0), 0);
-      if ((i.reparations || []).length > 1) { const t = document.createElement('div'); t.className = 'reparL'; t.innerHTML = '<span class="mu">Total</span>'; const b = document.createElement('b'); b.textContent = eur(tot); t.append(b, document.createElement('i')); box.append(t); }
-    };
-    g.querySelector('#rAj').onclick = () => {
-      const d = g.querySelector('#rDesc'), m = g.querySelector('#rMont'), desc = d.value.trim(), mont = num(m);
-      if (!desc) return d.focus(); if (mont == null) return m.focus();
-      ecrire(it => { it.reparations = [...(it.reparations || []), { id: S.nid(), desc, montant: mont }]; });
-      d.value = m.value = ''; reparations(); cout();
-    };
-    fA.onchange = fV.onchange = () => { ecrire(it => { it.achat = num(fA); it.vente = num(fV); }); cout(); };
-    reparations(); cout();
-    const fermerF = () => { g.remove(); rendre(); };
-    const changer = fn => { const q = S.quiver(), cat = q.categories.find(x => x.id === c.id), it = cat && cat.items.find(x => x.id === i.id); if (it) { fn(it, cat); S.setQuiver(q); } fermerF(); };
-    g.querySelector('#fFerm').onclick = fermerF; g.onclick = e => { if (e.target === g) fermerF(); };
-    g.querySelector('#fRen').onclick = () => { const n = prompt('Nom', i.nom); if (n && n.trim()) changer(it => { it.nom = n.trim(); }); };
-    g.querySelector('#fArch').onclick = () => {
-      let v = null;
-      if (!i.archive && i.vente == null) { const r = prompt('Prix de vente (€) ? Laisser vide si inconnu.', ''); if (r === null) return; v = r.trim() === '' ? null : Math.max(0, +r.replace(',', '.')) || null; }
-      changer(it => { it.archive = !it.archive; if (v != null) it.vente = v; if (it.archive && !it.dateVente && v != null) it.dateVente = new Date().toISOString().slice(0, 10); });
-    };
-    g.querySelector('#fSupp').onclick = () => { if (confirm(`Supprimer « ${i.nom} » ?` + (u.n ? ` Il disparaîtra de ${u.n} séance(s) ; pour du matos vendu, préfère Archiver.` : ''))) changer((it, cat) => { cat.items.splice(cat.items.indexOf(it), 1); }); };
-    document.body.append(g);
-  }
-  f.querySelector('#mNouvCat').onclick = () => ficheCat(null);
-  // onglets Matos / Stats (onglet gardé d'une ouverture à l'autre) ; les stats se calculent à la première ouverture de l'onglet
-  let stats = null, charge = false;
-  const vue = v => {
-    S.setPref('matos.vue', v); f.classList.toggle('matosStats', v === 'stats');
-    f.querySelectorAll('.vuesM button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-    if (v === 'stats' && !charge) f.querySelector('#mStats').innerHTML = '<div class="sub">Lecture des séances…</div>';
-    else if (v === 'stats' && !stats) stats = MatosStats.rendre(f.querySelector('#mStats'), { toutes, ouvrir: (c, i) => ficheItem(c, i) });
-    else if (v === 'stats' && stats) stats.dessiner();
-  };
-  f.querySelectorAll('.vuesM button').forEach(b => b.onclick = () => vue(b.dataset.v));
-  vue(S.pref('matos.vue', 'matos') === 'stats' ? 'stats' : 'matos');
-  rendre();
-  S.liste().then(l => { toutes = l; charge = true; rendre(); if (f.classList.contains('matosStats')) vue('stats'); }).catch(() => {});
-}
-if (location.hash === '#matos') ouvrirMatos();
+if (location.hash === '#matos') location.replace('matos.html'); // anciens liens
 if (location.hash === '#sante') ouvrirSante();
 
 // Health Connect (prototype) : diagnostic de ce que les autres applis déposent dans le carnet de santé d'Android

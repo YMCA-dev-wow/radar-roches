@@ -2,6 +2,14 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 100,
+      "date": "2026-12-17",
+      "titre": "Mon matos : page dédiée",
+      "points": [
+        "Mon matos s'ouvre dans sa propre page, avec un bouton retour, au lieu d'un panneau par-dessus le menu Plus : le défilement ne fait plus bouger le menu en dessous."
+      ]
+    },
+    {
       "id": 99,
       "date": "2026-12-17",
       "titre": "Mon matos : onglet Stats",

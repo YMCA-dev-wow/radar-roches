@@ -1608,7 +1608,7 @@ let matosChoisi = {}, toutesModif = null;
 function rendreMatos() {
   const box = $('mMatos'), s = seanceCourante; box.innerHTML = '';
   const cats = Seances.categories(sportChoisi);
-  if (!cats.length) { box.innerHTML = '<div class="sub">Aucun matos pour ce sport : <a href="plus.html#matos">Plus → Mon matos</a> pour en ajouter.</div>'; return; }
+  if (!cats.length) { box.innerHTML = '<div class="sub">Aucun matos pour ce sport : <a href="matos.html">Plus → Mon matos</a> pour en ajouter.</div>'; return; }
   const ids = new Set(cats.flatMap(c => c.items.filter(i => !i.archive).map(i => i.id)));   // la reprise ignore le matos archivé (vendu, prêté)
   const prec = (toutesModif || []).filter(x => x.id !== s.id && x.sport === sportChoisi && x.t0 < s.t0 && x.matos && Object.values(x.matos).some(v => ids.has(v))).sort((a, b) => b.t0 - a.t0)[0];
   if (prec) {
