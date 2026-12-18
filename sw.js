@@ -1,7 +1,7 @@
 // Service worker du radar : fonctionnement hors ligne.
 // Tuiles Litto3D : cache dédié, « cache d'abord » (elles ne changent pas, et survivent aux mises à jour de l'appli).
 // Pages, noyau et marée : réseau d'abord, cache en secours. Le marégraphe (autre domaine) passe toujours par le réseau.
-const APP = 'radar-app-v65';
+const APP = 'radar-app-v66';
 const TUILES = 'radar-tuiles';
 const BASE = ['radar.html', 'rejeu.html', 'seance.html', 'modif_seance.js', 'regles_matos.js', 'seances.html', 'manuelle.html', 'matos.html', 'seances.js', 'bilan.html', 'bilan.js', 'annee.js', 'meteo_seances.js', 'matos_stats.js', 'qr_site.png', 'traces.js', 'vent.js', 'donnees/cote.json', 'donnees/lieux.json', 'noyau.js', 'theme.css', 'nav.js', 'fonds.js', 'zones.js', 'relief.js', 'nouveautes.js', 'nouveautes.json', 'logo.svg', 'donnees/zones.json']; // les données de chaque zone se mettent en cache à la première lecture
 

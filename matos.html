@@ -380,13 +380,15 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
     let sports = r ? [...r.sports] : [], si = Object.assign({}, r && r.si), alors = Object.assign({}, r && r.alors);
     g.innerHTML = `<div class="in"><h2 style="margin-top:0">${r ? 'Règle' : 'Nouvelle règle'}</h2><input id="gNom" placeholder="Nom (ex. Avion 1200 · vent léger)" style="width:100%">` +
       '<h2>Sports</h2><div class="chipsM" id="gSp"></div>' +
+      '<h2>Période (facultatif)</h2><div class="ventR">du <input id="gDu" type="date" style="width:auto"> au <input id="gAu" type="date" style="width:auto"></div>' +
+      '<div class="sub" style="margin-top:4px">Dates incluses ; vide : sans limite de ce côté.</div>' +
       `<h2>Vent moyen de la séance</h2><div class="ventR">de <input id="gMin" type="number" min="0" step="1" inputmode="decimal" placeholder="0"> à <input id="gMax" type="number" min="0" step="1" inputmode="decimal" placeholder="∞"> ${u}</div>` +
       '<div class="sub" style="margin-top:4px">Vide : pas de critère de vent. Avec un critère, les séances sans vent connu sont écartées. Le maximum est exclu (« à 16 » : moins de 16).</div>' +
       '<h2>Si déjà renseigné (facultatif)</h2><div id="gSi"></div><h2>Alors mettre</h2><div id="gAlors"></div>' +
       '<div style="display:flex;gap:8px;margin-top:16px">' + (r ? '<button class="btn" id="gSupp" style="color:var(--dan)">Supprimer</button>' : '') +
       '<button class="btn" id="gAnn" style="margin-left:auto">Annuler</button><button class="btn prim" id="gOk">Enregistrer</button></div></div>';
     const q = s => g.querySelector(s), fermer = () => g.remove();
-    q('#gNom').value = r ? r.nom : '';
+    q('#gNom').value = r ? r.nom : ''; q('#gDu').value = r && r.du || ''; q('#gAu').value = r && r.au || '';
     q('#gMin').value = r && r.ventMin != null ? Math.round(r.ventMin * k * 10) / 10 : ''; q('#gMax').value = r && r.ventMax != null ? Math.round(r.ventMax * k * 10) / 10 : '';
     const cats = () => S.quiver().categories.filter(c => sports.some(sp => S.pourSport(c, sp)) && c.items.length);
     const lignes = (box, obj, vide) => {
@@ -402,6 +404,9 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
     };
     const dessiner = () => {
       const box = q('#gSp'); box.innerHTML = '';
+      const dispo = S.sports().filter(x => S.categories(x.id).length).map(x => x.id), tous = dispo.length && dispo.every(id => sports.includes(id));
+      const bt = document.createElement('button'); bt.className = 'chipM' + (tous ? ' on' : ''); bt.textContent = 'Tous';
+      bt.onclick = () => { sports = tous ? [] : [...dispo]; dessiner(); }; box.append(bt);
       for (const x of S.sports().filter(x => S.categories(x.id).length)) {
         const b = document.createElement('button'); b.className = 'chipM' + (sports.includes(x.id) ? ' on' : ''); b.innerHTML = `<i style="background:${x.c}"></i>`; b.append(x.nom);
         b.onclick = () => { sports = sports.includes(x.id) ? sports.filter(y => y !== x.id) : [...sports, x.id]; dessiner(); }; box.append(b);
@@ -417,7 +422,9 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
       const ids = new Set(cats().map(c => c.id)), garde = o => Object.fromEntries(Object.entries(o).filter(([c]) => ids.has(c)));
       const A = garde(alors); if (!Object.keys(A).length) return alert('Choisis au moins une entrée dans « Alors mettre ».');
       const v = el => el.value === '' ? null : Math.max(0, +el.value) / k;
-      const n = { id: r ? r.id : S.nid(), nom, sports, ventMin: v(q('#gMin')), ventMax: v(q('#gMax')), si: garde(si), alors: A };
+      const du = q('#gDu').value || null, au = q('#gAu').value || null;
+      if (du && au && du > au) return alert('La période se termine avant de commencer.');
+      const n = { id: r ? r.id : S.nid(), nom, sports, du, au, ventMin: v(q('#gMin')), ventMax: v(q('#gMax')), si: garde(si), alors: A };
       const l = R.liste(), i = l.findIndex(x => x.id === n.id); if (i >= 0) l[i] = n; else l.push(n);
       R.enregistrer(l); fermer(); rendreRegles();
     };

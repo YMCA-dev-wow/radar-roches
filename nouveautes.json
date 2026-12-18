@@ -2,6 +2,15 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 109,
+      "date": "2026-12-18",
+      "titre": "Règles de matos : période et tous les sports",
+      "points": [
+        "Une règle peut se limiter à une période (du … au …, dates incluses), en plus des sports, du vent et du matos déjà renseigné.",
+        "Bouton « Tous » pour cocher d'un coup tous les sports d'une règle."
+      ]
+    },
+    {
       "id": 108,
       "date": "2026-12-18",
       "titre": "Vérification du matos",
