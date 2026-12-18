@@ -2,6 +2,15 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 111,
+      "date": "2026-12-19",
+      "titre": "Matos selon les dates et clavier",
+      "points": [
+        "En modifiant le matos d'une séance, seul le matos possédé à sa date est proposé (dates d'achat et de vente) ; du matos vendu depuis reste proposé pour les séances d'avant la vente.",
+        "Le clavier ne masque plus les champs du bas de l'écran : la page remonte au-dessus et le champ en cours de saisie reste visible."
+      ]
+    },
+    {
       "id": 110,
       "date": "2026-12-19",
       "titre": "Règles proposées en direct",

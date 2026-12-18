@@ -59,11 +59,15 @@ const ModifSeance = (() => {
         d.append(t, b); box.append(d);
       }
     }
+    // matos proposé pour cette séance : possédé à sa date (achat ≤ jour ≤ vente) ; sans aucune date, non archivé
+    // (ainsi du matos vendu depuis, donc archivé, reste proposé pour les séances d'avant la vente)
+    const jourS = (() => { const d = new Date(s.t0); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
+    const dispo = i => (i.dateAchat || i.dateVente) ? (!i.dateAchat || i.dateAchat <= jourS) && (!i.dateVente || jourS <= i.dateVente) : !i.archive;
     function rendreMatos() {
       const mb = q('.mdMatos'); mb.innerHTML = '';
       const cats = S.categories(sportChoisi);
       if (!cats.length) { mb.innerHTML = '<div class="sub">Aucun matos pour ce sport : <a href="matos.html">Plus → Mon matos</a> pour en ajouter.</div>'; return; }
-      const ids = new Set(cats.flatMap(c => c.items.filter(i => !i.archive).map(i => i.id)));   // la reprise ignore le matos archivé
+      const ids = new Set(cats.flatMap(c => c.items.filter(dispo).map(i => i.id)));   // la reprise ignore le matos non possédé à cette date
       const prec = (toutes || []).filter(x => x.id !== s.id && x.sport === sportChoisi && x.t0 < s.t0 && x.matos && Object.values(x.matos).some(v => ids.has(v))).sort((a, b) => b.t0 - a.t0)[0];
       if (prec) {
         const b = document.createElement('button'); b.className = 'prec';
@@ -77,7 +81,7 @@ const ModifSeance = (() => {
         const lab = document.createElement('span'); lab.textContent = c.nom;
         const sel = document.createElement('select');
         sel.append(new Option('— aucun —', ''));
-        for (const i of c.items) if (!i.archive || i.id === matosChoisi[c.id]) sel.append(new Option(i.nom, i.id));
+        for (const i of c.items) if (dispo(i) || i.id === matosChoisi[c.id]) sel.append(new Option(i.nom + (dispo(i) ? '' : ' (pas encore acheté ou déjà vendu)'), i.id));
         sel.append(new Option('＋ Nouveau…', '+'));
         sel.value = matosChoisi[c.id] || '';
         r.append(lab, sel); mb.append(r);

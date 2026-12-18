@@ -2,7 +2,11 @@ package io.github.ymcadevwow.radarroches;
 
 import android.os.Bundle;
 import android.webkit.WebView;
+import android.view.ViewGroup;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -27,6 +31,20 @@ public class MainActivity extends BridgeActivity {
             canalDev = v.contains("\"canal\":\"dev\"");
         } catch (Exception e) { /* version inconnue : canal testeurs */ }
         if (canalDev || InspectionPlugin.choisie(this)) android.webkit.WebView.setWebContentsDebuggingEnabled(true);
+
+        // Clavier : en affichage bord à bord (Android 15), il recouvre la page au lieu de la réduire. On reprend les marges
+        // posées par Capacitor (barres système, encoche) en ajoutant la hauteur du clavier en bas : la page rétrécit,
+        // les feuilles du bas remontent au-dessus du clavier et le champ en cours de saisie reste visible.
+        WebView vueW = getBridge().getWebView();
+        ViewCompat.setOnApplyWindowInsetsListener(vueW, (v, wi) -> {
+            Insets b = wi.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            Insets ime = wi.getInsets(WindowInsetsCompat.Type.ime());
+            ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+            mlp.leftMargin = b.left; mlp.topMargin = b.top; mlp.rightMargin = b.right;
+            mlp.bottomMargin = Math.max(b.bottom, ime.bottom);
+            v.setLayoutParams(mlp);
+            return WindowInsetsCompat.CONSUMED;
+        });
 
         // Geste retour : page précédente ; pendant la navigation radar, il ne quitte jamais le radar
         // (l'appli passe seulement en arrière-plan, le radar continue) ; depuis l'accueil, l'appli passe en arrière-plan.

@@ -50,4 +50,17 @@
     }
     document.body.append(nav);
   });
+  // Clavier : l'appli réduit la page quand il s'ouvre (MainActivity). Pendant la saisie, la barre du bas est masquée
+  // (place gagnée) et le champ actif est recentré dans sa zone de défilement (feuille du bas ou page).
+  const saisie = el => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range|file|color)$/.test(el.type)) || el.isContentEditable);
+  let hRef = window.innerHeight;
+  const recentrer = () => { const el = document.activeElement; if (saisie(el)) setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); };
+  window.addEventListener('resize', () => {
+    const ouvert = window.innerHeight < hRef - 120;
+    if (!ouvert) hRef = Math.max(hRef, window.innerHeight);
+    document.documentElement.classList.toggle('clavier', ouvert && saisie(document.activeElement));
+    if (ouvert) recentrer();
+  });
+  document.addEventListener('focusin', e => { if (saisie(e.target) && document.documentElement.classList.contains('clavier')) recentrer(); });
+  document.addEventListener('focusout', () => setTimeout(() => { if (!saisie(document.activeElement)) document.documentElement.classList.remove('clavier'); }, 100));
 })();
