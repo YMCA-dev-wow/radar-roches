@@ -1,5 +1,6 @@
 // Feuille « Modifier la séance » (sport, matos, commentaire, lieu), commune au résumé (seance.html) et au détail (rejeu.html).
-// ModifSeance.ouvrir(s, { focus: 'sport' | 'matos' | 'commentaire' | 'lieu', apres: s => … }) ; nécessite seances.js.
+// ModifSeance.ouvrir(s, { focus: 'sport' | 'matos' | 'commentaire' | 'lieu', apres: s => … }) ; nécessite seances.js
+// (et regles_matos.js pour proposer les règles d'affectation qui correspondent à la séance).
 // Matos (Plus → Mon matos) : une entrée par catégorie du sport, aucune par défaut (pas de donnée plutôt qu'une fausse) ;
 // « Reprendre » copie le matos de la dernière séance du même sport ; « ＋ Nouveau… » ajoute une entrée, gardée dans le quiver ou non.
 const ModifSeance = (() => {
@@ -19,12 +20,16 @@ const ModifSeance = (() => {
   .mdS .matosN { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin: 0 0 8px; }
   .mdS .matosN label { grid-column: 1 / -1; font-size: 13px; color: var(--mu); display: flex; gap: 6px; align-items: center; }
   .mdS .matosN label input { width: auto; } .mdS .prec { width: 100%; justify-content: center; margin: 2px 0 6px; font-size: 13px; }
+  .mdS .regles { border: 1px solid var(--ln); border-radius: 12px; padding: 8px 10px; margin: 4px 0 8px; }
+  .mdS .regles > small { display: block; color: var(--mu); font-size: 12px; margin-bottom: 4px; }
+  .mdS .regle { display: flex; align-items: center; gap: 8px; padding: 5px 0; } .mdS .regle span { flex: 1; min-width: 0; font-size: 14px; }
+  .mdS .regle span small { display: block; color: var(--mu); font-size: 12px; } .mdS .regle button { padding: 6px 12px; font-size: 13px; color: var(--ac); }
   .mdS textarea, .mdS #mdLieu { width: 100%; } .mdS textarea { min-height: 90px; }
   .mdS .boutons { display: flex; gap: 8px; margin-top: 14px; } .mdS .boutons button { flex: 1; justify-content: center; }`;
 
   function ouvrir(s, opts = {}) {
     if (!document.getElementById('mdSCss')) { const st = document.createElement('style'); st.id = 'mdSCss'; st.textContent = CSS; document.head.append(st); }
-    let sportChoisi = s.sport, matosChoisi = Object.assign({}, s.matos || {}), toutes = null;
+    let sportChoisi = s.sport, matosChoisi = Object.assign({}, s.matos || {}), toutes = null, ventS;   // ventS : undefined tant que pas lu
     const f = document.createElement('div'); f.className = 'mdS';
     f.innerHTML = '<div class="in"><div class="poignee"></div><h2 data-z="sport">Sport</h2><div class="sportsM"></div>' +
       '<h2 data-z="matos">Matos</h2><div class="mdMatos"></div><h2 data-z="commentaire">Commentaire</h2><textarea placeholder="Conditions, ressenti…"></textarea>' +
@@ -50,6 +55,20 @@ const ModifSeance = (() => {
         b.textContent = '↺ Reprendre le matos de la séance précédente (' + new Date(prec.t0).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) + ')';
         b.onclick = () => { for (const c of cats) if (ids.has(prec.matos[c.id])) matosChoisi[c.id] = prec.matos[c.id]; rendreMatos(); };
         mb.append(b);
+      }
+      // règles d'affectation (Mon matos → Règles) qui ajouteraient du matos à cette séance (sans rien écraser)
+      if (typeof ReglesMatos !== 'undefined' && ventS !== undefined) {
+        const l = ReglesMatos.liste().map(r => ({ r, e: ReglesMatos.evaluer(r, s, ventS, sportChoisi, matosChoisi) })).filter(x => x.e && Object.keys(x.e.ajouts).length);
+        if (l.length) {
+          const box = document.createElement('div'); box.className = 'regles'; box.innerHTML = '<small>Règles qui correspondent à cette séance</small>';
+          for (const { r, e } of l) {
+            const d = document.createElement('div'); d.className = 'regle';
+            const t = document.createElement('span'); t.textContent = r.nom; const st = document.createElement('small'); st.textContent = '+ ' + ReglesMatos.noms(e.ajouts).join(', '); t.append(st);
+            const b = document.createElement('button'); b.textContent = 'Appliquer'; b.onclick = () => { Object.assign(matosChoisi, e.ajouts); rendreMatos(); };
+            d.append(t, b); box.append(d);
+          }
+          mb.append(box);
+        }
       }
       for (const c of cats) {
         const r = document.createElement('div'); r.className = 'matosL';
@@ -77,6 +96,7 @@ const ModifSeance = (() => {
     }
     rendreMatos();
     S.liste().then(l => { toutes = l; rendreMatos(); }).catch(() => {});
+    if (typeof ReglesMatos !== 'undefined') ReglesMatos.vent(s).then(v => { ventS = v; if (f.isConnected) rendreMatos(); }).catch(() => {});
     q('.annul').onclick = fermer;
     f.onclick = e => { if (e.target === f) fermer(); };
     q('.ok').onclick = () => {

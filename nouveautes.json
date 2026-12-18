@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 107,
+      "date": "2026-12-18",
+      "titre": "Règles d'affectation du matos",
+      "points": [
+        "Mon matos → Règles : pour un ou plusieurs sports, une plage de vent et du matos déjà renseigné, une règle pose une liste de matos (seulement là où il était possédé).",
+        "« Appliquer… » liste d'abord les séances à compléter et celles au matos différent, à compléter ou à écraser. Rien ne change sans validation.",
+        "En modifiant le matos d'une séance, les règles qui lui correspondent sont proposées avec un bouton « Appliquer »."
+      ]
+    },
+    {
       "id": 106,
       "date": "2026-12-18",
       "titre": "Filtres et stats du matos",

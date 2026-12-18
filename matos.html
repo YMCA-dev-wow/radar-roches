@@ -37,7 +37,22 @@
   .vuesM { display: flex; margin: 0 0 10px; background: var(--p1); border: 1px solid var(--ln); border-radius: 12px; padding: 3px; position: sticky; top: 0; z-index: 2; box-shadow: 0 -8px 0 var(--bg); }
   .vuesM button { flex: 1; justify-content: center; font: inherit; font-size: 14px; color: var(--mu); background: none; border: 0; border-radius: 9px; padding: 8px 0; cursor: pointer; }
   .vuesM button.on { background: var(--ac); color: var(--ac-on); font-weight: 650; }
-  #page.matosStats #mMatos, #page:not(.matosStats) #mStats { display: none; }
+  #page:not([data-vue="matos"]) #mMatos, #page:not([data-vue="stats"]) #mStats, #page:not([data-vue="regles"]) #mRegles { display: none; }
+  /* règles d'affectation */
+  .regleM { border: 1px solid var(--ln); border-radius: 12px; padding: 9px 11px; margin-top: 10px; }
+  .regleM .si { color: var(--mu); font-size: 13px; margin: 3px 0 5px; }
+  .regleM .pied { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--ln); font-size: 12.5px; color: var(--mu); }
+  .puce { display: inline-flex; border-radius: 14px; padding: 2px 9px; font-size: 12.5px; background: var(--bg); border: 1px solid var(--ln); margin: 0 4px 4px 0; }
+  .ligneR { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 6px; align-items: center; margin: 5px 0; font-size: 13px; } .ligneR span { color: var(--mu); } .ligneR select { width: 100%; min-width: 0; }
+  .ligneR select.on { border-color: var(--ac); color: var(--ac); }
+  .ventR { display: flex; align-items: center; gap: 8px; font-size: 13px; } .ventR input { width: 70px; }
+  .groupeR { display: flex; justify-content: space-between; align-items: center; font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--mu); margin: 14px 0 4px; }
+  .groupeR button { background: none; border: 0; color: var(--ac); font-size: 12.5px; text-transform: none; letter-spacing: 0; padding: 2px; }
+  .seanceR { display: flex; align-items: center; gap: 9px; padding: 7px 2px; border-top: 1px solid var(--ln); font-size: 13.5px; cursor: pointer; }
+  .seanceR input { margin: 0; accent-color: var(--ac); flex: none; } .seanceR .g { flex: 1; min-width: 0; } .seanceR small { display: block; color: var(--mu); font-size: 12px; }
+  .seanceR .ch { color: var(--ac); font-size: 12px; text-align: right; max-width: 48%; overflow-wrap: anywhere; } .seanceR .g { overflow-wrap: anywhere; } .seanceR .ch s { color: var(--warn); }
+  .choixR { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; } .choixR label { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; background: var(--bg); border: 1px solid var(--ln); border-radius: 10px; padding: 8px 10px; }
+  .choixR small { display: block; color: var(--mu); font-size: 12px; }
   .etatM { color: var(--ac); margin: 2px 2px 6px; }
   .barM { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 7px 0; }
   .barM .n { width: 104px; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -72,6 +87,7 @@
 <script src="vent.js"></script>
 <script src="meteo_seances.js"></script>
 <script src="matos_stats.js"></script>
+<script src="regles_matos.js"></script>
 <script>
 // Retour : page précédente si on vient de l'appli (Plus, rejeu), sinon Plus
 document.getElementById('retour').onclick = e => { if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) { e.preventDefault(); history.back(); } };
@@ -79,10 +95,13 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
 // Entrée archivée (matos vendu) : plus proposée, toujours affichée sur ses séances. Toucher une entrée : ses chiffres, prix et réparations.
 (() => {
   const S = Seances, f = document.getElementById('page');
-  f.innerHTML = '<div class="vuesM"><button data-v="matos">Matos</button><button data-v="stats">Stats</button></div>' +
+  f.innerHTML = '<div class="vuesM"><button data-v="matos">Matos</button><button data-v="regles">Règles</button><button data-v="stats">Stats</button></div>' +
     '<div id="mMatos"><div class="sub">Crée tes catégories (ailes, planches, foils, combinaisons…) et rattache-les à un ou plusieurs sports, puis ajoute tes entrées. ' +
     'Sur une séance, le matos se choisit dans son résumé (Matos ✎).</div><div class="chipsM" id="mSp"></div><div id="mCats"></div>' +
-    '<button class="btn" id="mNouvCat" style="width:100%;margin-top:10px">＋ Nouvelle catégorie</button></div><div id="mStats"></div>';
+    '<button class="btn" id="mNouvCat" style="width:100%;margin-top:10px">＋ Nouvelle catégorie</button></div><div id="mStats"></div>' +
+    '<div id="mRegles"><div class="sub">Une règle pose une liste de matos sur les séances d’un ou plusieurs sports, selon le vent et le matos déjà renseigné. ' +
+    'Elle ne s’applique jamais seule : « Appliquer… » montre d’abord les séances concernées. Chaque entrée n’est posée que là où elle était possédée (dates d’achat et de vente).</div>' +
+    '<div id="rListe"></div><button class="btn" id="rNouv" style="width:100%;margin-top:10px">＋ Nouvelle règle</button></div>';
   let filtre = S.pref('matos.sport', '*'), toutes = [];
   if (filtre !== '*' && !S.sports().some(x => x.id === filtre)) filtre = '*';
   const modif = fn => { const q = S.quiver(); fn(q.categories); S.setQuiver(q); rendre(); };
@@ -263,16 +282,147 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
   // onglets Matos / Stats (onglet gardé d'une ouverture à l'autre) ; les stats se calculent à la première ouverture de l'onglet
   let stats = null, charge = false;
   const vue = v => {
-    S.setPref('matos.vue', v); f.classList.toggle('matosStats', v === 'stats');
+    S.setPref('matos.vue', v); f.dataset.vue = v;
+    if (v === 'regles') rendreRegles();
     f.querySelectorAll('.vuesM button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
     if (v === 'stats' && !charge) f.querySelector('#mStats').innerHTML = '<div class="sub">Lecture des séances…</div>';
     else if (v === 'stats' && !stats) stats = MatosStats.rendre(f.querySelector('#mStats'), { toutes, ouvrir: (c, i) => ficheItem(c, i), aCompleter });
     else if (v === 'stats' && stats) stats.dessiner();
   };
   f.querySelectorAll('.vuesM button').forEach(b => b.onclick = () => vue(b.dataset.v));
-  vue(S.pref('matos.vue', 'matos') === 'stats' ? 'stats' : 'matos');
+
+  // ---------- règles d'affectation (regles_matos.js) ----------
+  const R = ReglesMatos, esc = x => String(x).replace(/[<&>"]/g, c => ({ '<': '&lt;', '&': '&amp;', '>': '&gt;', '"': '&quot;' }[c]));
+  let vents = null;   // id séance → vent moyen (m/s) ou null
+  async function chargerVents() { if (vents) return; const m = new Map(); for (const s of toutes) m.set(s.id, await R.vent(s)); vents = m; }
+  // séances qui vérifient la règle : { s, e: { ajouts, diffs } }
+  const concernees = r => toutes.map(s => ({ s, e: R.evaluer(r, s, vents.get(s.id)) })).filter(x => x.e);
+  async function rendreRegles() {
+    const box = f.querySelector('#rListe'), l = R.liste();
+    box.innerHTML = l.length ? '' : '<div class="sub" style="margin:12px 2px">Pas encore de règle.</div>';
+    if (l.length && !charge) { box.innerHTML = '<div class="sub">Lecture des séances…</div>'; return; }
+    if (l.length) await chargerVents();
+    box.innerHTML = l.length ? '' : box.innerHTML;
+    for (const r of l) {
+      const c = concernees(r), nA = c.filter(x => Object.keys(x.e.ajouts).length && !Object.keys(x.e.diffs).length).length, nD = c.filter(x => Object.keys(x.e.diffs).length).length;
+      const d = document.createElement('div'); d.className = 'regleM';
+      d.innerHTML = `<div class="catT"><b>${esc(r.nom)}</b></div><div class="si">${esc(R.conditions(r))}</div><div>${R.noms(r.alors).map(n => `<span class="puce">${esc(n)}</span>`).join('')}</div>` +
+        `<div class="pied"><span>${c.length} séance${c.length > 1 ? 's' : ''} concernée${c.length > 1 ? 's' : ''}` + (nA || nD ? ` · ${nA} à compléter` + (nD ? ` · ${nD} différente${nD > 1 ? 's' : ''}` : '') : (c.length ? ' · à jour ✓' : '')) + '</span></div>';
+      d.querySelector('.catT').append(bouton('✎', 'Modifier la règle', () => ficheRegle(r), 'mini'));
+      const ap = bouton('Appliquer…', 'Voir les séances avant d’appliquer', () => appliquerRegle(r), 'mini'); ap.disabled = !(nA || nD); if (ap.disabled) ap.style.opacity = .5;
+      d.querySelector('.pied').append(ap); box.append(d);
+    }
+  }
+  f.querySelector('#rNouv').onclick = () => ficheRegle(null);
+  // fiche d'une règle (r null : nouvelle)
+  function ficheRegle(r) {
+    const g = document.createElement('div'); g.className = 'feuille on'; g.style.zIndex = 60;
+    const k = parseFloat(S.vit(1, 4).n.replace(',', '.')), u = S.vit(0).u;   // unité affichée par m/s
+    let sports = r ? [...r.sports] : [], si = Object.assign({}, r && r.si), alors = Object.assign({}, r && r.alors);
+    g.innerHTML = `<div class="in"><h2 style="margin-top:0">${r ? 'Règle' : 'Nouvelle règle'}</h2><input id="gNom" placeholder="Nom (ex. Avion 1200 · vent léger)" style="width:100%">` +
+      '<h2>Sports</h2><div class="chipsM" id="gSp"></div>' +
+      `<h2>Vent moyen de la séance</h2><div class="ventR">de <input id="gMin" type="number" min="0" step="1" inputmode="decimal" placeholder="0"> à <input id="gMax" type="number" min="0" step="1" inputmode="decimal" placeholder="∞"> ${u}</div>` +
+      '<div class="sub" style="margin-top:4px">Vide : pas de critère de vent. Avec un critère, les séances sans vent connu sont écartées. Le maximum est exclu (« à 16 » : moins de 16).</div>' +
+      '<h2>Si déjà renseigné (facultatif)</h2><div id="gSi"></div><h2>Alors mettre</h2><div id="gAlors"></div>' +
+      '<div style="display:flex;gap:8px;margin-top:16px">' + (r ? '<button class="btn" id="gSupp" style="color:var(--dan)">Supprimer</button>' : '') +
+      '<button class="btn" id="gAnn" style="margin-left:auto">Annuler</button><button class="btn prim" id="gOk">Enregistrer</button></div></div>';
+    const q = s => g.querySelector(s), fermer = () => g.remove();
+    q('#gNom').value = r ? r.nom : '';
+    q('#gMin').value = r && r.ventMin != null ? Math.round(r.ventMin * k * 10) / 10 : ''; q('#gMax').value = r && r.ventMax != null ? Math.round(r.ventMax * k * 10) / 10 : '';
+    const cats = () => S.quiver().categories.filter(c => sports.some(sp => S.pourSport(c, sp)) && c.items.length);
+    const lignes = (box, obj, vide) => {
+      box.innerHTML = cats().length ? '' : '<div class="sub">Choisis d’abord un sport.</div>';
+      for (const c of cats()) {
+        const l = document.createElement('div'); l.className = 'ligneR'; const lab = document.createElement('span'); lab.textContent = c.nom;
+        const sel = document.createElement('select'); sel.append(new Option(vide, ''));
+        for (const i of [...c.items.filter(i => !i.archive), ...c.items.filter(i => i.archive)]) sel.append(new Option(i.nom + (i.archive ? ' (archivé)' : ''), i.id));
+        sel.value = obj[c.id] || ''; sel.classList.toggle('on', !!obj[c.id]);
+        sel.onchange = () => { if (sel.value) obj[c.id] = sel.value; else delete obj[c.id]; sel.classList.toggle('on', !!sel.value); };
+        l.append(lab, sel); box.append(l);
+      }
+    };
+    const dessiner = () => {
+      const box = q('#gSp'); box.innerHTML = '';
+      for (const x of S.sports().filter(x => S.categories(x.id).length)) {
+        const b = document.createElement('button'); b.className = 'chipM' + (sports.includes(x.id) ? ' on' : ''); b.innerHTML = `<i style="background:${x.c}"></i>`; b.append(x.nom);
+        b.onclick = () => { sports = sports.includes(x.id) ? sports.filter(y => y !== x.id) : [...sports, x.id]; dessiner(); }; box.append(b);
+      }
+      lignes(q('#gSi'), si, 'indifférent'); lignes(q('#gAlors'), alors, '— rien —');
+    };
+    dessiner();
+    q('#gAnn').onclick = fermer; g.onclick = e => { if (e.target === g) fermer(); };
+    if (r) q('#gSupp').onclick = () => { if (confirm(`Supprimer la règle « ${r.nom} » ? Le matos déjà posé sur les séances reste.`)) { R.enregistrer(R.liste().filter(x => x.id !== r.id)); fermer(); rendreRegles(); } };
+    q('#gOk').onclick = () => {
+      const nom = q('#gNom').value.trim(); if (!nom) return q('#gNom').focus();
+      if (!sports.length) return alert('Choisis au moins un sport.');
+      const ids = new Set(cats().map(c => c.id)), garde = o => Object.fromEntries(Object.entries(o).filter(([c]) => ids.has(c)));
+      const A = garde(alors); if (!Object.keys(A).length) return alert('Choisis au moins une entrée dans « Alors mettre ».');
+      const v = el => el.value === '' ? null : Math.max(0, +el.value) / k;
+      const n = { id: r ? r.id : S.nid(), nom, sports, ventMin: v(q('#gMin')), ventMax: v(q('#gMax')), si: garde(si), alors: A };
+      const l = R.liste(), i = l.findIndex(x => x.id === n.id); if (i >= 0) l[i] = n; else l.push(n);
+      R.enregistrer(l); fermer(); rendreRegles();
+    };
+    document.body.append(g); if (!r) q('#gNom').focus();
+  }
+  // appliquer une règle : séances à compléter (cochées) et séances au matos différent (décochées, compléter ou écraser)
+  function appliquerRegle(r) {
+    const c = concernees(r), Q = S.quiver(), nomI = (cat, i) => ((Q.categories.find(x => x.id === cat) || { items: [] }).items.find(x => x.id === i) || { nom: '?' }).nom;
+    const aComp = c.filter(x => Object.keys(x.e.ajouts).length && !Object.keys(x.e.diffs).length).sort((a, b) => b.s.t0 - a.s.t0);
+    const diff = c.filter(x => Object.keys(x.e.diffs).length).sort((a, b) => b.s.t0 - a.s.t0);
+    const coche = new Set(aComp.map(x => x.s.id)); let ecraser = false;
+    const g = document.createElement('div'); g.className = 'feuille on'; g.style.zIndex = 60;
+    g.innerHTML = `<div class="in"><h2 style="margin-top:0"></h2><div class="sub" id="aSous"></div><div id="aListe"></div>` +
+      '<button class="btn prim" id="aOk" style="width:100%;margin-top:14px"></button><button class="btn" id="aAnn" style="width:100%;margin-top:8px">Annuler</button></div>';
+    const q = s => g.querySelector(s), fermer = () => g.remove();
+    q('h2').textContent = r.nom; q('#aSous').textContent = `${c.length} séance${c.length > 1 ? 's' : ''} vérifie${c.length > 1 ? 'nt' : ''} la règle · ${R.conditions(r)}`;
+    const vit = v => v == null ? '' : ' · ' + S.vit(v, 0).n + ' ' + S.vit(0).u;
+    const ligne = (x, estDiff) => {
+      const s = x.s, d = document.createElement('label'); d.className = 'seanceR';
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = coche.has(s.id); cb.onchange = () => { cb.checked ? coche.add(s.id) : coche.delete(s.id); maj(); };
+      const sp = S.sport(s.sport), dt = new Date(s.t0).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' });
+      const nA = Object.keys(x.e.ajouts).length;
+      const ch = estDiff ? Object.entries(x.e.diffs).map(([cat, i]) => `<s>${esc(nomI(cat, s.matos[cat]))}</s> → ${esc(nomI(cat, i))}`).join('<br>') + (nA ? `<br>+ ${nA} entrée${nA > 1 ? 's' : ''}` : '')
+        : nA > 2 ? `+ ${nA} entrées` : '+ ' + Object.entries(x.e.ajouts).map(([cat, i]) => esc(nomI(cat, i))).join(', ');
+      const g2 = document.createElement('div'); g2.className = 'g'; g2.innerHTML = `${esc(dt)} · ${esc(sp ? sp.nom : 'sans sport')}<small>${esc(s.lieu || '')}${vit(vents.get(s.id))}</small>`;
+      const c2 = document.createElement('span'); c2.className = 'ch'; c2.innerHTML = ch;
+      const p = document.createElement('i'); p.style.cssText = `width:9px;height:9px;border-radius:50%;flex:none;background:${sp ? sp.c : '#8a9aa0'}`;
+      d.append(cb, p, g2, c2); return d;
+    };
+    const groupe = (titre, l, estDiff) => {
+      if (!l.length) return;
+      const t = document.createElement('div'); t.className = 'groupeR'; t.innerHTML = `<span>${titre} · ${l.length}</span>`;
+      const tout = document.createElement('button'); tout.onclick = () => { const on = !l.every(x => coche.has(x.s.id)); l.forEach(x => on ? coche.add(x.s.id) : coche.delete(x.s.id)); dessiner(); }; t.append(tout);
+      tout.textContent = l.every(x => coche.has(x.s.id)) ? 'tout décocher' : 'tout cocher';
+      q('#aListe').append(t); l.forEach(x => q('#aListe').append(ligne(x, estDiff)));
+      if (estDiff) {
+        const ch = document.createElement('div'); ch.className = 'choixR';
+        ch.innerHTML = '<label><input type="radio" name="aMode" value="0"><span>Compléter seulement<small>ajoute ce qui manque, garde le matos déjà renseigné</small></span></label>' +
+          '<label><input type="radio" name="aMode" value="1"><span>Écraser<small>remplace le matos différent par celui de la règle</small></span></label>';
+        ch.querySelectorAll('input').forEach(i => { i.checked = (i.value === '1') === ecraser; i.onchange = () => { ecraser = i.value === '1'; maj(); }; });
+        q('#aListe').append(ch);
+      }
+    };
+    // séances cochées qui changent vraiment (au matos différent, en « compléter » : seulement s'il manque quelque chose)
+    const aEcrire = () => c.filter(x => coche.has(x.s.id) && (Object.keys(x.e.ajouts).length || (ecraser && Object.keys(x.e.diffs).length)));
+    const maj = () => { const n = aEcrire().length; q('#aOk').textContent = n ? `Appliquer à ${n} séance${n > 1 ? 's' : ''}` : 'Rien à appliquer'; q('#aOk').disabled = !n; };
+    const dessiner = () => { q('#aListe').innerHTML = ''; groupe('À compléter', aComp, false); groupe('Matos déjà différent', diff, true); maj(); };
+    dessiner();
+    q('#aAnn').onclick = fermer; g.onclick = e => { if (e.target === g) fermer(); };
+    q('#aOk').onclick = () => {
+      const l = aEcrire();
+      for (const { s, e } of l) {
+        const matos = Object.assign({}, s.matos || {}, e.ajouts, ecraser ? e.diffs : {});
+        S.modifier(s.id, { matos }); s.matos = matos;
+      }
+      fermer(); rendreRegles(); rendre();
+      alert(`Règle « ${r.nom} » appliquée à ${l.length} séance${l.length > 1 ? 's' : ''}.`);
+    };
+    document.body.append(g);
+  }
+
+  vue(['stats', 'regles'].includes(S.pref('matos.vue', 'matos')) ? S.pref('matos.vue') : 'matos');
   rendre();
-  S.liste().then(l => { toutes = l; charge = true; rendre(); if (f.classList.contains('matosStats')) vue('stats'); }).catch(() => {});
+  S.liste().then(l => { toutes = l; charge = true; rendre(); if (f.dataset.vue !== 'matos') vue(f.dataset.vue); }).catch(() => {});
 })();
 </script>
 </body>
