@@ -132,8 +132,8 @@ function rendre() {
   if (man) cles.push([V(s.duree > 0 ? s.dist / (s.duree / 1000) : 0), 'Moyenne']);
   else {
     cles.push([V(s.v2s), 'Vitesse max'], [ch && ch.tDepl ? V(ch.vDepl) : ch ? V(ch.vmoy) : '–', ch && ch.tDepl ? 'Moy. en déplacement' : 'Moyenne']);
-    if (nS) cles.push([`${nS}`, `Sauts · max ${fr1(hMax)} m`]); else cles.push([V(s.v500), 'Max sur 500 m']);
-    if (ventM != null) cles.push([V(ventM), 'Vent moyen']); else cles.push([ch ? S.duree(ch.tDepl) : '–', 'En déplacement']);
+    if (nS) cles.push([`${nS}`, `Sauts · max ${fr1(hMax)} m`]); else cles.push([ch && ch.tDepl && s.duree ? `${Math.round(100 * Math.min(1, ch.tDepl / s.duree))}<u>%</u>` : '–', 'En déplacement']);
+    if (ventM != null) cles.push([V(ventM), 'Vent moyen']); else if (nS) cles.push([ch ? S.duree(ch.tDepl) : '–', 'En déplacement']); else cles.push([V(s.v500), 'Max sur 500 m']);
   }
   const fl = vr ? '↑↗→↘↓↙←↖'[Math.round(((vr.dir + 180) % 360) / 45) % 8] + ' ' : '';
   const ventTxt = ventM != null ? `${fl}${S.vit(ventM).n} ${S.vit(ventM).u}${rafM ? ' · raf. ' + S.vit(rafM).n : ''}${vr ? ' · ' + Vent.cardinal(vr.dir) : ''}` : '';

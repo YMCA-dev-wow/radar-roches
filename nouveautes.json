@@ -2,6 +2,15 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 110,
+      "date": "2026-12-19",
+      "titre": "Règles proposées en direct",
+      "points": [
+        "En modifiant le matos d'une séance, les règles sont recalculées à chaque choix : l'aile avant choisie, le fuselage et le stab qui la complètent sont proposés aussitôt.",
+        "Résumé de séance : la part du temps en déplacement (en %) remplace la vitesse max sur 500 m, toujours visible dans le détail des vitesses."
+      ]
+    },
+    {
       "id": 109,
       "date": "2026-12-18",
       "titre": "Règles de matos : période et tous les sports",

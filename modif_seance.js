@@ -44,6 +44,21 @@ const ModifSeance = (() => {
       box.append(b);
     }
     comm.value = s.commentaire || ''; lieu.value = s.lieu || '';
+    // règles d'affectation (Mon matos → Règles) qui ajouteraient du matos à cette séance (sans rien écraser),
+    // recalculées à chaque changement du matos (ex. l'aile avant choisie → fuselage et stab de l'avion proposés)
+    function majRegles(box) {
+      box.className = ''; box.innerHTML = '';
+      if (typeof ReglesMatos === 'undefined' || ventS === undefined) return;
+      const l = ReglesMatos.liste().map(r => ({ r, e: ReglesMatos.evaluer(r, s, ventS, sportChoisi, matosChoisi) })).filter(x => x.e && Object.keys(x.e.ajouts).length);
+      if (!l.length) return;
+      box.className = 'regles'; box.innerHTML = '<small>Règles qui correspondent à cette séance</small>';
+      for (const { r, e } of l) {
+        const d = document.createElement('div'); d.className = 'regle';
+        const t = document.createElement('span'); t.textContent = r.nom; const st = document.createElement('small'); st.textContent = '+ ' + ReglesMatos.noms(e.ajouts).join(', '); t.append(st);
+        const b = document.createElement('button'); b.textContent = 'Appliquer'; b.onclick = () => { Object.assign(matosChoisi, e.ajouts); rendreMatos(); };
+        d.append(t, b); box.append(d);
+      }
+    }
     function rendreMatos() {
       const mb = q('.mdMatos'); mb.innerHTML = '';
       const cats = S.categories(sportChoisi);
@@ -56,20 +71,7 @@ const ModifSeance = (() => {
         b.onclick = () => { for (const c of cats) if (ids.has(prec.matos[c.id])) matosChoisi[c.id] = prec.matos[c.id]; rendreMatos(); };
         mb.append(b);
       }
-      // règles d'affectation (Mon matos → Règles) qui ajouteraient du matos à cette séance (sans rien écraser)
-      if (typeof ReglesMatos !== 'undefined' && ventS !== undefined) {
-        const l = ReglesMatos.liste().map(r => ({ r, e: ReglesMatos.evaluer(r, s, ventS, sportChoisi, matosChoisi) })).filter(x => x.e && Object.keys(x.e.ajouts).length);
-        if (l.length) {
-          const box = document.createElement('div'); box.className = 'regles'; box.innerHTML = '<small>Règles qui correspondent à cette séance</small>';
-          for (const { r, e } of l) {
-            const d = document.createElement('div'); d.className = 'regle';
-            const t = document.createElement('span'); t.textContent = r.nom; const st = document.createElement('small'); st.textContent = '+ ' + ReglesMatos.noms(e.ajouts).join(', '); t.append(st);
-            const b = document.createElement('button'); b.textContent = 'Appliquer'; b.onclick = () => { Object.assign(matosChoisi, e.ajouts); rendreMatos(); };
-            d.append(t, b); box.append(d);
-          }
-          mb.append(box);
-        }
-      }
+      const boxR = document.createElement('div'); mb.append(boxR); majRegles(boxR);
       for (const c of cats) {
         const r = document.createElement('div'); r.className = 'matosL';
         const lab = document.createElement('span'); lab.textContent = c.nom;
@@ -80,7 +82,7 @@ const ModifSeance = (() => {
         sel.value = matosChoisi[c.id] || '';
         r.append(lab, sel); mb.append(r);
         sel.onchange = () => {
-          if (sel.value !== '+') { if (sel.value) matosChoisi[c.id] = sel.value; else delete matosChoisi[c.id]; return; }
+          if (sel.value !== '+') { if (sel.value) matosChoisi[c.id] = sel.value; else delete matosChoisi[c.id]; majRegles(boxR); return; }
           const n = document.createElement('div'); n.className = 'matosN';
           n.innerHTML = '<input placeholder="Nom"><button>OK</button><label><input type="checkbox" checked> Garder dans mon matos pour les prochaines séances</label>';
           const [inp, ok] = n.children, garder = n.querySelector('label input');
