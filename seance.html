@@ -157,7 +157,7 @@ function rendre() {
   }
   if (ventM != null || meteo) h += `<div class="bloc"><div class="titreB">Conditions</div><div class="grille">` +
     cellule(ventM != null ? V(ventM) : '–', 'vent moyen') + cellule(rafM ? V(rafM) : '–', 'rafales') + cellule(meteo && meteo.temp != null ? Math.round(meteo.temp) + '<u>°C</u>' : '–', 'air') + '</div></div>';
-  h += `<a class="btnL" href="${detail()}">▶ Carte et rejeu de la séance</a>`;
+  h += `<a class="btnL" href="${detail()}">▶ Détail de la séance</a>`;
   h += `<div class="pied">${s.sources.length > 1 ? s.sources.length + ' fichiers regroupés' : esc(s.sources[0].startsWith('j:') ? 'Journal du radar' : s.sources[0].startsWith('f:') ? 'Fichier importé' : 'Séance')}${man ? ' · séance manuelle' : ''}</div>`;
   $('page').innerHTML = h;
   $('carte').onclick = () => { location.href = detail(); };
@@ -170,7 +170,7 @@ $('bMenu').onclick = () => {
   f.innerHTML = '<div class="in"></div>';
   const ajout = (ic, t, st, fn) => { const b = document.createElement('button'); b.innerHTML = `<span style="font-size:18px;width:24px">${ic}</span><span>${esc(t)}<small>${esc(st)}</small></span>`; b.onclick = () => { f.remove(); fn(); }; f.firstChild.append(b); };
   ajout('✎', 'Modifier', 'sport, matos, commentaire, lieu', () => ModifSeance.ouvrir(s, { apres: rendre }));
-  ajout('▶', 'Carte et rejeu', 'carte, curseur, radar, vent, export', () => { location.href = detail(); });
+  ajout('▶', 'Détail de la séance', 'carte, curseur, radar, vent, export', () => { location.href = detail(); });
   f.onclick = e => { if (e.target === f) f.remove(); };
   document.body.append(f);
 };

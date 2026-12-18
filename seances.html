@@ -168,6 +168,7 @@
       <div class="titreF">Matos</div>
       <div class="grilleM" id="rMatos"></div>
       <label class="sansM"><input type="checkbox" id="rSansM"> Séances sans aucun matos</label>
+      <label class="sansM"><input type="checkbox" id="rIncomp"> Matos incomplet (une catégorie du sport au moins sans entrée)</label>
       <button id="rRaz" style="margin-top:8px;padding:6px 10px;font-size:13px">Réinitialiser</button>
     </details>
     <div class="sel" id="rGroupe"><button data-v="seance">Séance</button><button data-v="semaine">Semaine</button><button data-v="mois">Mois</button><button data-v="annee">Année</button></div>
@@ -273,12 +274,13 @@ async function ventsManquants() {
 // ---------- liste ----------
 function rendreListe() {
   const l = $('liste'); l.innerHTML = '';
-  let ss = toutes.filter(s => okMatos(s));
+  let ss = filtrees();   // tous les filtres du récap
   if (filtreListe) ss = ss.filter(filtreListe.f);
-  puceMatos('fmListe', rendreListe);
+  puceFiltres('fmListe', rendreListe);
   $('filtreListe').hidden = !filtreListe;
   if (filtreListe) { $('filtreListe').innerHTML = '<span class="chip"></span>'; const c = $('filtreListe').firstChild; c.textContent = 'Filtre : ' + filtreListe.lib + '  ✕'; c.style.cursor = 'pointer'; c.onclick = () => { filtreListe = null; rendreListe(); }; }
-  if (!ss.length) l.innerHTML = `<div class="sub" style="padding:8px 2px">${S.APPLI ? 'Pas encore de séance : chaque lancement du radar en crée une (les lancements sans navigation sont masqués).' : 'Ouvre une trace FIT ou GPX : elle sera gardée ici, dans ce navigateur.'}</div>`;
+  if (!ss.length && toutes.length) l.innerHTML = '<div class="sub" style="padding:8px 2px">Aucune séance avec ces filtres.</div>';
+  else if (!ss.length) l.innerHTML = `<div class="sub" style="padding:8px 2px">${S.APPLI ? 'Pas encore de séance : chaque lancement du radar en crée une (les lancements sans navigation sont masqués).' : 'Ouvre une trace FIT ou GPX : elle sera gardée ici, dans ce navigateur.'}</div>`;
   let mois = '';
   for (const s of ss) {
     const d = new Date(s.t0), m = MOIS[d.getMonth()] + ' ' + d.getFullYear();
@@ -512,7 +514,7 @@ $('cDu').onchange = $('cAu').onchange = rendreCarte;
 $('cFonds').onclick = () => { $('fondsPan').hidden = !$('fondsPan').hidden; };
 
 // ---------- récapitulatif ----------
-const RF_DEF = { sports: [], du: '', au: '', dmin: '', dmax: '', tmin: '', tmax: '', groupe: 'mois', matos: {}, sansMatos: false };
+const RF_DEF = { sports: [], du: '', au: '', dmin: '', dmax: '', tmin: '', tmax: '', groupe: 'mois', matos: {}, sansMatos: false, incomplet: false };
 let rf = Object.assign({}, RF_DEF, S.pref('recap', {}));
 // filtre matos (récap, liste et calendrier) : par catégorie, une entrée précise ou « sans » (catégorie du sport laissée vide) ;
 // « sans aucun matos » : séances sans aucune entrée. Les catégories ou entrées supprimées du quiver sont oubliées.
@@ -521,8 +523,10 @@ function matosActif() {
   for (const [c, v] of Object.entries(rf.matos || {})) { const cat = Q.categories.find(x => x.id === c); if (cat && (v === 'sans' || cat.items.some(i => i.id === v))) m[c] = v; }
   return m;
 }
+const complet = s => S.categories(s.sport).every(c => c.items.some(i => i.id === (s.matos || {})[c.id]));
 function okMatos(s, m = matosActif()) {
   if (rf.sansMatos && S.matosDe(s).length) return false;
+  if (rf.incomplet && (!S.categories(s.sport).length || complet(s))) return false;
   for (const [c, v] of Object.entries(m)) {
     const cat = S.categories(s.sport).find(x => x.id === c);
     if (!cat) return false;   // catégorie qui ne sert pas au sport de la séance
@@ -534,16 +538,34 @@ function okMatos(s, m = matosActif()) {
 function libMatos() {
   const Q = S.quiver(), l = Object.entries(matosActif()).map(([c, v]) => { const cat = Q.categories.find(x => x.id === c); return v === 'sans' ? 'sans ' + cat.nom.toLowerCase() : cat.items.find(i => i.id === v).nom; });
   if (rf.sansMatos) l.push('sans aucun matos');
+  if (rf.incomplet) l.push('incomplet');
   return l.join(' · ');
 }
-const filtreMatosActif = () => rf.sansMatos || Object.keys(matosActif()).length > 0;
+const filtreMatosActif = () => rf.sansMatos || rf.incomplet || Object.keys(matosActif()).length > 0;
+// tous les filtres du récap, en texte (puce de la liste)
+function libFiltres() {
+  const l = [], dfr = d => d.split('-').reverse().join('/'), uD = S.unites().d === 'mi' ? 'mi' : 'km';
+  if (rf.sports.length) l.push(rf.sports.map(id => (S.sport(id) || { nom: '?' }).nom).join(', '));
+  if (rf.du || rf.au) l.push(rf.du && rf.au ? dfr(rf.du) + ' → ' + dfr(rf.au) : rf.du ? 'depuis le ' + dfr(rf.du) : "jusqu'au " + dfr(rf.au));
+  if (rf.dmin !== '' || rf.dmax !== '') l.push((rf.dmin !== '' ? rf.dmin : '0') + '–' + (rf.dmax !== '' ? rf.dmax : '∞') + ' ' + uD);
+  if (rf.tmin !== '' || rf.tmax !== '') l.push((rf.tmin !== '' ? rf.tmin : '0') + '–' + (rf.tmax !== '' ? rf.tmax : '∞') + ' min');
+  if (filtreMatosActif()) l.push('matos : ' + libMatos());
+  return l.join(' · ');
+}
+function puceFiltres(id, apres) {
+  const txt = libFiltres(), el = $(id); el.hidden = !txt; if (!txt) return;
+  el.innerHTML = '<span class="chip"></span>'; const c = el.firstChild;
+  c.innerHTML = '<span></span><b style="margin-left:6px">✕</b>'; c.firstChild.textContent = 'Filtres : ' + txt;
+  c.firstChild.onclick = () => { changerVue('recap'); $('rFiltres').open = true; };
+  c.lastChild.onclick = () => { rf = Object.assign({}, RF_DEF, { groupe: rf.groupe }); S.setPref('recap', rf); apres(); };
+}
 // puce « Matos : … ✕ » en tête de la liste et du calendrier ; toucher le texte : filtres du récap
 function puceMatos(id, apres) {
   const el = $(id); el.hidden = !filtreMatosActif(); if (el.hidden) return;
   el.innerHTML = '<span class="chip"></span>'; const c = el.firstChild;
   c.innerHTML = '<span></span><b style="margin-left:6px">✕</b>'; c.firstChild.textContent = 'Matos : ' + libMatos();
   c.firstChild.onclick = () => { changerVue('recap'); $('rFiltres').open = true; };
-  c.lastChild.onclick = () => { rf.matos = {}; rf.sansMatos = false; S.setPref('recap', rf); apres(); };
+  c.lastChild.onclick = () => { rf.matos = {}; rf.sansMatos = false; rf.incomplet = false; S.setPref('recap', rf); apres(); };
 }
 function filtrees() {
   const kD = S.unites().d === 'mi' ? 1852 : 1000;
@@ -584,8 +606,8 @@ function rendreRecap() {
     sel.onchange = () => { rf.matos = Object.assign({}, mA); if (sel.value) rf.matos[c.id] = sel.value; else delete rf.matos[c.id]; rendreRecap(); };
     $('rMatos').append(lab, sel);
   }
-  $('rSansM').checked = !!rf.sansMatos;
-  const nf = ['du', 'au', 'dmin', 'dmax', 'tmin', 'tmax'].filter(k => rf[k] !== '').length + (rf.sports.length ? 1 : 0) + Object.keys(mA).length + (rf.sansMatos ? 1 : 0);
+  $('rSansM').checked = !!rf.sansMatos; $('rIncomp').checked = !!rf.incomplet;
+  const nf = ['du', 'au', 'dmin', 'dmax', 'tmin', 'tmax'].filter(k => rf[k] !== '').length + (rf.sports.length ? 1 : 0) + Object.keys(mA).length + (rf.sansMatos ? 1 : 0) + (rf.incomplet ? 1 : 0);
   $('rResume').textContent = 'Filtres' + (nf ? ` (${nf} actif${nf > 1 ? 's' : ''})` : ' : toutes les séances');
   document.querySelectorAll('#rGroupe button').forEach(b => b.classList.toggle('on', b.dataset.v === rf.groupe));
   const ss = filtrees(), grp = new Map();
@@ -611,6 +633,7 @@ function rendreRecap() {
 for (const [k, id] of [['du', 'rDu'], ['au', 'rAu'], ['dmin', 'rDmin'], ['dmax', 'rDmax'], ['tmin', 'rTmin'], ['tmax', 'rTmax']]) $(id).onchange = () => { rf[k] = $(id).value === '' ? '' : $(id).type === 'number' ? +$(id).value : $(id).value; rendreRecap(); };
 document.querySelectorAll('#rGroupe button').forEach(b => b.onclick = () => { rf.groupe = b.dataset.v; rendreRecap(); });
 $('rSansM').onchange = () => { rf.sansMatos = $('rSansM').checked; rendreRecap(); };
+$('rIncomp').onchange = () => { rf.incomplet = $('rIncomp').checked; rendreRecap(); };
 $('rRaz').onclick = () => { rf = Object.assign({}, RF_DEF, { groupe: rf.groupe }); rendreRecap(); };
 
 // ---------- vues ----------

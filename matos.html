@@ -30,7 +30,8 @@
   .prixM span { display: flex; align-items: center; gap: 6px; margin-top: 3px; color: var(--tx); } .prixM input { width: 100%; min-width: 0; }
   .pastM { display: inline-flex; gap: 3px; align-items: center; font-size: 12px; color: var(--mu); } .pastM i { width: 9px; height: 9px; border-radius: 50%; }
   .reparL { display: grid; grid-template-columns: 1fr auto 34px; gap: 8px; align-items: center; padding: 6px 2px; border-top: 1px solid var(--ln); font-size: 14px; }
-  .reparN { display: grid; grid-template-columns: 1fr 72px 40px; gap: 6px; margin: 6px 0 4px; } .reparN input { min-width: 0; } .reparN .btn { padding: 0; justify-content: center; }
+  .reparN { display: grid; grid-template-columns: 1fr 72px 40px; gap: 6px; margin: 6px 0 4px; } .reparN input { min-width: 0; } .reparN .btn { padding: 0; justify-content: center; } .reparN #rDesc { grid-column: 1 / -1; }
+  .reparL small { display: block; color: var(--mu); font-size: 12px; }
   .dernM { display: flex; justify-content: space-between; padding: 7px 2px; border-top: 1px solid var(--ln); color: var(--tx); text-decoration: none; font-size: 14px; }
   /* Mon matos : onglets Matos / Stats (comme Carte : Télécharger / Repérage) */
   .vuesM { display: flex; margin: 0 0 10px; background: var(--p1); border: 1px solid var(--ln); border-radius: 12px; padding: 3px; position: sticky; top: 0; z-index: 2; box-shadow: 0 -8px 0 var(--bg); }
@@ -50,6 +51,15 @@
   .tabM td { border-top: 1px solid var(--ln); padding: 6px 4px 6px 0; vertical-align: top; } .tabM td small { display: block; color: var(--mu); font-size: 11px; }
   .statM { padding: 8px 2px; border-top: 1px solid var(--ln); cursor: pointer; } .statM .l1 { display: flex; justify-content: space-between; gap: 8px; }
   .statM .l1 small, .statM .l2 { color: var(--mu); font-size: 12px; } .statM .l2 { margin-top: 2px; } .statM.arch .l1 span { color: var(--mu); }
+  .pM { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+  .grapheM { display: flex; align-items: flex-end; gap: 4px; height: 120px; margin: 8px 0 4px; }
+  .colM { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; height: 100%; }
+  .colM .bM { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px; }
+  .colM .bM i { width: 42%; max-width: 14px; border-radius: 3px 3px 0 0; }
+  .colM small { font-size: 10px; color: var(--mu); margin-top: 3px; }
+  .dep { background: #5b6cff; } .ent { background: var(--ok); }
+  .legM { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--mu); align-items: center; }
+  .legM i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
   .dortM { font-style: normal; font-size: 11px; color: var(--warn); background: rgba(255, 159, 10, .15); border-radius: 6px; padding: 0 6px; }
 </style>
 </head>
@@ -71,7 +81,7 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
   const S = Seances, f = document.getElementById('page');
   f.innerHTML = '<div class="vuesM"><button data-v="matos">Matos</button><button data-v="stats">Stats</button></div>' +
     '<div id="mMatos"><div class="sub">Crée tes catégories (ailes, planches, foils, combinaisons…) et rattache-les à un ou plusieurs sports, puis ajoute tes entrées. ' +
-    'Sur une séance, le matos se choisit dans le rejeu (⋮ → Modifier).</div><div class="chipsM" id="mSp"></div><div id="mCats"></div>' +
+    'Sur une séance, le matos se choisit dans son résumé (Matos ✎).</div><div class="chipsM" id="mSp"></div><div id="mCats"></div>' +
     '<button class="btn" id="mNouvCat" style="width:100%;margin-top:10px">＋ Nouvelle catégorie</button></div><div id="mStats"></div>';
   let filtre = S.pref('matos.sport', '*'), toutes = [];
   if (filtre !== '*' && !S.sports().some(x => x.id === filtre)) filtre = '*';
@@ -175,7 +185,7 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
       '<div class="prixM"><label>Prix d’achat<span><input id="fAchat" type="number" min="0" step="1" inputmode="decimal"> €</span></label>' +
       '<label>Prix de vente<span><input id="fVente" type="number" min="0" step="1" inputmode="decimal" placeholder="pas vendu"> €</span></label>' +
       '<label>Date d’achat<span><input id="fDAchat" type="date"></span></label><label>Date de vente<span><input id="fDVente" type="date"></span></label></div>' +
-      '<h2>Réparations</h2><div id="fRepar"></div><div class="reparN"><input id="rDesc" placeholder="Description (ex. reprise de stratifié)"><input id="rMont" type="number" min="0" step="1" inputmode="decimal" placeholder="€"><button class="btn" id="rAj">＋</button></div>' +
+      '<h2>Réparations</h2><div id="fRepar"></div><div class="reparN"><input id="rDesc" placeholder="Description (ex. reprise de stratifié)"><input id="rDate" type="date" title="Date de la réparation"><input id="rMont" type="number" min="0" step="1" inputmode="decimal" placeholder="€"><button class="btn" id="rAj">＋</button></div>' +
       '<div id="fDern"></div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="fRen">Renommer</button><button class="btn" id="fArch"></button><button class="btn" id="fSupp" style="color:var(--dan)">Supprimer</button></div>' +
       '<button class="btn prim" style="width:100%;margin-top:14px" id="fFerm">Fermer</button></div>';
@@ -212,6 +222,10 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
       for (const r of i.reparations || []) {
         const l = document.createElement('div'); l.className = 'reparL';
         const d = document.createElement('span'); d.textContent = r.desc; const m = document.createElement('b'); m.textContent = eur(+r.montant || 0);
+        // date (facultative, sert aux dépenses par mois ou par an) : modifiable en place
+        const dt = document.createElement('input'); dt.type = 'date'; dt.value = r.date || ''; dt.style.cssText = 'display:block;margin-top:3px;padding:2px 6px;font-size:12px';
+        dt.onchange = () => ecrire(it => { const x = (it.reparations || []).find(y => y.id === r.id); if (x) x.date = dt.value || null; });
+        d.append(dt);
         l.append(d, m, bouton('✕', 'Supprimer la réparation', () => { if (confirm('Supprimer « ' + r.desc + ' » ?')) { ecrire(it => { it.reparations = (it.reparations || []).filter(x => x.id !== r.id); }); reparations(); cout(); } }, 'mini'));
         box.append(l);
       }
@@ -219,12 +233,13 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
       if ((i.reparations || []).length > 1) { const t = document.createElement('div'); t.className = 'reparL'; t.innerHTML = '<span class="mu">Total</span>'; const b = document.createElement('b'); b.textContent = eur(tot); t.append(b, document.createElement('i')); box.append(t); }
     };
     g.querySelector('#rAj').onclick = () => {
-      const d = g.querySelector('#rDesc'), m = g.querySelector('#rMont'), desc = d.value.trim(), mont = num(m);
+      const d = g.querySelector('#rDesc'), m = g.querySelector('#rMont'), dt = g.querySelector('#rDate'), desc = d.value.trim(), mont = num(m);
       if (!desc) return d.focus(); if (mont == null) return m.focus();
-      ecrire(it => { it.reparations = [...(it.reparations || []), { id: S.nid(), desc, montant: mont }]; });
-      d.value = m.value = ''; reparations(); cout();
+      ecrire(it => { it.reparations = [...(it.reparations || []), { id: S.nid(), desc, montant: mont, date: dt.value || null }]; });
+      d.value = m.value = ''; dt.value = new Date().toISOString().slice(0, 10); reparations(); cout();
     };
     fA.onchange = fV.onchange = () => { ecrire(it => { it.achat = num(fA); it.vente = num(fV); }); cout(); };
+    g.querySelector('#rDate').value = new Date().toISOString().slice(0, 10);
     reparations(); cout();
     const fermerF = () => { g.remove(); rendre(); };
     const changer = fn => { const q = S.quiver(), cat = q.categories.find(x => x.id === c.id), it = cat && cat.items.find(x => x.id === i.id); if (it) { fn(it, cat); S.setQuiver(q); } fermerF(); };
@@ -239,13 +254,19 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
     document.body.append(g);
   }
   f.querySelector('#mNouvCat').onclick = () => ficheCat(null);
+  // Stats → Matos complet : Séances, vue Liste, filtrée sur ce sport, l'année choisie et le matos incomplet
+  function aCompleter(sp, an) {
+    const r = S.pref('recap', {});
+    S.setPref('recap', { sports: [sp], du: an === 'tout' ? '' : an + '-01-01', au: an === 'tout' ? '' : an + '-12-31', dmin: '', dmax: '', tmin: '', tmax: '', groupe: r.groupe || 'mois', matos: {}, sansMatos: false, incomplet: true });
+    S.setPref('vue', 'liste'); location.href = 'seances.html';
+  }
   // onglets Matos / Stats (onglet gardé d'une ouverture à l'autre) ; les stats se calculent à la première ouverture de l'onglet
   let stats = null, charge = false;
   const vue = v => {
     S.setPref('matos.vue', v); f.classList.toggle('matosStats', v === 'stats');
     f.querySelectorAll('.vuesM button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
     if (v === 'stats' && !charge) f.querySelector('#mStats').innerHTML = '<div class="sub">Lecture des séances…</div>';
-    else if (v === 'stats' && !stats) stats = MatosStats.rendre(f.querySelector('#mStats'), { toutes, ouvrir: (c, i) => ficheItem(c, i) });
+    else if (v === 'stats' && !stats) stats = MatosStats.rendre(f.querySelector('#mStats'), { toutes, ouvrir: (c, i) => ficheItem(c, i), aCompleter });
     else if (v === 'stats' && stats) stats.dessiner();
   };
   f.querySelectorAll('.vuesM button').forEach(b => b.onclick = () => vue(b.dataset.v));

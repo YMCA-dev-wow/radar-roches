@@ -2,6 +2,17 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 106,
+      "date": "2026-12-18",
+      "titre": "Filtres et stats du matos",
+      "points": [
+        "Séances → Liste : tous les filtres du Récap s'appliquent (sports, dates, distance, durée, matos), rappelés en haut de la liste. Nouveau filtre « matos incomplet ».",
+        "Mon matos → Stats → Quiver : chiffres de l'année choisie et graphique des dépenses et reventes par mois ou par an. Les réparations ont maintenant une date.",
+        "« Matos complet » : une séance ne compte que si toutes les catégories de son sport sont renseignées ; toucher un sport ouvre ses séances à compléter.",
+        "Et quelques retouches d'affichage (stats par sport, résumé de séance)."
+      ]
+    },
+    {
       "id": 105,
       "date": "2026-12-17",
       "titre": "Résumé de séance et filtre matos",

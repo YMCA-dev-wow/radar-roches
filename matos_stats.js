@@ -1,7 +1,8 @@
 // Plus → Mon matos → onglet « Stats » : chiffres du matos seulement (pas ceux des sports).
-//  · Par sport : quel matos selon le vent, plage de vent de chaque entrée, setups fréquents, sauts par entrée (et selon le vent).
+//  · Par sport : plage de vent de chaque entrée (une couleur par entrée), quel matos selon le vent, sauts par entrée (et selon le vent).
 //  · Par matos : fréquence (séances par mois possédé, dernière sortie), plage de vent, vitesse max, coût par séance et par heure.
-//  · Quiver : investi, réparations, revendu, coût net ; matos renseigné par sport.
+//  · Quiver (année choisie ou tout) : investi, réparations, revendu, solde, dépenses et rentrées par mois ou par an ;
+//    matos complet par sport (toutes les catégories du sport renseignées), toucher : liste des séances à compléter.
 // Vent : météo des séances (meteo_seances.js), récupérée ici pour celles qui n'en ont pas encore.
 // Sauts : repris du récap de l'année (« bilan:<source> ») ou lus dans la trace une fois (« sauts:<source> »).
 // Dépend de seances.js, traces.js, meteo_seances.js.
@@ -83,8 +84,19 @@ const MatosStats = (() => {
       const cats = S.categories(sport).filter(c => am.some(s => (s.matos || {})[c.id]));
       const itemDe = (s, c) => c.items.find(i => i.id === (s.matos || {})[c.id]);
 
-      // quel matos selon le vent : entrée la plus utilisée dans chaque tranche de vent
+      // une couleur par entrée (rang dans sa catégorie), reprise dans les plages de vent et le tableau « quel matos selon le vent »
+      const coulItem = (c, i) => S.PALETTE[c.items.indexOf(i) % S.PALETTE.length];
+      const pastille = (c, i) => `<i class="pM" style="background:${coulItem(c, i)}"></i>`;
       const ventes = am.filter(s => meteo.has(s.id));
+      // plage de vent de chaque entrée
+      for (const c of cats) {
+        const lignes = c.items.map(i => ({ i, l: ventes.filter(s => (s.matos || {})[c.id] === i.id).map(s => meteo.get(s.id).vent) })).filter(x => x.l.length >= 2);
+        if (lignes.length < 2) continue; // une seule entrée utilisée : rien à comparer
+        const b = bloc('Plage de vent · ' + c.nom, 'vent moyen des séances');
+        lignes.sort((a, b) => quant(b.l, .5) - quant(a.l, .5)).forEach(x => b.append(barre(x.i.nom, x.l, coulItem(c, x.i), () => opts.ouvrir(c, x.i))));
+        b.append(axe()); out.append(b);
+      }
+      // quel matos selon le vent : entrée la plus utilisée dans chaque tranche de vent
       const choix = cats.filter(c => new Set(ventes.map(s => (s.matos || {})[c.id]).filter(Boolean)).size >= 2);
       if (choix.length) {
         const b = bloc('Quel matos selon le vent', 'le plus utilisé'); const t = el('table', 'tabM');
@@ -95,41 +107,13 @@ const MatosStats = (() => {
           for (const c of choix) {
             const n = {}; let tot = 0; for (const s of dans) { const i = itemDe(s, c); if (i) { n[i.id] = (n[i.id] || 0) + 1; tot++; } }
             const best = Object.entries(n).sort((a, b) => b[1] - a[1])[0], it = best && c.items.find(i => i.id === best[0]);
-            tr.append(el('td', null, it ? `${esc(it.nom)}<small>${Math.round(best[1] / tot * 100)} %</small>` : '–'));
+            tr.append(el('td', null, it ? `${pastille(c, it)}${esc(it.nom)}<small>${Math.round(best[1] / tot * 100)} %</small>` : '–'));
           }
           t.append(tr);
         }
         b.append(t); out.append(b);
       }
-      // plage de vent de chaque entrée
-      for (const c of cats) {
-        const lignes = c.items.map(i => ({ i, l: ventes.filter(s => (s.matos || {})[c.id] === i.id).map(s => meteo.get(s.id).vent) })).filter(x => x.l.length >= 2);
-        if (lignes.length < 2) continue; // une seule entrée utilisée : rien à comparer
-        const b = bloc('Plage de vent · ' + c.nom, 'vent moyen des séances');
-        lignes.sort((a, b) => quant(b.l, .5) - quant(a.l, .5)).forEach(x => b.append(barre(x.i.nom, x.l, coul, () => opts.ouvrir(c, x.i))));
-        b.append(axe()); out.append(b);
-      }
       if (!ventes.length) out.append(el('div', 'sub', etatMeteo || 'Pas de météo pour ces séances.'));
-      // setups fréquents (une entrée par catégorie)
-      if (cats.length >= 2) {
-        const g = new Map();
-        for (const s of am) {
-          const its = cats.map(c => itemDe(s, c)).filter(Boolean); if (its.length < 2) continue;
-          const k = its.map(i => i.id).join('+'); const x = g.get(k) || { its, l: [] }; x.l.push(s); g.set(k, x);
-        }
-        const top = [...g.values()].sort((a, b) => b.l.length - a.l.length).slice(0, 6);
-        if (top.length) {
-          const b = bloc('Setups fréquents', 'au moins 2 catégories renseignées');
-          for (const x of top) {
-            const vs = x.l.filter(s => meteo.has(s.id)).map(s => meteo.get(s.id).vent), md = quant(vs, .5);
-            const r = el('div', 'itemM'); r.style.cursor = 'default';
-            r.append(el('span', null, esc(x.its.map(i => i.nom).join(' + '))),
-              el('small', null, `${x.l.length} séance${x.l.length > 1 ? 's' : ''} · ${S.duree(x.l.reduce((a, s) => a + s.duree, 0))}` + (md != null ? ` · vent ${vitN(md)} ${S.vit(0).u}` : '') + ` · ${ilYa(Math.max(...x.l.map(s => s.t0)))}`));
-            b.append(r);
-          }
-          out.append(b);
-        }
-      }
       // sauts par entrée (et selon le vent)
       const avecSauts = am.filter(s => (sauts.get(s.id) || []).length);
       if (avecSauts.length) {
@@ -201,31 +185,86 @@ const MatosStats = (() => {
     }
 
     // ---------- Quiver ----------
+    // mouvements d'argent datés : achats (date d'achat), réparations (date de la réparation), ventes (date de vente)
+    function mouvements() {
+      const l = [], sansDate = new Set();
+      for (const c of S.quiver().categories) for (const i of c.items) {
+        if (i.achat) { if (i.dateAchat) l.push({ t: dateMs(i.dateAchat), dep: i.achat, ent: 0 }); else sansDate.add(i.nom); }
+        for (const r of i.reparations || []) if (+r.montant) { if (r.date) l.push({ t: dateMs(r.date), dep: +r.montant, ent: 0 }); else sansDate.add(i.nom); }
+        if (i.vente) { if (i.dateVente) l.push({ t: dateMs(i.dateVente), dep: 0, ent: i.vente }); else sansDate.add(i.nom); }
+      }
+      return { l, sansDate: [...sansDate] };
+    }
     function vueQuiver(out) {
       const q = S.quiver(), items = q.categories.flatMap(c => c.items.map(i => ({ c, i })));
-      const achat = items.reduce((a, x) => a + (x.i.achat || 0), 0), vente = items.reduce((a, x) => a + (x.i.vente || 0), 0);
-      const rep = items.reduce((a, x) => a + (x.i.reparations || []).reduce((b, r) => b + (+r.montant || 0), 0), 0), net = achat + rep - vente;
-      const am = toutes.filter(avecMatos), h = am.reduce((a, s) => a + s.duree, 0);
       const tu = (v, l) => `<div class="tuileM"><small>${l}</small><b>${v}</b></div>`;
-      const b = bloc('Mon quiver', 'depuis le début');
-      b.append(el('div', 'tuilesM', tu(eur(achat), 'investi') + tu(eur(rep), 'réparations') + tu(eur(vente), 'revendu') + tu(eur(net), 'coût net') +
-        tu(am.length ? eur(net / am.length) : '–', 'par séance avec matos') + tu(h ? eur(net / (h / 3600e3)) : '–', 'par heure')));
-      const sansPrix = items.filter(x => x.i.achat == null && toutes.some(s => (s.matos || {})[x.c.id] === x.i.id));
-      if (sansPrix.length) b.append(el('div', 'sub', `Sans prix d'achat (non compté) : ${esc(sansPrix.map(x => x.i.nom).join(', '))}.`));
-      out.append(b);
-      const bc = bloc('Par catégorie', 'coût net');
+      const M = mouvements();
+      if (annee === 'tout') {
+        const achat = items.reduce((a, x) => a + (x.i.achat || 0), 0), vente = items.reduce((a, x) => a + (x.i.vente || 0), 0);
+        const rep = items.reduce((a, x) => a + (x.i.reparations || []).reduce((b, r) => b + (+r.montant || 0), 0), 0), net = achat + rep - vente;
+        const am = toutes.filter(avecMatos), h = am.reduce((a, s) => a + s.duree, 0);
+        const b = bloc('Mon quiver', 'depuis le début');
+        b.append(el('div', 'tuilesM', tu(eur(achat), 'investi') + tu(eur(rep), 'réparations') + tu(eur(vente), 'revendu') + tu(eur(net), 'coût net') +
+          tu(am.length ? eur(net / am.length) : '–', 'par séance avec matos') + tu(h ? eur(net / (h / 3600e3)) : '–', 'par heure')));
+        const sansPrix = items.filter(x => x.i.achat == null && toutes.some(s => (s.matos || {})[x.c.id] === x.i.id));
+        if (sansPrix.length) b.append(el('div', 'sub', `Sans prix d'achat (non compté) : ${esc(sansPrix.map(x => x.i.nom).join(', '))}.`));
+        out.append(b);
+      } else {
+        const a0 = new Date(+annee, 0, 1).getTime(), a1 = new Date(+annee + 1, 0, 1).getTime(), dans = M.l.filter(m => m.t >= a0 && m.t < a1);
+        const achat = dans.reduce((a, m) => a + m.dep, 0), vente = dans.reduce((a, m) => a + m.ent, 0);
+        const b = bloc('Mon quiver', String(annee));
+        b.append(el('div', 'tuilesM', tu(eur(achat), 'dépensé (achats et réparations)') + tu(eur(vente), 'revendu') + tu(eur(achat - vente), 'solde de l\'année')));
+        out.append(b);
+      }
+      // dépenses et rentrées : par an (toutes années) ou par mois (année choisie)
+      {
+        const parAn = annee === 'tout', cle = t => { const d = new Date(t); return parAn ? d.getFullYear() : d.getMonth(); };
+        let ks;
+        if (parAn) { const ys = M.l.map(m => new Date(m.t).getFullYear()); ks = ys.length ? Array.from({ length: Math.max(...ys) - Math.min(...ys) + 1 }, (_, k) => Math.min(...ys) + k) : []; }
+        else ks = Array.from({ length: 12 }, (_, k) => k);
+        const a0 = parAn ? -Infinity : new Date(+annee, 0, 1).getTime(), a1 = parAn ? Infinity : new Date(+annee + 1, 0, 1).getTime();
+        const v = new Map(ks.map(k => [k, { dep: 0, ent: 0 }]));
+        for (const m of M.l) if (m.t >= a0 && m.t < a1) { const x = v.get(cle(m.t)); if (x) { x.dep += m.dep; x.ent += m.ent; } }
+        const b = bloc('Dépenses et rentrées', parAn ? 'par an' : 'par mois');
+        if (![...v.values()].some(x => x.dep || x.ent)) b.append(el('div', 'sub', 'Aucun achat, réparation ni vente daté' + (parAn ? '.' : ' en ' + annee + '.')));
+        else {
+          const mx = Math.max(...[...v.values()].flatMap(x => [x.dep, x.ent])), MC = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+          const g = el('div', 'grapheM');
+          for (const k of ks) {
+            const x = v.get(k), lib = parAn ? String(k) : MC[k], col = el('div', 'colM');
+            col.title = `${parAn ? k : new Date(2000, k, 1).toLocaleDateString('fr-FR', { month: 'long' })} : dépensé ${eur(x.dep)}, revendu ${eur(x.ent)}`;
+            col.innerHTML = `<div class="bM"><i class="dep" style="height:${x.dep / mx * 100}%"></i><i class="ent" style="height:${x.ent / mx * 100}%"></i></div><small>${parAn ? "'" + String(k).slice(2) : lib}</small>`;
+            g.append(col);
+          }
+          b.append(g, el('div', 'legM', `<span><i class="dep"></i>dépensé (achats, réparations)</span><span><i class="ent"></i>revendu</span><span class="sub" style="margin:0">max ${eur(mx)}</span>`));
+        }
+        if (M.sansDate.length) b.append(el('div', 'sub', `Sans date (non compté ici) : ${esc(M.sansDate.join(', '))}. Dates d'achat, de vente et de réparation : fiche de chaque entrée.`));
+        out.append(b);
+      }
+      const bc = bloc('Par catégorie', annee === 'tout' ? 'coût net' : 'dépensé en ' + annee);
       for (const c of q.categories) {
-        const its = c.items, n = its.reduce((a, i) => a + (S.coutMatos(i) || 0), 0); if (!its.length) continue;
-        const ns = toutes.filter(s => (s.matos || {})[c.id]).length;
-        const r = el('div', 'itemM'); r.style.cursor = 'default'; r.append(el('span', null, esc(c.nom)), el('small', null, `${its.length} entrée${its.length > 1 ? 's' : ''} · ${eur(n)}` + (ns ? ` · ${eur(n / ns)}/séance` : '')));
+        const its = c.items; if (!its.length) continue;
+        let txt;
+        if (annee === 'tout') { const n = its.reduce((a, i) => a + (S.coutMatos(i) || 0), 0), ns = toutes.filter(s => (s.matos || {})[c.id]).length; txt = `${its.length} entrée${its.length > 1 ? 's' : ''} · ${eur(n)}` + (ns ? ` · ${eur(n / ns)}/séance` : ''); }
+        else {
+          const a0 = new Date(+annee, 0, 1).getTime(), a1 = new Date(+annee + 1, 0, 1).getTime(), dans = t => t != null && t >= a0 && t < a1;
+          const dep = its.reduce((a, i) => a + (dans(dateMs(i.dateAchat)) ? i.achat || 0 : 0) + (i.reparations || []).reduce((b, r) => b + (dans(dateMs(r.date)) ? +r.montant || 0 : 0), 0), 0);
+          const ent = its.reduce((a, i) => a + (dans(dateMs(i.dateVente)) ? i.vente || 0 : 0), 0);
+          if (!dep && !ent) continue;
+          txt = eur(dep) + (ent ? ` · revendu ${eur(ent)}` : '');
+        }
+        const r = el('div', 'itemM'); r.style.cursor = 'default'; r.append(el('span', null, esc(c.nom)), el('small', null, txt));
         bc.append(r);
       }
       out.append(bc);
-      // part des séances avec du matos, par sport ayant des catégories
-      const bs = bloc('Matos renseigné', dansAnTexte());
-      const n = {}; for (const s of toutes) if (dansAn(s) && S.categories(s.sport).length) { const x = n[s.sport] || (n[s.sport] = { t: 0, m: 0 }); x.t++; if (avecMatos(s)) x.m++; }
+      // matos complet : toutes les catégories du sport renseignées ; toucher une barre : liste des séances de ce sport à compléter
+      const bs = bloc('Matos complet', dansAnTexte());
+      bs.append(el('div', 'sub', 'Séances dont toutes les catégories du sport sont renseignées. Toucher un sport : ses séances à compléter.'));
+      const complet = s => S.categories(s.sport).every(c => c.items.some(i => i.id === (s.matos || {})[c.id]));
+      const n = {}; for (const s of toutes) if (dansAn(s) && S.categories(s.sport).length) { const x = n[s.sport] || (n[s.sport] = { t: 0, m: 0 }); x.t++; if (complet(s)) x.m++; }
       for (const [sp, x] of Object.entries(n).sort((a, b) => b[1].t - a[1].t)) {
         const r = el('div', 'barM'); r.innerHTML = `<span class="n">${esc(nomSport(sp))}</span><span class="t"><i style="left:0;width:${x.m / x.t * 100}%;background:${coulSport(sp)}"></i></span><span class="v">${x.m}/${x.t}</span>`;
+        if (x.m < x.t && opts.aCompleter) { r.style.cursor = 'pointer'; r.onclick = () => opts.aCompleter(sp, annee); }
         bs.append(r);
       }
       out.append(bs);
