@@ -39,6 +39,10 @@
   .vuesM button.on { background: var(--ac); color: var(--ac-on); font-weight: 650; }
   #page:not([data-vue="matos"]) #mMatos, #page:not([data-vue="stats"]) #mStats, #page:not([data-vue="regles"]) #mRegles { display: none; }
   /* règles d'affectation */
+  .verifM { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 9px 11px; border-radius: 12px; background: rgba(255,159,10,.12); border: 1px solid rgba(255,159,10,.5); color: #ffd28a; font-size: 13.5px; cursor: pointer; }
+  .verifM span { flex: 1; } .verifM b { color: var(--warn); }
+  .incM { border: 1px solid var(--ln); border-radius: 12px; padding: 8px 10px; margin-top: 10px; }
+  .incM .t { font-size: 14px; } .incM .t small { display: block; color: var(--mu); font-size: 12.5px; }
   .regleM { border: 1px solid var(--ln); border-radius: 12px; padding: 9px 11px; margin-top: 10px; }
   .regleM .si { color: var(--mu); font-size: 13px; margin: 3px 0 5px; }
   .regleM .pied { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--ln); font-size: 12.5px; color: var(--mu); }
@@ -97,7 +101,7 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
   const S = Seances, f = document.getElementById('page');
   f.innerHTML = '<div class="vuesM"><button data-v="matos">Matos</button><button data-v="regles">Règles</button><button data-v="stats">Stats</button></div>' +
     '<div id="mMatos"><div class="sub">Crée tes catégories (ailes, planches, foils, combinaisons…) et rattache-les à un ou plusieurs sports, puis ajoute tes entrées. ' +
-    'Sur une séance, le matos se choisit dans son résumé (Matos ✎).</div><div class="chipsM" id="mSp"></div><div id="mCats"></div>' +
+    'Sur une séance, le matos se choisit dans son résumé (Matos ✎).</div><div id="mVerif"></div><div class="chipsM" id="mSp"></div><div id="mCats"></div>' +
     '<button class="btn" id="mNouvCat" style="width:100%;margin-top:10px">＋ Nouvelle catégorie</button></div><div id="mStats"></div>' +
     '<div id="mRegles"><div class="sub">Une règle pose une liste de matos sur les séances d’un ou plusieurs sports, selon le vent et le matos déjà renseigné. ' +
     'Elle ne s’applique jamais seule : « Appliquer… » montre d’abord les séances concernées. Chaque entrée n’est posée que là où elle était possédée (dates d’achat et de vente).</div>' +
@@ -118,6 +122,7 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
     return el;
   };
   function rendre() {
+    rendreVerif();
     const sp = f.querySelector('#mSp'); sp.innerHTML = '';
     const chip = (id, nom, coul) => {
       const b = document.createElement('button'); b.className = 'chipM' + (id === filtre ? ' on' : '');
@@ -273,6 +278,60 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
     document.body.append(g);
   }
   f.querySelector('#mNouvCat').onclick = () => ficheCat(null);
+  // ---------- vérification : affectations incohérentes ----------
+  // matos utilisé avant sa date d'achat ou après sa date de vente (ex. date renseignée après coup), catégorie qui ne sert plus
+  // au sport de la séance (sport changé après coup), entrée ou catégorie supprimée du quiver
+  const jourS = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const dfrV = x => x.split('-').reverse().join('/');
+  function incoherences() {
+    const Q = S.quiver(), g = new Map();
+    const ajout = (k, titre, sous, cat, s) => { const x = g.get(k) || { titre, sous, cat, l: [] }; x.l.push(s); g.set(k, x); };
+    for (const s of toutes) for (const [c, id] of Object.entries(s.matos || {})) {
+      const cat = Q.categories.find(x => x.id === c), it = cat && cat.items.find(x => x.id === id), j = jourS(s.t0);
+      if (!it) { ajout('orph:' + c + ':' + id, 'Entrée supprimée du matos', cat ? 'catégorie ' + cat.nom : 'catégorie supprimée', c, s); continue; }
+      if (it.dateAchat && j < it.dateAchat) ajout('av:' + id, it.nom, `utilisé avant son achat (${dfrV(it.dateAchat)})`, c, s);
+      else if (it.dateVente && j > it.dateVente) ajout('ap:' + id, it.nom, `utilisé après sa vente (${dfrV(it.dateVente)})`, c, s);
+      if (!S.pourSport(cat, s.sport)) ajout('sp:' + c + ':' + s.sport, it.nom, `catégorie ${cat.nom} non rattachée au sport ${(S.sport(s.sport) || { nom: 'de la séance' }).nom} : invisible sur ces séances`, c, s);
+    }
+    return [...g.values()].map(x => (x.l.sort((a, b) => b.t0 - a.t0), x));
+  }
+  function rendreVerif() {
+    const box = f.querySelector('#mVerif'); box.innerHTML = ''; if (!charge) return;
+    const l = incoherences(), n = new Set(l.flatMap(x => x.l.map(s => s.id))).size; if (!l.length) return;
+    const b = document.createElement('div'); b.className = 'verifM';
+    b.innerHTML = `<span>⚠ <b>${n}</b> séance${n > 1 ? 's' : ''} avec du matos incohérent (dates d’achat ou de vente, sport)</span><span style="flex:none">Voir ›</span>`;
+    b.onclick = ficheVerif; box.append(b);
+  }
+  function ficheVerif() {
+    const g = document.createElement('div'); g.className = 'feuille on'; g.style.zIndex = 60;
+    g.innerHTML = '<div class="in"><h2 style="margin-top:0">Matos incohérent</h2><div class="sub">Séances dont le matos ne colle pas avec les dates d’achat et de vente ou avec le sport. ' +
+      'Toucher une séance l’ouvre ; « Retirer » enlève cette entrée des séances listées (le reste de leur matos est gardé).</div><div id="vListe"></div><button class="btn prim" id="vFerm" style="width:100%;margin-top:14px">Fermer</button></div>';
+    const fermer = () => { g.remove(); rendre(); };
+    const dessiner = () => {
+      const box = g.querySelector('#vListe'); box.innerHTML = '';
+      const l = incoherences(); if (!l.length) { box.innerHTML = '<div class="sub" style="margin-top:12px">Plus rien d’incohérent ✓</div>'; return; }
+      for (const x of l) {
+        const d = document.createElement('div'); d.className = 'incM';
+        const t = document.createElement('div'); t.className = 'catT'; const n = document.createElement('div'); n.className = 't'; n.style.flex = '1';
+        n.textContent = x.titre; const st = document.createElement('small'); st.textContent = x.sous + ` · ${x.l.length} séance${x.l.length > 1 ? 's' : ''}`; n.append(st);
+        t.append(n, bouton('Retirer', 'Retirer cette entrée de ces séances', () => {
+          if (!confirm(`Retirer « ${x.titre} » de ${x.l.length} séance${x.l.length > 1 ? 's' : ''} ?`)) return;
+          for (const s of x.l) { const m = Object.assign({}, s.matos); delete m[x.cat]; const v = Object.keys(m).length ? m : null; S.modifier(s.id, { matos: v }); s.matos = v; }
+          dessiner();
+        }, 'mini'));
+        d.append(t);
+        for (const s of x.l) {
+          const a = document.createElement('a'); a.className = 'dernM'; a.href = 'seance.html?id=' + encodeURIComponent(s.id);
+          a.textContent = new Date(s.t0).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }) + ' · ' + (S.sport(s.sport) || { nom: 'sans sport' }).nom + (s.lieu ? ' · ' + s.lieu : '');
+          const h = document.createElement('small'); h.textContent = S.duree(s.duree); a.append(h); d.append(a);
+        }
+        box.append(d);
+      }
+    };
+    dessiner();
+    g.querySelector('#vFerm').onclick = fermer; g.onclick = e => { if (e.target === g) fermer(); };
+    document.body.append(g);
+  }
   // Stats → Matos complet : Séances, vue Liste, filtrée sur ce sport, l'année choisie et le matos incomplet
   function aCompleter(sp, an) {
     const r = S.pref('recap', {});
@@ -309,7 +368,7 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
       d.innerHTML = `<div class="catT"><b>${esc(r.nom)}</b></div><div class="si">${esc(R.conditions(r))}</div><div>${R.noms(r.alors).map(n => `<span class="puce">${esc(n)}</span>`).join('')}</div>` +
         `<div class="pied"><span>${c.length} séance${c.length > 1 ? 's' : ''} concernée${c.length > 1 ? 's' : ''}` + (nA || nD ? ` · ${nA} à compléter` + (nD ? ` · ${nD} différente${nD > 1 ? 's' : ''}` : '') : (c.length ? ' · à jour ✓' : '')) + '</span></div>';
       d.querySelector('.catT').append(bouton('✎', 'Modifier la règle', () => ficheRegle(r), 'mini'));
-      const ap = bouton('Appliquer…', 'Voir les séances avant d’appliquer', () => appliquerRegle(r), 'mini'); ap.disabled = !(nA || nD); if (ap.disabled) ap.style.opacity = .5;
+      const ap = bouton(nA || nD ? 'Appliquer…' : 'Séances…', nA || nD ? 'Voir les séances avant d’appliquer' : 'Voir les séances de la règle', () => appliquerRegle(r), 'mini'); ap.disabled = !c.length; if (ap.disabled) ap.style.opacity = .5;
       d.querySelector('.pied').append(ap); box.append(d);
     }
   }
@@ -369,6 +428,7 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
     const c = concernees(r), Q = S.quiver(), nomI = (cat, i) => ((Q.categories.find(x => x.id === cat) || { items: [] }).items.find(x => x.id === i) || { nom: '?' }).nom;
     const aComp = c.filter(x => Object.keys(x.e.ajouts).length && !Object.keys(x.e.diffs).length).sort((a, b) => b.s.t0 - a.s.t0);
     const diff = c.filter(x => Object.keys(x.e.diffs).length).sort((a, b) => b.s.t0 - a.s.t0);
+    const ajour = c.filter(x => !Object.keys(x.e.ajouts).length && !Object.keys(x.e.diffs).length).sort((a, b) => b.s.t0 - a.s.t0);
     const coche = new Set(aComp.map(x => x.s.id)); let ecraser = false;
     const g = document.createElement('div'); g.className = 'feuille on'; g.style.zIndex = 60;
     g.innerHTML = `<div class="in"><h2 style="margin-top:0"></h2><div class="sub" id="aSous"></div><div id="aListe"></div>` +
@@ -404,8 +464,18 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
     };
     // séances cochées qui changent vraiment (au matos différent, en « compléter » : seulement s'il manque quelque chose)
     const aEcrire = () => c.filter(x => coche.has(x.s.id) && (Object.keys(x.e.ajouts).length || (ecraser && Object.keys(x.e.diffs).length)));
-    const maj = () => { const n = aEcrire().length; q('#aOk').textContent = n ? `Appliquer à ${n} séance${n > 1 ? 's' : ''}` : 'Rien à appliquer'; q('#aOk').disabled = !n; };
-    const dessiner = () => { q('#aListe').innerHTML = ''; groupe('À compléter', aComp, false); groupe('Matos déjà différent', diff, true); maj(); };
+    const maj = () => { const n = aEcrire().length; q('#aOk').textContent = n ? `Appliquer à ${n} séance${n > 1 ? 's' : ''}` : 'Rien à appliquer'; q('#aOk').disabled = !n; q('#aOk').style.display = aComp.length || diff.length ? '' : 'none'; };
+    // séances déjà à jour : simple liste, chaque ligne ouvre la séance
+    const dejaAJour = () => {
+      if (!ajour.length) return;
+      const t = document.createElement('div'); t.className = 'groupeR'; t.innerHTML = `<span>Déjà à jour · ${ajour.length}</span>`; q('#aListe').append(t);
+      for (const { s } of ajour) {
+        const sp = S.sport(s.sport), a = document.createElement('a'); a.className = 'dernM'; a.href = 'seance.html?id=' + encodeURIComponent(s.id);
+        a.textContent = new Date(s.t0).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }) + ' · ' + (sp ? sp.nom : 'sans sport') + (s.lieu ? ' · ' + s.lieu : '');
+        const h = document.createElement('small'); h.textContent = S.duree(s.duree); a.append(h); q('#aListe').append(a);
+      }
+    };
+    const dessiner = () => { q('#aListe').innerHTML = ''; groupe('À compléter', aComp, false); groupe('Matos déjà différent', diff, true); dejaAJour(); maj(); };
     dessiner();
     q('#aAnn').onclick = fermer; g.onclick = e => { if (e.target === g) fermer(); };
     q('#aOk').onclick = () => {

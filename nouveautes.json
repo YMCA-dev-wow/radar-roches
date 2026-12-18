@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 108,
+      "date": "2026-12-18",
+      "titre": "Vérification du matos",
+      "points": [
+        "Mon matos signale les séances au matos incohérent : utilisé avant son achat ou après sa vente, catégorie non rattachée au sport, entrée supprimée. Chaque séance s'ouvre d'un toucher, « Retirer » enlève l'entrée en un geste.",
+        "Règles : « Séances… » liste aussi les séances déjà à jour, pour retrouver où la règle a été appliquée.",
+        "Correction : Mon matos (règles, stats, usages) prend maintenant en compte les séances enregistrées par le radar."
+      ]
+    },
+    {
       "id": 107,
       "date": "2026-12-18",
       "titre": "Règles d'affectation du matos",
