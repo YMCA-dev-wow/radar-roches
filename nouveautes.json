@@ -2,6 +2,29 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 113,
+      "date": "2026-12-20",
+      "titre": "Les nouveautés de mi-décembre",
+      "couvre": [104, 112],
+      "montre": true,
+      "points": [
+        "Résumé de séance : carte de la trace colorée selon la vitesse, chiffres clés (dont la part du temps en déplacement), commentaire, matos, vitesses, sauts et conditions sur un seul écran.",
+        "Mon matos : filtres par matos dans la liste et le calendrier, dépenses par année, règles pour renseigner le matos de nombreuses séances d'un coup, et vérification des incohérences (matos utilisé avant son achat…).",
+        "Montre Saint-Malo (FR255 et Fenix 8) : moins de fausses roches sur le sable, et « Pas de releve ici » là où le fond n'est pas relevé (ex. la Rance en amont). À retélécharger depuis Plus → Carte et téléchargements, puis à recopier sur la montre.",
+        "Et diverses corrections et améliorations d'affichage."
+      ]
+    },
+    {
+      "id": 112,
+      "date": "2026-12-20",
+      "titre": "Montre Saint-Malo et îles",
+      "montre": true,
+      "points": [
+        "Appli montre Saint-Malo (FR255 et Fenix 8) : moins de fausses roches sur les plages et bancs de sable, et « Pas de releve ici » (accueil, radar) là où le fond n'est pas relevé, au lieu d'un écran vide. À retélécharger puis recopier sur la montre.",
+        "Les îles (Cézembre, les Hébihens…) apparaissent sur les cartes simplifiées des séances."
+      ]
+    },
+    {
       "id": 111,
       "date": "2026-12-19",
       "titre": "Matos selon les dates et clavier",
