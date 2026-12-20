@@ -47,6 +47,7 @@
   html.appli .menuS > .in { padding-bottom: 80px; }
   .menuS button { width: 100%; justify-content: flex-start; margin-bottom: 6px; background: var(--bg); }
   .menuS button small { display: block; color: var(--mu); font-size: 12px; }
+  .osmC { position: absolute; right: 8px; bottom: 2px; font-size: 9px; color: var(--mu); opacity: .8; pointer-events: none; }
 </style>
 </head>
 <body data-onglet="seances">
@@ -73,7 +74,7 @@ const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const V = ms => { const v = S.vit(ms); return `${v.n}<u>${v.u}</u>`; };
 const cellule = (b, l) => `<div><b>${b}</b><small>${l}</small></div>`;
 const fr1 = x => (Math.round(x * 10) / 10).toString().replace('.', ',');
-let s = null, COTE = [], pts = null, ch = null, bilans = [], meteo = null;
+let s = null, COTE = [], osm = false, pts = null, ch = null, bilans = [], meteo = null;
 
 // ---------- carte fixe : trait de côte + trace colorée par la vitesse (image, ne défile pas) ----------
 const COUL = ['#2f7fa3', '#5ee6d6', '#ffd60a', '#ff9f0a'];
@@ -141,7 +142,7 @@ function rendre() {
   const cats = S.categories(s.sport), m = s.matos || {};
   const chipsM = cats.map(c => { const it = c.items.find(i => i.id === m[c.id]); return it ? `<span class="chipM" data-z="matos">${esc(it.nom)}</span>` : `<span class="chipM manque" data-z="matos">＋ ${esc(c.nom)}</span>`; }).join('');
   const sautsT = sautsB.slice().sort((a, b) => a.t - b.t), hmx = Math.max(0.1, ...sautsT.map(x => x.h || 0)), volMax = sautsT.length ? Math.max(...sautsT.map(x => x.vol || 0)) : 0;
-  let h = `<div class="carteR" id="carte">${carteSVG()}${ventTxt ? `<span class="pil vent">${ventTxt}</span>` : ''}${pts && ch && !man ? '<span class="pil leg"><i></i>vitesse</span>' : ''}<span class="pil aller">Carte et rejeu ›</span></div>`;
+  let h = `<div class="carteR" id="carte">${carteSVG()}${ventTxt ? `<span class="pil vent">${ventTxt}</span>` : ''}${pts && ch && !man ? '<span class="pil leg"><i></i>vitesse</span>' : ''}<span class="pil aller">Carte et rejeu ›</span>${osm ? '<span class="osmC">© OpenStreetMap</span>' : ''}</div>`;
   h += `<div class="bloc"><div class="grille">${cles.map(([b, l]) => cellule(b, l)).join('')}</div></div>`;
   h += `<div class="bloc"><div class="titreB">Commentaire <button data-z="commentaire" title="Modifier">✎</button></div>` +
     (s.commentaire ? `<div class="com" data-z="commentaire">${esc(s.commentaire)}</div>` : '<div class="vide" data-z="commentaire">Ajouter un commentaire…</div>') + '</div>';
@@ -185,6 +186,12 @@ $('bMenu').onclick = () => {
   try { bilans = (await Promise.all(s.sources.map(x => S.cacheLire('bilan:' + x).catch(() => null)))).filter(Boolean); } catch {}
   try { COTE = (await S.cote()).map(l => { const la = l.map(p => p[0]), lo = l.map(p => p[1]); return { l, b: [Math.min(...la), Math.min(...lo), Math.max(...la), Math.max(...lo)] }; }); } catch {}
   rendre();
+  // rivages OpenStreetMap là où il n'y a pas de relevé lidar (Rance en amont, lacs…) : une fois, puis en cache
+  S.coteOSM(s).then(l => {
+    if (!l.length) return; osm = true;
+    for (const x of l) { const la = x.map(p => p[0]), lo = x.map(p => p[1]); COTE.push({ l: x, b: [Math.min(...la), Math.min(...lo), Math.max(...la), Math.max(...lo)] }); }
+    rendre();
+  }).catch(() => {});
   // trace complète : vitesses (couleur de la carte, courbe) et moyenne en déplacement
   if (s.manuel) return;
   try {

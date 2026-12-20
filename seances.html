@@ -205,6 +205,16 @@ const debutSemaine = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.
 
 // ---------- vignette : trait de côte et trace dans un carré, proportions gardées ----------
 let COTE = []; // [{ l: [[lat, lon]…], b: [lat0, lon0, lat1, lon1] }]
+// rivages OpenStreetMap des séances hors lidar (S.coteOSM) : demandés à l'affichage de la vignette, puis vignettes redessinées
+const OSM = new Map();
+function chargerOSM(s) {
+  OSM.set(s.id, []);
+  S.coteOSM(s).then(l => {
+    if (!l.length) return;
+    OSM.set(s.id, l.map(x => { const la = x.map(p => p[0]), lo = x.map(p => p[1]); return { l: x, b: [Math.min(...la), Math.min(...lo), Math.max(...la), Math.max(...lo)] }; }));
+    document.querySelectorAll('[data-vign="' + CSS.escape(s.id) + '"]').forEach(v => { const n = document.createElement('div'); n.innerHTML = vignette(s, +v.dataset.t); v.replaceWith(n.firstChild); });
+  }).catch(() => {});
+}
 function vignette(s, taille = 76) {
   const pts = s.trace || [];
   if (pts.length < 2) return `<svg class="vign" viewBox="0 0 76 76"></svg>`;
@@ -216,9 +226,10 @@ function vignette(s, taille = 76) {
   const vx0 = x0 - ox / r, vx1 = vx0 + 76 / r, vy0 = y0 - oy / r, vy1 = vy0 + 76 / r; // carré en (lon·k, −lat)
   const la0 = -vy1, la1 = -vy0, lo0 = vx0 / k, lo1 = vx1 / k;
   let dc = '';
-  for (const c of COTE) if (c.b[0] <= la1 && c.b[2] >= la0 && c.b[1] <= lo1 && c.b[3] >= lo0) dc += c.l.map((p, i) => (i ? 'L' : 'M') + X(p) + ' ' + Y(p)).join('');
+  for (const c of COTE.concat(OSM.get(s.id) || [])) if (c.b[0] <= la1 && c.b[2] >= la0 && c.b[1] <= lo1 && c.b[3] >= lo0) dc += c.l.map((p, i) => (i ? 'L' : 'M') + X(p) + ' ' + Y(p)).join('');
+  if (!OSM.has(s.id)) chargerOSM(s);
   const d = (s.traces || [pts]).map(tr => tr.map((p, i) => (i ? 'L' : 'M') + X(p) + ' ' + Y(p)).join('')).join('');
-  return `<svg class="vign" style="width:${taille}px;height:${taille}px" viewBox="0 0 76 76">${dc ? `<path d="${dc}" fill="none" stroke="#7fa6b0" stroke-width="1" stroke-linejoin="round"/>` : ''}<path d="${d}" fill="none" stroke="var(--ac)" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  return `<svg class="vign" data-vign="${String(s.id).replace(/"/g, '&quot;')}" data-t="${taille}" style="width:${taille}px;height:${taille}px" viewBox="0 0 76 76">${dc ? `<path d="${dc}" fill="none" stroke="#7fa6b0" stroke-width="1" stroke-linejoin="round"/>` : ''}<path d="${d}" fill="none" stroke="var(--ac)" stroke-width="2" stroke-linejoin="round"/></svg>`;
 }
 function carteSeance(s, petite = false) {
   const el = document.createElement('div'); el.className = 'carteS';

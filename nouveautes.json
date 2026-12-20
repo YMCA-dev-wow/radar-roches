@@ -2,6 +2,14 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 114,
+      "date": "2026-12-20",
+      "titre": "Rivages hors relevé",
+      "points": [
+        "Séances hors des zones relevées (Rance en amont, lacs comme Annecy, autres régions) : les rivages OpenStreetMap s'affichent sur la carte du résumé et les vignettes de la liste. Ils sont récupérés à la première ouverture (réseau nécessaire), puis gardés hors ligne."
+      ]
+    },
+    {
       "id": 113,
       "date": "2026-12-20",
       "titre": "Les nouveautés de mi-décembre",

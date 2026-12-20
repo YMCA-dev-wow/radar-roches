@@ -190,6 +190,70 @@ const Seances = (() => {
   // ---------- trait de côte (donnees/cote.json, tiré du relief : outils/trait_cote.py) ----------
   let coteP = null;
   const cote = () => coteP || (coteP = fetch('donnees/cote.json').then(r => r.json()).then(j => Object.values(j.zones).flat()).catch(() => []));
+  // Hors relevé lidar (Rance en amont, lacs, autres régions) : rivages OpenStreetMap autour de la trace, demandés une fois
+  // par séance (Overpass, une requête à la fois) et gardés en cache ; segments situés dans une case lidar écartés.
+  // Cases de 0,01° : « lidar » = case contenant un point de cote.json.
+  const CASE = 100, cle = (la, lo) => Math.floor(la * CASE) + ':' + Math.floor(lo * CASE);
+  let casesP = null;
+  const casesLidar = () => casesP || (casesP = cote().then(l => { const c = new Set(); for (const x of l) for (const p of x) c.add(cle(p[0], p[1])); return c; }));
+  // la séance a-t-elle besoin d'OSM : au moins 1 point sur 5 de la trace à plus de 2 cases d'une case lidar
+  async function besoinOSM(s) {
+    const tr = s.trace || []; if (tr.length < 2) return false;
+    const C = await casesLidar(), pas = Math.max(1, Math.floor(tr.length / 60)); let n = 0, loin = 0;
+    for (let i = 0; i < tr.length; i += pas) {
+      n++; const a = Math.floor(tr[i][0] * CASE), b = Math.floor(tr[i][1] * CASE); let proche = false;
+      for (let di = -2; di <= 2 && !proche; di++) for (let dj = -2; dj <= 2 && !proche; dj++) if (C.has((a + di) + ':' + (b + dj))) proche = true;
+      if (!proche) loin++;
+    }
+    return loin * 5 >= n;
+  }
+  let fileOSM = Promise.resolve(), osmBloque = false;
+  // polylignes [[lat, lon]…] OSM pour la séance (vide si inutile, hors ligne ou refusé)
+  async function coteOSM(s) {
+    const k = 'osm1:' + s.id, c = await cacheLire(k); if (c) return c.l;
+    if (osmBloque || !(await besoinOSM(s))) return [];
+    const tr = s.trace, la = tr.map(p => p[0]), lo = tr.map(p => p[1]), m = 0.012;
+    const b = [Math.min(...la) - m, Math.min(...lo) - m, Math.max(...la) + m, Math.max(...lo) + m];
+    if (b[2] - b[0] > 0.6 || b[3] - b[1] > 0.8) return [];
+    const bb = b.map(x => x.toFixed(4)).join(',');
+    const q = `[out:json][timeout:25];(way["natural"="coastline"](${bb});way["natural"="water"](${bb});relation["natural"="water"](${bb});way["waterway"="riverbank"](${bb});relation["waterway"="riverbank"](${bb}););out geom(${bb});`;
+    const tache = fileOSM.then(async () => {
+      if (osmBloque) return null;
+      const ab = new AbortController(), minu = setTimeout(() => ab.abort(), 60000);   // serveur public parfois lent
+      const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ab.signal }).finally(() => clearTimeout(minu));
+      if (r.status === 429 || r.status >= 500) { osmBloque = true; return null; }
+      return r.ok ? r.json() : null;
+    }).catch(() => null);
+    fileOSM = tache.then(() => new Promise(ok => setTimeout(ok, 1000)));
+    const j = await tache; if (!j) return [];
+    const C = await casesLidar(), lignes = [];
+    // garde une ligne assez longue (côte : 150 m ; plans d'eau : 600 m, écarte mares, bassins et fossés), points espacés d'au moins 8 m
+    let lmin = 150;
+    const garder = l => {
+      let L = 0, out = [l[0]];
+      for (let i = 1; i < l.length; i++) {
+        const d = Math.hypot((l[i][1] - l[i - 1][1]) * 111320 * Math.cos(l[i][0] * Math.PI / 180), (l[i][0] - l[i - 1][0]) * 110540); L += d;
+        const q = out[out.length - 1];
+        if (i === l.length - 1 || Math.hypot((l[i][1] - q[1]) * 74000, (l[i][0] - q[0]) * 110540) >= 8) out.push(l[i]);
+      }
+      if (L >= lmin) lignes.push(out);
+    };
+    const ajouter = g => {   // coupe la ligne aux points situés dans une case lidar
+      let cour = [];
+      for (const p of g || []) {
+        if (!p || C.has(cle(p.lat, p.lon))) { if (cour.length > 1) garder(cour); cour = []; }   // null : point hors du cadre demandé
+        else cour.push([+p.lat.toFixed(5), +p.lon.toFixed(5)]);
+      }
+      if (cour.length > 1) garder(cour);
+    };
+    for (const e of j.elements || []) {
+      lmin = e.tags && e.tags.natural === 'coastline' ? 150 : 600;
+      if (e.geometry) ajouter(e.geometry);
+      for (const mb of e.members || []) ajouter(mb.geometry);
+    }
+    cacheEcrire(k, { l: lignes });
+    return lignes;
+  }
 
   // ---------- séances ----------
   // liste(progres) : séances triées de la plus récente à la plus ancienne ; progres(fait, total) pendant le calcul des résumés
@@ -301,5 +365,5 @@ const Seances = (() => {
 
   return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, vit, dist, duree, fr, sports, setSports, sport, SPORTS_DEFAUT, PALETTE,
     nid, quiver, setQuiver, categories, pourSport, coutMatos, fusionnerMatos, matosDe, matosTexte,
-    liste, seance, contenu, nomSource, cote, ajouterFichier, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
+    liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
 })();
