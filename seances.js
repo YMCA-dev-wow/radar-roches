@@ -207,23 +207,32 @@ const Seances = (() => {
     }
     return loin * 5 >= n;
   }
-  let fileOSM = Promise.resolve(), osmBloque = false;
+  // serveurs Overpass essayés dans l'ordre ; un serveur saturé ou muet est écarté 2 min (pas toute la session)
+  const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+  const ecarte = {};
+  let fileOSM = Promise.resolve();
+  async function overpass(q) {
+    for (const u of OVERPASS) {
+      if (ecarte[u] > Date.now()) continue;
+      try {
+        const ab = new AbortController(), minu = setTimeout(() => ab.abort(), 90000);   // serveurs publics parfois lents
+        const r = await fetch(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ab.signal }).finally(() => clearTimeout(minu));
+        if (r.ok) { const j = JSON.parse(await r.text()); if (Array.isArray(j.elements) && !j.remark) return j; }
+      } catch { /* réseau, délai, réponse illisible : serveur suivant */ }
+      ecarte[u] = Date.now() + 120000;
+    }
+    return null;
+  }
   // polylignes [[lat, lon]…] OSM pour la séance (vide si inutile, hors ligne ou refusé)
   async function coteOSM(s) {
     const k = 'osm1:' + s.id, c = await cacheLire(k); if (c) return c.l;
-    if (osmBloque || !(await besoinOSM(s))) return [];
+    if (!(await besoinOSM(s))) return [];
     const tr = s.trace, la = tr.map(p => p[0]), lo = tr.map(p => p[1]), m = 0.012;
     const b = [Math.min(...la) - m, Math.min(...lo) - m, Math.max(...la) + m, Math.max(...lo) + m];
     if (b[2] - b[0] > 0.6 || b[3] - b[1] > 0.8) return [];
     const bb = b.map(x => x.toFixed(4)).join(',');
     const q = `[out:json][timeout:25];(way["natural"="coastline"](${bb});way["natural"="water"](${bb});relation["natural"="water"](${bb});way["waterway"="riverbank"](${bb});relation["waterway"="riverbank"](${bb}););out geom(${bb});`;
-    const tache = fileOSM.then(async () => {
-      if (osmBloque) return null;
-      const ab = new AbortController(), minu = setTimeout(() => ab.abort(), 60000);   // serveur public parfois lent
-      const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ab.signal }).finally(() => clearTimeout(minu));
-      if (r.status === 429 || r.status >= 500) { osmBloque = true; return null; }
-      return r.ok ? r.json() : null;
-    }).catch(() => null);
+    const tache = fileOSM.then(() => overpass(q)).catch(() => null);
     fileOSM = tache.then(() => new Promise(ok => setTimeout(ok, 1000)));
     const j = await tache; if (!j) return [];
     const C = await casesLidar(), lignes = [];

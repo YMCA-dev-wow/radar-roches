@@ -6,7 +6,8 @@
       "date": "2026-12-20",
       "titre": "Rivages hors relevé",
       "points": [
-        "Séances hors des zones relevées (Rance en amont, lacs comme Annecy, autres régions) : les rivages OpenStreetMap s'affichent sur la carte du résumé et les vignettes de la liste. Ils sont récupérés à la première ouverture (réseau nécessaire), puis gardés hors ligne."
+        "Séances hors des zones relevées (Rance en amont, lacs comme Annecy, autres régions) : les rivages OpenStreetMap s'affichent sur la carte du résumé et les vignettes de la liste. Ils sont récupérés à la première ouverture (réseau nécessaire), puis gardés hors ligne.",
+        "Si le serveur OpenStreetMap est saturé, l'appli essaie des serveurs de secours au lieu d'abandonner."
       ]
     },
     {
