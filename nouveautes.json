@@ -2,6 +2,17 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 116,
+      "date": "2026-12-22",
+      "titre": "Séances Garmin et résumé personnalisable",
+      "points": [
+        "Séances Garmin (version développement) : Plus → Séances Garmin récupère les séances de la montre depuis Garmin Connect, sans câble ni ordinateur, avec une clé personnelle à créer sur le site de Garmin.",
+        "Résumé de séance personnalisable : blocs affichés et leur ordre au choix (⇅ Personnaliser ce résumé, en bas du résumé). La météo revient comme bloc facultatif, avec la température de l'air.",
+        "« Vent pendant la séance » devient « Vent et manœuvres » : vent, meilleure VMG et son cap pour chaque amure, allures, jibes et tacks sur la même page.",
+        "Correction : la meilleure VMG se mesure en ligne droite ; l'élan d'un virage la gonflait, surtout au portant."
+      ]
+    },
+    {
       "id": 115,
       "date": "2026-12-22",
       "titre": "Jibes, tacks et séances de montre",

@@ -188,6 +188,7 @@
   .repart i { display: block; height: 10px; border-radius: 0 4px 4px 0; background: var(--accent); min-width: 2px; }
   .repart b { color: var(--text); text-align: right; font-weight: 500; }
 
+  .capsV { display: grid; grid-template-columns: 58px 1fr 1fr; align-items: center; gap: 6px 8px; margin-bottom: 8px; } .capsV > small, .capsV div small { color: var(--muted); font-size: 11.5px; line-height: 1.35; } .capsV b { font-size: 18px; display: block; } .capsV b u { text-decoration: none; font-size: 11px; font-weight: 400; margin-left: 2px; color: var(--muted); } .capsV > span { font-size: 13px; }
 </style>
 </head>
 <body data-onglet="seances">
@@ -251,13 +252,15 @@
   <div class="sub" id="info" style="margin-top:10px">Charge une séance pour rejouer les alertes du radar.</div>
 </section>
 <section class="page" id="pVent">
-  <h2 style="display:flex;align-items:center;gap:6px">Vent pendant la séance <span class="srcV" id="vSrc" style="margin-left:auto"></span></h2>
+  <h2 style="display:flex;align-items:center;gap:6px">Vent et manœuvres <span class="srcV" id="vSrc" style="margin-left:auto"></span></h2>
   <div class="sub" id="vPortion"></div>
   <div class="grilleR" id="vGrille"></div>
-  <h2>VMG <span class="sub" id="vVmgNote" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h2>
+  <h2>Meilleure VMG et son cap <span class="sub" id="vVmgNote" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h2>
+  <div class="capsV" id="vCaps"></div>
   <div class="grilleR" id="vVmg"></div>
   <h2>Allures</h2>
   <div class="barreAll" id="vBarre"></div><div class="ligneK" id="vK"></div>
+  <div id="vMan"></div>
   <div style="display:flex;gap:8px;margin-top:14px"><button class="primary" id="vModif" style="flex:1">✎ Modifier le vent</button><button id="vArome">Revenir à AROME</button></div>
   <div class="sub" id="vNote" style="margin-top:10px"></div>
 </section>
@@ -1627,10 +1630,17 @@ function remplirVent() {
     [`${Vent.cardinal(r.deb.dir)} → ${Vent.cardinal(r.fin.dir)}`, `${Math.round(r.deb.dir)}° → ${Math.round(r.fin.dir)}°`]].map(([x, l]) => `<div><b>${x}</b><small>${l}</small></div>`).join('');
   const ang = x => x == null ? '–' : Math.round(x) + '°';
   const BM = manVent ? Manoeuvres.bilan(manVent.filter(m => m.t >= a && m.t <= b), Seances.seuilMan(seanceCourante && seanceCourante.sport)) : null;
-  const manCases = BM ? [[`${BM.jibe.ok}<u>/ ${BM.jibe.n}</u>`, 'jibes réussis'], [`${BM.tack.ok}<u>/ ${BM.tack.n}</u>`, 'tacks réussis']] : [];
-  $('vVmg').innerHTML = [[A.bestUp ? V(A.bestUp) : '–', 'meilleure VMG au près (10 s)'], [A.bestDown ? V(A.bestDown) : '–', 'meilleure VMG au portant (10 s)'], [A.vmgPres ? V(A.vmgPres) : '–', 'VMG moyenne au près'],
-    [ang(A.angTribord), 'angle au vent au près, tribord amures'], [ang(A.angBabord), 'angle au vent au près, bâbord amures'], ...manCases]
+  // jibes et tacks de la portion : réussite, vitesse gardée, réussite selon l'amure de départ
+  const C2 = (b, l) => `<div><b>${b}</b><small>${l}</small></div>`, sM = Seances.seuilMan(seanceCourante && seanceCourante.sport);
+  const cote = (x, nom) => ['babord', 'tribord'].map(k => { const l = x.l.filter(m => m.amure === k); return l.length ? C2(`${l.filter(m => m.vmin >= sM).length}<u>/ ${l.length}</u>`, `${nom}, départ ${k === 'babord' ? 'bâbord' : 'tribord'}`) : ''; }).join('');
+  const lig = (x, nom) => C2(`${x.ok}<u>/ ${x.n}</u>`, nom + ' réussis') + (x.ok ? C2(V(x.garde), 'gardés en moyenne, ' + nom) : '') + cote(x, nom);
+  $('vMan').innerHTML = !BM ? '' : `<h2 style="display:flex;align-items:center">Jibes et tacks${seanceCourante && manVent.length ? `<a href="manoeuvres.html?seance=${encodeURIComponent(seanceCourante.id)}" style="margin-left:auto;text-transform:none;letter-spacing:0;font-size:13px;font-weight:400;color:#5ee6d6">Voir la liste ›</a>` : ''}</h2>` +
+    (BM.jibe.n || BM.tack.n || BM.droits.length ? `<div class="grilleR">${lig(BM.jibe, 'jibes')}${lig(BM.tack, 'tacks')}${BM.droits.length ? C2(BM.droits.length, BM.droits.length > 1 ? 'chutes non comptées' : 'chute non comptée') : ''}</div>${Manoeuvres.barres(manVent.filter(m => m.t >= a && m.t <= b), sM)}<div class="sub">Réussi : jamais sous ${fmtVit(sM).replace(',0', '')}.</div>` : '<div class="sub">Aucune manœuvre sur cette portion.</div>');
+  $('vVmg').innerHTML = [[A.vmgPres ? V(A.vmgPres) : '–', 'VMG moyenne au près'],
+    [ang(A.angTribord), 'angle au vent au près, tribord amures'], [ang(A.angBabord), 'angle au vent au près, bâbord amures']]
     .map(([x, l]) => `<div><b>${x}</b><small>${l}</small></div>`).join('');
+  const capC = c => c ? `<div><b>${V(c.vmg)}</b><small>cap ${Math.round(c.cap) % 360}° ${Vent.cardinal(c.cap)}<br>${Math.round(c.twa)}° du vent · ${heure(c.t).slice(0, 5)}</small></div>` : '<div><b>–</b></div>', K = A.caps || { pres: {}, portant: {} };
+  $('vCaps').innerHTML = '<span></span><small>bâbord amures</small><small>tribord amures</small><span>Près</span>' + capC(K.pres.babord) + capC(K.pres.tribord) + '<span>Portant</span>' + capC(K.portant.babord) + capC(K.portant.tribord);
   $('vVmgNote').textContent = ventCourant.source === 'saisi' ? '' : "· d'après la prévision";
   const al = A.allures || [0, 0, 0], C = ['#ff7ab6', '#9be15d', '#5ac8fa'];
   $('vBarre').innerHTML = al.map((x, i) => `<i style="width:${x * 100}%;background:${C[i]}"></i>`).join('');

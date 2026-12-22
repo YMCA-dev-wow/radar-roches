@@ -140,7 +140,7 @@ const Vent = (() => {
 
   // ---------- VMG, allures, manœuvres ----------
   // pts : [{ t, v (m/s), cap }] ; W : vent. Seuls comptent les points en mouvement (plus de 2,5 m/s, ≈ 5 nd).
-  // Allures (angle au vent) : près < 70°, travers 70–110°, portant > 110°. VMG = v·cos(angle) ; meilleure VMG sur 10 s.
+  // Allures (angle au vent) : près < 70°, travers 70–110°, portant > 110°. VMG = v·cos(angle) ; meilleure VMG sur 10 s en ligne droite.
   const MOUV = 2.5, NOMS = ['près', 'travers', 'portant'];
   const allure = twa => twa < 70 ? 0 : twa <= 110 ? 1 : 2;
   function analyse(pts, W) {
@@ -157,15 +157,28 @@ const Vent = (() => {
       const c = allure(twa[i]); temps[c] += dt[i];
       if (c === 0) { sPres += up[i] * dt[i]; tPres += dt[i]; const am = rel[i] > 0 ? angP.tribord : angP.babord; am[0] += twa[i] * dt[i]; am[1] += dt[i]; }
     }
-    // meilleure VMG sur 10 s glissantes (points en mouvement seulement)
-    let bestUp = 0, bestDown = 0;
-    for (let i = 0, j = 0, s = 0, d = 0; i < n; i++) {
-      while (j < n && pts[j].t - pts[i].t <= 10000) { if (mouv[j]) { s += up[j] * dt[j]; d += dt[j]; } j++; }
-      if (pts[Math.min(j, n) - 1].t - pts[i].t >= 9000 && d >= 8) { bestUp = Math.max(bestUp, s / d); bestDown = Math.max(bestDown, -s / d); }
-      if (mouv[i]) { s -= up[i] * dt[i]; d -= dt[i]; }
+    // meilleure VMG sur 10 s tenues en ligne droite, par amure, avec le cap tenu à ce moment-là ; un virage est écarté (cap à
+    // plus de 20° de la moyenne) : jusqu'au 22/12/2026 l'élan d'un jibe comptait comme VMG au portant (10,7 nd au lieu de 7,0)
+    const caps = { pres: { babord: null, tribord: null }, portant: { babord: null, tribord: null } }, ec = (x, y) => Math.abs(((x - y + 540) % 360) - 180);
+    for (let i = 0, j = 0; i < n; i++) {
+      if (j < i) j = i;
+      while (j + 1 < n && pts[j + 1].t - pts[i].t <= 10000) j++;
+      const d = (pts[j].t - pts[i].t) / 1000; if (d < 9 || !mouv[i]) continue;
+      let x = 0, y = 0, ok = true;
+      for (let k = i; k < j; k++) {
+        const e = pts[k + 1].t - pts[k].t; if (!mouv[k] || e > 5000) { ok = false; break; }
+        const c = rad(pts[k].cap), m = pts[k].v * e / 1000; x += m * Math.sin(c); y += m * Math.cos(c);
+      }
+      if (!ok) continue;
+      const cap = (Math.atan2(x, y) * 180 / Math.PI + 360) % 360, v = Math.hypot(x, y) / d;
+      for (let k = i; k <= j; k++) if (ec(pts[k].cap, cap) > 20) { ok = false; break; }
+      if (!ok) continue;
+      const r = ((a(W, (pts[i].t + pts[j].t) / 2).dir - cap + 540) % 360) - 180, g = v * Math.cos(rad(Math.abs(r))), C = g > 0 ? caps.pres : caps.portant, am = r > 0 ? 'tribord' : 'babord';
+      if (!C[am] || Math.abs(g) > C[am].vmg) C[am] = { vmg: Math.abs(g), cap, twa: Math.abs(r), v, t: pts[i].t };
     }
+    const mieux = c => Math.max(c.babord ? c.babord.vmg : 0, c.tribord ? c.tribord.vmg : 0), bestUp = mieux(caps.pres), bestDown = mieux(caps.portant);
     const tot = temps[0] + temps[1] + temps[2];
-    return { bestUp, bestDown, vmgPres: tPres ? sPres / tPres : null, angTribord: angP.tribord[1] > 20 ? angP.tribord[0] / angP.tribord[1] : null,
+    return { bestUp, bestDown, caps, vmgPres: tPres ? sPres / tPres : null, angTribord: angP.tribord[1] > 20 ? angP.tribord[0] / angP.tribord[1] : null,
       angBabord: angP.babord[1] > 20 ? angP.babord[0] / angP.babord[1] : null,
       allures: tot ? temps.map(x => x / tot) : [0, 0, 0], twa, rel };
   }

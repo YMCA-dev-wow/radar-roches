@@ -82,5 +82,12 @@ const Manoeuvres = (() => {
     return { jibe: un('jibe'), tack: un('tack'), droits: l.filter(m => m.type === 'droit') };
   }
 
-  return { VERSION, detecter, deSeance, bilan };
+  // une barre par manœuvre (vitesse la plus basse) ; pointillé : seuil. Couleurs : theme.css, sinon celles du rejeu
+  function barres(man, seuil) {
+    const l = man.filter(m => m.type !== 'droit'); if (!l.length) return '';
+    const mx = Math.max(seuil * 1.5, ...l.map(m => m.vmin)), w = 300 / l.length, y = v => 50 - v / mx * 46, s = y(seuil).toFixed(1);
+    return `<svg style="display:block;width:100%;height:52px;margin:8px 0 4px" viewBox="0 0 300 52" preserveAspectRatio="none">${l.map((m, i) => `<rect x="${(i * w + w * .12).toFixed(1)}" width="${(w * .76).toFixed(1)}" y="${Math.min(47, y(m.vmin)).toFixed(1)}" height="${Math.max(3, 50 - y(m.vmin)).toFixed(1)}" fill="${m.vmin >= seuil ? 'var(--ac, #5ee6d6)' : 'var(--warn, #ff9f0a)'}"/>`).join('')}<line x1="0" x2="300" y1="${s}" y2="${s}" stroke="var(--mu, #7fa7ae)" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/></svg>`;
+  }
+
+  return { VERSION, detecter, deSeance, bilan, barres };
 })();

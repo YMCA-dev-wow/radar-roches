@@ -487,6 +487,16 @@ const Seances = (() => {
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
 
+  // blocs du résumé d'une séance (seance.html) : ordre et affichage choisis dans resume_perso.html, les mêmes pour tous les sports
+  const BLOCS_RESUME = [['cles', 'Chiffres clés', 'durée, distance, vitesse max…'], ['com', 'Commentaire', ''], ['man', 'Jibes et tacks', 'sports à vent'], ['vit', 'Vitesses', 'courbe, 2 s, 100 m, 500 m'],
+    ['fc', 'Fréquence cardiaque', 'si la montre la donne'], ['sauts', 'Sauts', 'nombre, hauteur, plus long vol'], ['radar', 'Radar', 'cailloux évités, contacts possibles'], ['matos', 'Matos', ''], ['meteo', 'Météo', 'vent, rafales, température de l’air']];
+  function blocsResume() {
+    const g = pref('blocs', null), l = (Array.isArray(g) ? g : []).filter(x => BLOCS_RESUME.some(b => b[0] === x.id));
+    for (const b of BLOCS_RESUME) if (!l.some(x => x.id === b[0])) l.push({ id: b[0], on: b[0] !== 'meteo' });   // météo masquée au départ (déjà dans la bulle de la carte)
+    return l.map(x => { const b = BLOCS_RESUME.find(b => b[0] === x.id); return { id: x.id, on: !!x.on, nom: b[1], info: b[2] }; });
+  }
+  const setBlocsResume = l => setPref('blocs', l);
+
   // cache des chiffres du récap de l'année (bilan.js) : clés « bilan:<source> » et « meteo:<séance> » du magasin des résumés
   const cacheLire = k => idbGet('resumes', k).catch(() => null);
   const cacheEcrire = (k, v) => idbPut('resumes', k, v).catch(() => {});
@@ -497,5 +507,5 @@ const Seances = (() => {
 
   return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, vit, dist, duree, fr, sports, setSports, sport, aVent, seuilMan, setSeuilManNd, bornerSeuilMan, proposerVent, SPORTS_DEFAUT, PALETTE,
     nid, quiver, setQuiver, categories, pourSport, coutMatos, fusionnerMatos, matosDe, matosTexte,
-    liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, importer, compte, bilanDe, retenirSport, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
+    liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, importer, dezipper, blocsResume, setBlocsResume, compte, bilanDe, retenirSport, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
 })();

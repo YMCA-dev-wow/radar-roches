@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<script src="diagnostic.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Personnaliser le résumé</title>
+<meta name="theme-color" content="#071318">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="theme.css">
+<script src="nav.js"></script>
+<style>
+  #tete { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 10px 12px 8px; background: var(--bg); }
+  #tete .t b { display: block; font-size: 17px; } #tete .t small { color: var(--mu); font-size: 12px; }
+  .ico { width: 38px; height: 38px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: var(--p2); border: 1px solid var(--ln); color: var(--tx); font-size: 18px; flex: none; text-decoration: none; }
+  #page { padding: 0 12px 96px; max-width: 640px; margin: 0 auto; }
+  .bloc { background: var(--p1); border: 1px solid var(--ln); border-radius: 14px; margin-bottom: 10px; overflow: hidden; }
+  .m { display: flex; align-items: center; gap: 6px; min-height: 54px; padding: 0 12px 0 4px; border-bottom: 1px solid var(--ln); background: var(--p1); } .m:last-child { border-bottom: 0; }
+  .m .n { flex: 1; min-width: 0; font-size: 15px; line-height: 1.25; } .m .n small { display: block; color: var(--mu); font-size: 12px; } .m.off .n { opacity: .55; }
+  .m.tire { position: relative; z-index: 2; background: var(--p2); box-shadow: 0 0 0 1.5px var(--ac), 0 6px 18px rgba(0, 0, 0, .5); border-radius: 10px; }
+  .poig { touch-action: none; background: none; border: 0; color: var(--mu); font-size: 19px; width: 44px; height: 48px; padding: 0; cursor: grab; flex: none; }
+  .sw { position: relative; width: 42px; height: 26px; flex: none; } .sw input { position: absolute; inset: -8px; width: 58px; height: 42px; opacity: 0; margin: 0; cursor: pointer; }
+  .sw i { position: absolute; inset: 0; border-radius: 13px; background: #24414a; pointer-events: none; } .sw i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #8fb3bb; transition: transform .15s; }
+  .sw input:checked + i { background: var(--ac); } .sw input:checked + i::after { transform: translateX(16px); background: #04221f; } .sw input:focus-visible + i { outline: 2px solid var(--tx); outline-offset: 2px; }
+  .mu { color: var(--mu); font-size: 12.5px; } .bt { width: 100%; justify-content: center; padding: 12px; }
+</style>
+</head>
+<body data-onglet="seances">
+<div id="tete"><a class="ico" href="seances.html" id="retour" title="Retour">‹</a><div class="t"><b>Personnaliser le résumé</b><small>S’applique à toutes les séances</small></div></div>
+<div id="page">
+  <div class="bloc"><div class="m"><span class="poig"></span><div class="n">Carte<small>toujours en tête</small></div></div><div id="liste"></div></div>
+  <p class="mu">Glisse ☰ pour changer l’ordre. Un bloc sans donnée ne s’affiche pas, même activé.</p>
+  <button class="bt" id="raz">Revenir à l’ordre d’origine</button>
+</div>
+<script src="seances.js"></script>
+<script>
+'use strict';
+const S = Seances, z = document.getElementById('liste');
+document.getElementById('retour').onclick = e => { if (history.length > 1) { e.preventDefault(); history.back(); } };
+const garder = () => S.setBlocsResume([...z.children].map(e => ({ id: e.dataset.id, on: e.querySelector('input').checked })));
+function rendre() {
+  z.innerHTML = S.blocsResume().map(b => `<div class="m ${b.on ? '' : 'off'}" data-id="${b.id}"><button class="poig" aria-label="Déplacer ${b.nom} (flèches haut et bas)">☰</button><div class="n">${b.nom}<small>${b.info}</small></div><span class="sw"><input type="checkbox" aria-label="Afficher ${b.nom}" ${b.on ? 'checked' : ''}><i></i></span></div>`).join('');
+  for (const e of z.children) {
+    const p = e.querySelector('.poig');
+    e.querySelector('input').onchange = c => { e.classList.toggle('off', !c.target.checked); garder(); };
+    p.onkeydown = k => { const v = k.key === 'ArrowUp' ? e.previousElementSibling : k.key === 'ArrowDown' ? e.nextElementSibling : null; if (!v) return; k.preventDefault(); k.key === 'ArrowUp' ? v.before(e) : v.after(e); p.focus(); garder(); };
+    p.onpointerdown = d => {
+      d.preventDefault(); p.setPointerCapture(d.pointerId); e.classList.add('tire'); if (navigator.vibrate) navigator.vibrate(15);
+      let y0 = d.clientY + scrollY;
+      const bouge = m => {
+        if (m.clientY < 90) scrollBy(0, -8); else if (m.clientY > innerHeight - 110) scrollBy(0, 8);
+        let dy = m.clientY + scrollY - y0;
+        for (let v; (v = e.previousElementSibling) && dy < -v.offsetHeight / 2;) { const h = v.offsetHeight; v.before(e); y0 -= h; dy += h; }
+        for (let v; (v = e.nextElementSibling) && dy > v.offsetHeight / 2;) { const h = v.offsetHeight; v.after(e); y0 += h; dy -= h; }
+        e.style.transform = `translateY(${dy}px)`;
+      };
+      const fin = () => { p.removeEventListener('pointermove', bouge); p.removeEventListener('pointerup', fin); p.removeEventListener('pointercancel', fin); e.classList.remove('tire'); e.style.transform = ''; garder(); };
+      p.addEventListener('pointermove', bouge); p.addEventListener('pointerup', fin); p.addEventListener('pointercancel', fin);
+    };
+  }
+}
+document.getElementById('raz').onclick = () => { S.setBlocsResume(null); rendre(); };
+rendre();
+</script>
+</body>
+</html>

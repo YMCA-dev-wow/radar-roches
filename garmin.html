@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<script src="diagnostic.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Séances Garmin</title>
+<meta name="theme-color" content="#071318">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="theme.css">
+<script src="nav.js"></script>
+<style>
+  #tete { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 10px 12px 8px; background: var(--bg); }
+  #tete .t b { display: block; font-size: 17px; } #tete .t small { color: var(--mu); font-size: 12px; }
+  .ico { width: 38px; height: 38px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: var(--p2); border: 1px solid var(--ln); color: var(--tx); font-size: 18px; flex: none; text-decoration: none; }
+  #page { padding: 0 12px 96px; max-width: 640px; margin: 0 auto; }
+  .bloc { background: var(--p1); border: 1px solid var(--ln); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
+  .titreB { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--mu); margin-bottom: 4px; }
+  .titreB button, .lien { color: var(--ac); text-transform: none; letter-spacing: 0; font-size: 13px; background: none; border: 0; padding: 4px; cursor: pointer; }
+  .li { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 0; border-top: 1px solid var(--ln); } .li:first-of-type { border-top: 0; }
+  .li > div { flex: 1; min-width: 0; } .li small { display: block; color: var(--mu); font-size: 12px; }
+  .li input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--ac); flex: none; }
+  .etape { display: flex; gap: 10px; margin-bottom: 14px; } .etape > b { width: 24px; height: 24px; border-radius: 50%; background: var(--p2); border: 1px solid var(--ln2); display: flex; align-items: center; justify-content: center; font-size: 13px; flex: none; color: var(--ac); }
+  .etape > div { flex: 1; min-width: 0; font-size: 14px; line-height: 1.4; }
+  .bt { display: flex; align-items: center; justify-content: center; width: 100%; background: var(--p2); border: 1px solid var(--ln2); color: var(--tx); border-radius: 12px; padding: 12px; font-size: 14px; font-weight: 600; margin-bottom: 10px; text-decoration: none; cursor: pointer; }
+  .bt.prim { background: var(--ac); color: #04221f; border-color: var(--ac); } .bt.dan { color: var(--dan, #ff6b61); } .bt:disabled { opacity: .45; }
+  .champ { display: flex; gap: 8px; margin-top: 8px; } .champ input { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--ln2); border-radius: 10px; padding: 10px; color: var(--tx); font-size: 15px; } .champ button { flex: none; }
+  .sel { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; } .sel button { flex: 1; border-radius: 10px; padding: 9px 6px; font-size: 13px; background: var(--p2); border: 1px solid var(--ln); color: var(--tx); white-space: nowrap; } .sel button.on { background: var(--ac); color: #04221f; border-color: var(--ac); }
+  .mu { color: var(--mu); font-size: 12.5px; line-height: 1.45; } p { margin: 0 0 10px; }
+  .msg { border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--ln2); background: var(--p1); font-size: 14px; } .msg.att { border-color: var(--warn); } .msg p { margin: 3px 0 0; }
+  .barre { height: 6px; border-radius: 3px; background: var(--p2); overflow: hidden; margin-top: 8px; } .barre i { display: block; height: 100%; background: var(--ac); width: 0; transition: width .2s; }
+  .dates { display: flex; gap: 8px; margin-bottom: 10px; } .dates label { flex: 1; font-size: 12px; color: var(--mu); } .dates input { width: 100%; box-sizing: border-box; background: var(--bg); border: 1px solid var(--ln2); border-radius: 10px; padding: 9px; color: var(--tx); font-size: 14px; }
+</style>
+</head>
+<body data-onglet="plus">
+<div id="tete"><a class="ico" href="plus.html" id="retour" title="Retour">‹</a><div class="t"><b>Séances Garmin</b><small id="sous"></small></div></div>
+<div id="page"></div>
+<script src="traces.js"></script>
+<script src="seances.js"></script>
+<script src="garmin.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), G = Garmin, page = $('page');
+const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pl = (n, a, b) => `${n} ${n > 1 ? b : a}`;
+const jourC = t => new Date(t).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', year: new Date(t).getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined });
+const heure = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+let ecran = null;                       // écran précédent dans la page (‹ y revient avant de quitter)
+$('retour').onclick = e => { if (ecran) { e.preventDefault(); const f = ecran; ecran = null; f(); } else if (history.length > 1) { e.preventDefault(); history.back(); } };
+const montrer = (sous, html, retour = null) => { $('sous').textContent = sous; page.innerHTML = '<div id="msg"></div>' + html; ecran = retour; scrollTo(0, 0); };
+function dire(m, att = true) {
+  const z = $('msg'); if (!z) return; if (!m) { z.innerHTML = ''; return; }
+  z.innerHTML = `<div class="msg ${att ? 'att' : ''}"><b>${esc(m.titre)}</b>${m.texte ? `<p class="mu">${esc(m.texte)}</p>` : ''}${m.cle ? '<button class="lien" id="mCle">Remplacer la clé ›</button>' : ''}</div>`;
+  if (m.cle) $('mCle').onclick = () => ecranCle(true); z.scrollIntoView({ block: 'nearest' });
+}
+
+// ---------- relier ----------
+function ecranCle(remplacer = false) {
+  let duree = G.etat().duree || 365;
+  montrer(remplacer ? 'Remplacer la clé' : 'Relier son compte', `<p>Récupère les séances de la montre depuis Garmin Connect, sans câble ni ordinateur.</p>
+    <div class="bloc" style="padding-top:14px"><div class="etape"><b>1</b><div>Crée ta clé personnelle sur le site Garmin (« Create Key », durée 1 an).
+      <a class="bt" style="margin:8px 0 0;color:var(--ac)" href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener">Ouvrir le site Garmin ↗</a></div></div>
+    <div class="etape"><b>2</b><div>Copie la clé : Garmin ne l’affiche qu’une fois.</div></div>
+    <div class="etape"><b>3</b><div>Colle-la ici.<div class="champ"><input type="password" id="cle" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Clé Garmin" aria-label="Clé Garmin"><button id="coller">Coller</button></div></div></div>
+    <div class="etape" style="margin-bottom:0"><b>4</b><div>Durée choisie sur le site Garmin.<div class="sel" id="duree" style="margin-bottom:0">${[[30, '30 j'], [90, '90 j'], [180, '180 j'], [365, '1 an']].map(([n, t]) => `<button data-n="${n}">${t}</button>`).join('')}</div></div></div></div>
+    <button class="bt prim" id="go" disabled>Relier</button>
+    <p class="mu">La clé reste sur ce téléphone, chiffrée. Elle n’est envoyée qu’à Garmin. Elle est personnelle : ne la partage pas.</p>`, remplacer ? accueil : null);
+  const maj = () => { document.querySelectorAll('#duree button').forEach(b => b.classList.toggle('on', +b.dataset.n === duree)); $('go').disabled = $('cle').value.trim().length < 8; };
+  document.querySelectorAll('#duree button').forEach(b => b.onclick = () => { duree = +b.dataset.n; maj(); });
+  $('cle').oninput = maj; maj();
+  $('coller').onclick = async () => { try { const t = await G.coller(); if (t) $('cle').value = t; else dire({ titre: 'Rien à coller.', texte: 'Copie d’abord la clé sur le site Garmin.' }); } catch {} maj(); };
+  $('go').onclick = async () => {
+    $('go').disabled = true; $('go').textContent = 'Vérification…'; dire(null);
+    try { await G.relier($('cle').value.trim(), duree); $('cle').value = ''; G.etat().dernier ? accueil() : choix(); }
+    catch (e) { $('go').textContent = 'Relier'; maj(); const m = G.message(e); m.cle = false; dire(m); }
+  };
+}
+
+// ---------- choix de la période et des sports ----------
+let periode = 'm', liste = [], sauf = new Set(), aussi = new Set(), du = '', au = '';
+function choix(retour = null) { charger(retour); }
+async function charger(retour) {
+  const P = [['m', '30 jours'], ['a', 'Cette année'], ['t', 'Tout'], ['d', 'Dates…']], an = new Date().getFullYear();
+  if (!du) { du = `${an}-01-01`; au = G.iso(Date.now()); }
+  montrer('Séances à récupérer', `<div class="sel" id="per">${P.map(([k, t]) => `<button data-k="${k}" class="${k === periode ? 'on' : ''}">${t}</button>`).join('')}</div>` +
+    (periode === 'd' ? `<div class="dates"><label>Du<input type="date" id="du" value="${du}"></label><label>Au<input type="date" id="au" value="${au}"></label></div>` : '') + '<div id="corps"><p class="mu">Recherche sur Garmin Connect…</p></div>', retour);
+  document.querySelectorAll('#per button').forEach(b => b.onclick = () => { periode = b.dataset.k; charger(retour); });
+  if (periode === 'd') { $('du').onchange = () => { du = $('du').value; if (du) charger(retour); }; $('au').onchange = () => { au = $('au').value; if (au) charger(retour); }; }
+  const moi = charger.n = (charger.n || 0) + 1, dep = { m: G.iso(Date.now() - 30 * 864e5), a: `${an}-01-01`, t: '2000-01-01', d: du }[periode];
+  try {
+    const l = await G.activites(dep, periode === 'd' ? au : null, n => { if (moi === charger.n && $('corps')) $('corps').innerHTML = `<p class="mu">Recherche sur Garmin Connect… ${pl(n, 'activité', 'activités')}</p>`; });
+    if (moi !== charger.n || !$('corps')) return; liste = l; sauf.clear(); aussi.clear(); rendreChoix(retour);
+  } catch (e) { if (moi === charger.n && $('corps')) { $('corps').innerHTML = '<button class="bt" id="re">Réessayer</button>'; $('re').onclick = () => charger(retour); dire(G.message(e)); } }
+}
+const retenue = a => aussi.has(a.id) || (!a.deja && !sauf.has(a.id) && G.pris(a.g));
+function rendreChoix(retour) {
+  const z = $('corps');
+  if (!liste.length) { z.innerHTML = '<div class="bloc"><b>Aucune activité sur cette période.</b><p class="mu" style="margin:3px 0 0">La montre est-elle synchronisée avec Garmin Connect ?</p></div>' + (retour ? '' : '<button class="bt" id="plusTard">Voir les réglages</button>'); if (!retour) $('plusTard').onclick = accueil; return; }
+  const n = {}; for (const a of liste) n[a.g] = (n[a.g] || 0) + 1;
+  const gs = Object.keys(n).sort((a, b) => G.pris(b) - G.pris(a) || n[b] - n[a]);
+  z.innerHTML = `<div class="bloc"><div class="titreB">Sports trouvés</div>${gs.map(g => `<label class="li"><input type="checkbox" data-g="${esc(g)}" ${G.pris(g) ? 'checked' : ''}><div>${esc(G.nomGroupe(g))}<small>${pl(n[g], 'activité', 'activités')}</small></div></label>`).join('')}</div>
+    <div class="bloc"><div class="titreB">À récupérer <button id="detail">Choisir ›</button></div><p style="margin:0"><b style="font-size:19px" id="nb"></b> <span id="nbT"></span></p><p class="mu" style="margin:0" id="nbD"></p></div>
+    <button class="bt prim" id="go"></button><p class="mu">Le choix des sports est gardé pour les fois suivantes.</p>`;
+  const maj = () => { const k = liste.filter(retenue).length, d = liste.filter(a => a.deja && G.pris(a.g) && !aussi.has(a.id)).length;
+    $('nb').textContent = k; $('nbT').textContent = k > 1 ? 'nouvelles séances' : 'nouvelle séance'; $('nbD').textContent = d ? pl(d, 'déjà dans Radar roches, ignorée', 'déjà dans Radar roches, ignorées') : '';
+    $('go').disabled = !k; $('go').textContent = k ? 'Récupérer ' + pl(k, 'séance', 'séances') : 'Rien à récupérer'; };
+  z.querySelectorAll('[data-g]').forEach(c => c.onchange = () => { const sp = G.etat().sports; sp[c.dataset.g] = c.checked; G.noter({ sports: sp }); maj(); });
+  $('detail').onclick = () => unParUn(retour); $('go').onclick = () => { const sp = G.etat().sports; for (const g of gs) sp[g] = G.pris(g); G.noter({ sports: sp }); lancer(liste.filter(retenue)); };
+  maj();
+}
+function unParUn(retour) {
+  const revenir = () => { montrer('Séances à récupérer', '<div id="corps"></div>', retour); rendreChoix(retour); };
+  const l = liste.filter(a => G.pris(a.g)).sort((a, b) => b.t - a.t);
+  montrer('Choisir les séances', `<div class="bloc">${l.map(a => { const D = Seances.dist(a.dist); return `<label class="li"><input type="checkbox" data-i="${a.id}" ${retenue(a) ? 'checked' : ''}><div>${esc(jourC(a.t))} · ${heure(a.t)}<small>${esc([a.nom || G.nomGroupe(a.g), a.duree ? Seances.duree(a.duree) : '', a.dist ? D.n + ' ' + D.u : '', a.deja ? 'déjà dans l’appli' : ''].filter(Boolean).join(' · '))}</small></div></label>`; }).join('') || '<p class="mu">Coche d’abord au moins un sport.</p>'}</div><button class="bt prim" id="ok">Valider</button>`, revenir);
+  page.querySelectorAll('[data-i]').forEach(c => c.onchange = () => { const a = liste.find(x => x.id === c.dataset.i); sauf.delete(a.id); aussi.delete(a.id); if (c.checked) aussi.add(a.id); else sauf.add(a.id); });
+  $('ok').onclick = revenir;
+}
+
+// ---------- récupération et résultat ----------
+async function lancer(l) {
+  // l : activités choisies, ou null pour les nouvelles des sports retenus
+  montrer('Récupération', '<div class="bloc"><div style="display:flex;justify-content:space-between"><span id="pT">Recherche sur Garmin Connect…</span><span class="mu" id="pN"></span></div><div class="barre"><i id="pB"></i></div></div><p class="mu">Garde cette page ouverte jusqu’à la fin.</p>', () => {});
+  const prog = (f, n) => { if (!$('pT')) return; $('pT').textContent = f < n ? 'Récupération…' : 'Lecture des séances…'; $('pN').textContent = `${f} / ${n}`; $('pB').style.width = 100 * f / n + '%'; };
+  try {
+    const R = l ? await G.recuperer(l, prog) : await G.nouvelles(prog);
+    if (l && !R.erreur && !G.etat().jusqua) G.noter({ jusqua: Date.now() });
+    await accueil(); const b = G.bilan(R);
+    if (R.erreur) dire(G.message(R.erreur, R));
+    else if (!R.total && G.etat().derniereVue) dire({ titre: b.titre, texte: `La montre est-elle synchronisée avec Garmin Connect ? Dernière activité vue : ${jourC(G.etat().derniereVue)}.` }, false);
+    else { dire(b, false); if (R.ajoutes.length) proposerAuto(); }
+  } catch (e) { await accueil(); dire(G.message(e)); }
+}
+// récupération automatique : proposée une fois, après la première réussie
+function proposerAuto() {
+  const E = G.etat(); if (E.auto || E.propose) return; G.noter({ propose: true });
+  const d = document.createElement('div'); d.className = 'msg'; d.innerHTML = '<b>Chercher les nouvelles séances à chaque ouverture ?</b><p class="mu">À l’ouverture des Séances, une fois par jour au plus. Réglable ici.</p><div class="sel" style="margin:8px 0 0"><button class="on">Activer</button><button>Non merci</button></div>';
+  const [oui, non] = d.querySelectorAll('button'); non.onclick = () => d.remove(); oui.onclick = () => { G.noter({ auto: true, essai: Date.now() }); accueil(); }; $('msg').after(d);
+}
+
+// ---------- compte relié ----------
+async function accueil() {
+  if (!await G.relie()) return ecranCle();
+  const E = G.etat(), r = G.joursRestants(), sp = Object.keys(E.sports).filter(g => E.sports[g]).map(G.nomGroupe);
+  montrer('Compte relié', (r != null && r <= 14 ? `<div class="msg att"><b>${r > 0 ? `La clé Garmin expire dans ${pl(r, 'jour', 'jours')}.` : 'La clé Garmin a sans doute expiré.'}</b><p class="mu">Crée-en une nouvelle pour continuer à recevoir tes séances.</p></div>` : '') +
+    `<div class="bloc"><div class="li"><div>Compte relié<small>${E.expire ? 'Clé valable jusqu’au ' + new Date(E.expire).toLocaleDateString('fr-FR') : ''}</small></div><span style="color:#30d158">●</span></div>
+     <div class="li"><div>Dernière récupération<small>${E.dernier ? `${jourC(E.dernier)}, ${heure(E.dernier)} · ${E.dernieres ? pl(E.dernieres, 'séance', 'séances') : 'rien de nouveau'}` : 'jamais'}</small></div></div></div>
+     <button class="bt prim" id="now">${E.dernier ? 'Récupérer maintenant' : 'Choisir les séances'}</button>
+     <div class="bloc"><label class="li"><div>À l’ouverture des Séances<small>Cherche les nouvelles séances, une fois par jour au plus</small></div><input type="checkbox" id="auto" ${E.auto ? 'checked' : ''}></label>
+     <div class="li"><div>Sports et séances plus anciennes<small>${esc([...new Set(sp)].join(', ') || 'sports de glisse')}</small></div><button class="lien" id="anc">Choisir ›</button></div></div>
+     ${E.dernier ? '<a class="bt" href="seances.html">Voir mes séances</a>' : ''}<button class="bt" id="rempl">Remplacer la clé</button><button class="bt dan" id="oubli">Oublier la clé</button>
+     <p class="mu">Les séances déjà récupérées restent dans l’appli. Pour supprimer la clé chez Garmin, passe par leur site.</p>`);
+  $('now').onclick = () => E.dernier ? lancer(null) : choix(accueil);
+  $('auto').onchange = () => G.noter({ auto: $('auto').checked, propose: true });
+  $('anc').onclick = () => choix(accueil); $('rempl').onclick = () => ecranCle(true);
+  $('oubli').onclick = async () => { if (!confirm('Oublier la clé Garmin sur ce téléphone ? Il faudra en coller une nouvelle pour récupérer d’autres séances.')) return; await G.oublier(); ecranCle(); };
+}
+(async () => {
+  if (!await G.dispo()) { montrer('', '<div class="bloc"><b>Disponible dans l’appli Android, version développement.</b></div>'); return; }
+  if (!await G.relie()) return ecranCle();
+  if (location.hash === '#maintenant' && G.etat().dernier) { history.replaceState(null, '', 'garmin.html'); return lancer(null); }
+  accueil();
+})();
+</script>
+</body>
+</html>

@@ -113,6 +113,9 @@
   .annee .mA { cursor: pointer; }
   .ligneOuvrir { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .ligneOuvrir .ouvrir { width: auto; padding: 10px 6px; }
   .tagM { align-self: center; font-size: 11px; padding: 1px 7px; border-radius: 8px; background: #3a3320; color: #f0c674; }
+  .ligneImp { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--bg); margin-bottom: 8px; padding: 12px; } .ligneImp div { flex: 1; } .ligneImp small, .blocG small { display: block; color: var(--mu); font-size: 12px; font-weight: 400; }
+  .blocG { background: var(--p1); border: 1px solid var(--ln2); border-radius: 14px; padding: 10px 12px; margin: 10px 0; font-size: 14px; } .blocG .l1 { display: flex; justify-content: space-between; align-items: center; } .blocG a { color: var(--ac); font-size: 13px; }
+  .fermerG { background: none; border: 0; color: var(--mu); padding: 4px 6px; } .barreG { height: 6px; border-radius: 3px; background: var(--p2); overflow: hidden; margin-top: 8px; } .barreG i { display: block; height: 100%; background: var(--ac); }
 </style>
 </head>
 <body data-onglet="seances">
@@ -127,6 +130,7 @@
 
   <section id="vListe" hidden>
     <div class="ligneOuvrir"><button class="ouvrir" id="bOuvrir" title="Un ou plusieurs fichiers FIT, GPX, .zip Garmin Connect ou journaux">＋ Importer des fichiers</button><button class="ouvrir" id="bManuelle" title="Montre oubliée : durée, parcours dessiné sur la carte">＋ Séance manuelle</button></div>
+    <div id="garminZ"></div>
     <!-- pas de « accept » : Android ne connaît pas .fit et grisait ces fichiers dès qu'un type connu (.zip) était demandé ; tri fait par S.importer -->
     <input type="file" id="fichier" multiple hidden>
     <div class="filtreListe" id="filtreListe" hidden></div>
@@ -187,6 +191,7 @@
 <script src="seances.js"></script>
 <script src="vent.js"></script>
 <script src="manoeuvres.js"></script>
+<script src="garmin.js"></script>
 <script src="fonds.js"></script>
 <script src="annee.js"></script>
 <script>
@@ -309,7 +314,35 @@ function rendreListe() {
     ex.append(b);
   }
 }
-$('bOuvrir').onclick = () => $('fichier').click();
+// Importer : fichiers, et séances Garmin si l'appli les propose (canal développement)
+let garminOk = false;
+Garmin.dispo().then(o => { garminOk = o; if (o) $('bOuvrir').textContent = '＋ Importer'; });
+$('bOuvrir').onclick = () => {
+  if (!garminOk) return $('fichier').click();
+  const f = document.createElement('div'), E = Garmin.etat(); f.className = 'feuille on';
+  f.innerHTML = `<div class="in"><h2 style="margin-top:0">Importer</h2><button class="ligneImp" data-k="g"><span>⌚</span><div>Mes séances Garmin<small>${E.dernier ? 'Dernière récupération : ' + new Date(E.dernier).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' }) : 'depuis Garmin Connect, sans câble'}</small></div>›</button>
+    <button class="ligneImp" data-k="f"><span>📂</span><div>Des fichiers<small>FIT, GPX, .zip Garmin Connect, journaux</small></div>›</button></div>`;
+  f.onclick = async e => { const b = e.target.closest('[data-k]'); if (!b && e.target !== f) return; f.remove(); if (!b) return;
+    if (b.dataset.k === 'f') $('fichier').click(); else if (E.dernier && await Garmin.relie()) garminNouvelles(); else location.href = 'garmin.html'; };
+  document.body.append(f);
+};
+// récupération des nouvelles séances, sans quitter la liste ; auto : silencieuse s'il n'y a rien de nouveau ou pas de réseau
+async function garminNouvelles(auto = false) {
+  const z = $('garminZ'), bl = h => { z.innerHTML = `<div class="blocG">${h}</div>`; const x = z.querySelector('.fermerG'); if (x) x.onclick = () => { z.innerHTML = ''; }; };
+  const fin = m => bl(`<div class="l1"><b></b><button class="fermerG" title="Fermer">✕</button></div><small></small>${m.cle ? '<a href="garmin.html">Remplacer la clé ›</a>' : ''}`) || (z.querySelector('b').textContent = m.titre, z.querySelector('small').textContent = m.texte);
+  if (!auto) bl('<div class="l1"><span>Garmin : recherche…</span></div>'); Garmin.noter({ essai: Date.now() });
+  try {
+    const R = await Garmin.nouvelles((n, t) => bl(`<div class="l1"><span>Garmin : ${n < t ? 'récupération…' : 'lecture…'}</span><small>${n} / ${t}</small></div><div class="barreG"><i style="width:${100 * n / t}%"></i></div>`));
+    if (R.ajoutes.length) await charger();
+    if (R.erreur) return auto && !R.faits && R.erreur.code !== 'cle' ? (z.innerHTML = '') : fin(Garmin.message(R.erreur, R));
+    if (auto && !R.ajoutes.length) { z.innerHTML = ''; return; }
+    const b = Garmin.bilan(R), v = Garmin.etat().derniereVue;
+    if (!R.total) b.texte = 'La montre est-elle synchronisée avec Garmin Connect ?' + (v ? ` Dernière activité vue : ${new Date(v).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' })}.` : '');
+    fin(b);
+  } catch (e) { if (auto && !['cle', 'sans_cle'].includes(e.code)) z.innerHTML = ''; else fin(Garmin.message(e)); }
+}
+// une fois par jour au plus, si le réglage est activé (Plus → Séances Garmin)
+setTimeout(async () => { if (Garmin.aChercher() && await Garmin.dispo() && await Garmin.relie()) garminNouvelles(true); }, 1500);
 $('bManuelle').onclick = () => { location.href = 'manuelle.html'; };
 $('fichier').onchange = async e => {
   const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;

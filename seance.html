@@ -40,6 +40,7 @@
   .barresH { display: flex; align-items: flex-end; gap: 3px; height: 38px; margin-top: 8px; }
   .barresH i { flex: 1; background: var(--ac); border-radius: 2px 2px 0 0; opacity: .85; min-height: 2px; }
   .btnL { display: flex; justify-content: center; width: 100%; background: var(--p2); border: 1px solid var(--ln2); color: var(--ac); border-radius: 12px; padding: 11px; font-size: 14px; font-weight: 600; margin: 2px 0 10px; text-decoration: none; }
+  .btnP { display: block; text-align: center; color: var(--ac); border: 1px dashed var(--ln2); border-radius: 12px; padding: 11px; font-size: 13.5px; margin-top: 12px; text-decoration: none; }
   .pied { text-align: center; color: var(--mu); font-size: 12px; }
   #charge { color: var(--mu); font-size: 13px; padding: 20px 4px; }
   .menuS { position: fixed; inset: 0; z-index: 3100; background: rgba(0,0,0,.5); display: flex; align-items: flex-end; justify-content: center; }
@@ -62,6 +63,7 @@
 <script src="seances.js"></script>
 <script src="vent.js"></script>
 <script src="manoeuvres.js"></script>
+<script src="meteo_seances.js"></script>
 <script src="regles_matos.js"></script>
 <script src="modif_seance.js"></script>
 <script>
@@ -122,10 +124,10 @@ function courbeSVG(k = 'v', coul = 'var(--ac)') {
 
 // jibes et tacks : réussite, vitesse gardée, une barre par manœuvre (vitesse la plus basse, pointillé = seuil du sport)
 function blocMan(B) {
-  const sM = S.seuilMan(s.sport), l = man.filter(m => m.type !== 'droit'), mx = Math.max(sM * 1.5, ...l.map(m => m.vmin)), w = 300 / l.length, y = v => 50 - v / mx * 46;
+  const sM = S.seuilMan(s.sport);
   const lig = (x, un, pl) => x.n ? cellule(`${x.ok}<u>sur ${x.n}</u>`, x.n > 1 ? pl + ' réussis' : un + ' réussi') + cellule(`${Math.round(100 * x.ok / x.n)}<u>%</u>`, 'de réussite') + cellule(x.ok ? V(x.garde) : '–', 'gardés en moyenne') : '';
   return `<div class="bloc"><div class="titreB">Jibes et tacks <a href="manoeuvres.html?seance=${encodeURIComponent(ID)}">Détail ›</a></div><div class="grille">${lig(B.jibe, 'jibe', 'jibes')}${lig(B.tack, 'tack', 'tacks')}</div>` +
-    `<svg class="courbe" style="height:52px;margin-top:8px" viewBox="0 0 300 52" preserveAspectRatio="none">${l.map((m, i) => `<rect x="${(i * w + w * .12).toFixed(1)}" width="${(w * .76).toFixed(1)}" y="${Math.min(47, y(m.vmin)).toFixed(1)}" height="${Math.max(3, 50 - y(m.vmin)).toFixed(1)}" fill="${m.vmin >= sM ? 'var(--ac)' : 'var(--warn)'}"/>`).join('')}<line x1="0" x2="300" y1="${y(sM).toFixed(1)}" y2="${y(sM).toFixed(1)}" stroke="var(--mu)" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/></svg>` +
+    Manoeuvres.barres(man, sM) +
     `<div class="vide" style="cursor:default;font-size:11.5px">Vitesse la plus basse de chaque manœuvre. Réussi : jamais sous ${S.vit(sM).n.replace(/,0$/, '')} ${S.vit(sM).u}.</div></div>`;
 }
 
@@ -157,26 +159,29 @@ function rendre() {
   const chipsM = cats.map(c => { const it = c.items.find(i => i.id === m[c.id]); return it ? `<span class="chipM" data-z="matos">${esc(it.nom)}</span>` : `<span class="chipM manque" data-z="matos">＋ ${esc(c.nom)}</span>`; }).join('');
   const sautsT = sautsB.slice().sort((a, b) => a.t - b.t), hmx = Math.max(0.1, ...sautsT.map(x => x.h || 0)), volMax = sautsT.length ? Math.max(...sautsT.map(x => x.vol || 0)) : 0;
   let h = `<div class="carteR" id="carte">${carteSVG()}${ventTxt ? `<span class="pil vent">${ventTxt}</span>` : ''}${pts && ch && !manu ? '<span class="pil leg"><i></i>vitesse</span>' : ''}<span class="pil aller">Carte et rejeu ›</span>${osm ? '<span class="osmC">© OpenStreetMap</span>' : ''}</div>`;
-  h += `<div class="bloc"><div class="grille">${cles.map(([b, l]) => cellule(b, l)).join('')}</div></div>`;
-  h += `<div class="bloc"><div class="titreB">Commentaire <button data-z="commentaire" title="Modifier">✎</button></div>` +
+  // blocs : chacun construit s'il a des données, puis affichés dans l'ordre choisi (resume_perso.html)
+  const X = {};
+  X.cles = `<div class="bloc"><div class="grille">${cles.map(([b, l]) => cellule(b, l)).join('')}</div></div>`;
+  X.com = `<div class="bloc"><div class="titreB">Commentaire <button data-z="commentaire" title="Modifier">✎</button></div>` +
     (s.commentaire ? `<div class="com" data-z="commentaire">${esc(s.commentaire)}</div>` : '<div class="vide" data-z="commentaire">Ajouter un commentaire…</div>') + '</div>';
   if (!manu) {
-    if (BM && (jb.n || tk.n)) h += blocMan(BM);
-    h += `<div class="bloc"><div class="titreB">Vitesses <a href="${detail('vitesses')}">Détail ›</a></div>${courbeSVG()}` +
+    if (BM && (jb.n || tk.n)) X.man = blocMan(BM);
+    X.vit = `<div class="bloc"><div class="titreB">Vitesses <a href="${detail('vitesses')}">Détail ›</a></div>${courbeSVG()}` +
       `<div class="grille">${cellule(V(s.v2s), 'max sur 2 s')}${cellule(V(s.v100), 'max sur 100 m')}${cellule(V(s.v500), 'max sur 500 m')}</div></div>`;
     const fc = pts && Traces.cardio(pts);
-    if (fc) h += `<div class="bloc"><div class="titreB">Fréquence cardiaque</div>${courbeSVG('fc', '#ff7a90')}<div class="grille">${cellule(fc.moy + '<u>bpm</u>', 'moyenne')}${cellule(fc.max + '<u>bpm</u>', 'maximum')}</div></div>`;
-    if (nS) h += `<div class="bloc"><div class="titreB">Sauts <a href="${detail('sauts')}">Détail ›</a></div>` +
+    if (fc) X.fc = `<div class="bloc"><div class="titreB">Fréquence cardiaque</div>${courbeSVG('fc', '#ff7a90')}<div class="grille">${cellule(fc.moy + '<u>bpm</u>', 'moyenne')}${cellule(fc.max + '<u>bpm</u>', 'maximum')}</div></div>`;
+    if (nS) X.sauts = `<div class="bloc"><div class="titreB">Sauts <a href="${detail('sauts')}">Détail ›</a></div>` +
       `<div class="grille">${cellule(nS, nS > 1 ? 'sauts' : 'saut')}${cellule(fr1(hMax) + '<u>m</u>', 'plus haut')}${cellule(volMax ? fr1(volMax) + '<u>s</u>' : '–', 'plus long vol')}</div>` +
       (sautsT.length > 1 ? `<div class="barresH">${sautsT.map(x => `<i style="height:${Math.max(4, (x.h || 0) / hmx * 100)}%" title="${fr1(x.h || 0)} m"></i>`).join('')}</div>` : '') + '</div>';
-    if (s.sources.some(x => x.startsWith('j:')) && bilans.length) h += `<div class="bloc"><div class="titreB">Radar <a href="${detail('radar')}">Détail ›</a></div>` +
+    if (s.sources.some(x => x.startsWith('j:')) && bilans.length) X.radar = `<div class="bloc"><div class="titreB">Radar <a href="${detail('radar')}">Détail ›</a></div>` +
       `<div class="grille">${cellule(evites, evites > 1 ? 'cailloux évités' : 'caillou évité')}${cellule(contacts, contacts > 1 ? 'contacts possibles' : 'contact possible')}${cellule(ch ? S.duree(ch.tDepl) : '–', 'en déplacement')}</div></div>`;
   }
-  // matos après les blocs de performance ; plus de bloc Conditions (vent moyen et rafales dans la bulle de la carte)
-  h += `<div class="bloc"><div class="titreB">Matos <button data-z="matos" title="Modifier">✎</button></div>` +
+  if (ventM != null || (meteo && meteo.temp != null)) X.meteo = `<div class="bloc"><div class="titreB">Météo</div><div class="grille">${cellule(ventM != null ? V(ventM) : '–', 'vent moyen' + (vr ? ', ' + Vent.cardinal(vr.dir) : ''))}${cellule(rafM ? V(rafM) : '–', 'rafales')}${cellule(meteo && meteo.temp != null ? fr1(meteo.temp) + '<u>°C</u>' : '–', 'air')}</div></div>`;
+  X.matos = `<div class="bloc"><div class="titreB">Matos <button data-z="matos" title="Modifier">✎</button></div>` +
     (cats.length ? chipsM : '<div class="vide"><a href="matos.html">Plus → Mon matos</a> pour ajouter du matos à ce sport.</div>') + '</div>';
+  h += S.blocsResume().filter(b => b.on).map(b => X[b.id] || '').join('');
   h += `<a class="btnL" href="${detail()}">▶ Détail de la séance</a>`;
-  h += `<div class="pied">${s.fusion ? 'Radar du téléphone, complété par la montre' : s.sources.length > 1 ? s.sources.length + ' fichiers regroupés' : esc(s.sources[0].startsWith('j:') ? 'Journal du radar' : s.sources[0].startsWith('f:') ? 'Fichier importé' : 'Séance')}${manu ? ' · séance manuelle' : ''}</div>`;
+  h += `<div class="pied">${s.fusion ? 'Radar du téléphone, complété par la montre' : s.sources.length > 1 ? s.sources.length + ' fichiers regroupés' : esc(s.sources[0].startsWith('j:') ? 'Journal du radar' : s.sources[0].startsWith('f:') ? 'Fichier importé' : 'Séance')}${manu ? ' · séance manuelle' : ''}</div><a class="btnP" href="resume_perso.html">⇅ Personnaliser ce résumé</a>`;
   $('page').innerHTML = h;
   $('carte').onclick = () => { location.href = detail(); };
   $('page').querySelectorAll('[data-z]').forEach(e => e.onclick = () => ModifSeance.ouvrir(s, { focus: e.dataset.z, apres: apresModif }));
@@ -193,6 +198,7 @@ $('bMenu').onclick = () => {
   const ajout = (ic, t, st, fn) => { const b = document.createElement('button'); b.innerHTML = `<span style="font-size:18px;width:24px">${ic}</span><span>${esc(t)}<small>${esc(st)}</small></span>`; b.onclick = () => { f.remove(); fn(); }; f.firstChild.append(b); };
   ajout('✎', 'Modifier', 'sport, matos, commentaire, lieu', () => ModifSeance.ouvrir(s, { apres: apresModif }));
   ajout('▶', 'Détail de la séance', 'carte, curseur, radar, vent, export', () => { location.href = detail(); });
+  ajout('⇅', 'Personnaliser ce résumé', 'blocs affichés et leur ordre', () => { location.href = 'resume_perso.html'; });
   f.onclick = e => { if (e.target === f) f.remove(); };
   document.body.append(f);
 };
@@ -206,6 +212,10 @@ $('bMenu').onclick = () => {
   try { bilans = (await Promise.all(s.sources.map(x => S.cacheLire('bilan:' + x).then(b => b && S.bilanDe(s, x, b)).catch(() => null)))).filter(Boolean); } catch {}
   try { COTE = (await S.cote()).map(l => { const la = l.map(p => p[0]), lo = l.map(p => p[1]); return { l, b: [Math.min(...la), Math.min(...lo), Math.max(...la), Math.max(...lo)] }; }); } catch {}
   rendre();
+  // météo affichée et pas encore connue : demandée une fois, puis gardée
+  const voirMeteo = () => { if ((!meteo || meteo.temp == null) && (s.trace || []).length && S.blocsResume().some(b => b.id === 'meteo' && b.on)) MeteoSeances.serie([s]).then(r => { const m = r.get(s.id); if (m) { meteo = m; rendre(); } }).catch(() => {}); };
+  voirMeteo();
+  addEventListener('pageshow', e => { if (e.persisted) { rendre(); voirMeteo(); } });   // retour de la page de réglage
   // rivages OpenStreetMap là où il n'y a pas de relevé lidar (Rance en amont, lacs…) : une fois, puis en cache
   S.coteOSM(s).then(l => {
     if (!l.length) return; osm = true;
