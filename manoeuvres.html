@@ -157,7 +157,7 @@ function courbe(Q, m, coul) {
     if (!s) { $('charge').textContent = 'Séance introuvable.'; return; }
     $('retour').href = resume();
     $('sousTitre').textContent = S.titre(s) + ' · ' + new Date(s.t0).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' }) + (s.lieu ? ' · ' + s.lieu : '');
-    const R = []; for (const x of s.sources) R.push(Traces.lire(await S.contenu(x), await S.nomSource(x)));
+    const R = []; for (const x of s.sources) R.push(S.corriger(x, Traces.lire(await S.contenu(x), await S.nomSource(x))));
     P = Traces.fusionner(R).pts;
     const l = await Manoeuvres.deSeance(s, P);
     if (!l) { $('charge').textContent = S.aVent(s.sport) ? 'Vent inconnu pour cette séance : réseau nécessaire, ou vent à saisir dans le rejeu.' : 'Les jibes et tacks sont comptés pour les sports à vent (Plus → Réglages généraux → Sports).'; s = null; return; }

@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 122,
+      "date": "2026-12-22",
+      "titre": "Records, vitesses fausses et séances à rogner",
+      "points": [
+        "Récap : les records (vitesse max, sur 100 m, sur 500 m, plus haut saut) des séances filtrées. Touche un record pour ouvrir sa séance, « Top 5 » pour voir les suivants.",
+        "Fiche d'une séance, « Vitesse fausse ? » : montre le maximum et retire la pointe fausse du GPS du calcul des vitesses max. On peut aussi saisir la vitesse max à la main.",
+        "Fiche, menu ⋮ → « Rogner la séance » : retire le début ou la fin, par exemple le trajet en voiture quand la montre est restée allumée. Le fichier d'origine n'est jamais modifié : « Rétablir l'original » annule tout."
+      ]
+    },
+    {
       "id": 121,
       "date": "2026-12-22",
       "titre": "Importer ses séances Garmin",

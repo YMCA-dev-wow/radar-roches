@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Corriger la séance</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#071318">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="theme.css">
+<script src="nav.js"></script>
+<style>
+  /* Corrections d'une séance : ?mode=vitesse (passage exclu des vitesses max) ou ?mode=rogner (partie gardée). Fichier d'origine intact. */
+  #tete { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 10px 12px 8px; background: var(--bg); }
+  #tete .t { flex: 1; min-width: 0; } #tete .t b { display: block; font-size: 17px; }
+  #tete .t small { display: block; color: var(--mu); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ico { width: 38px; height: 38px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: var(--p2); border: 1px solid var(--ln); color: var(--tx); font-size: 18px; padding: 0; flex: none; text-decoration: none; }
+  #page { padding: 0 12px 96px; max-width: 640px; margin: 0 auto; }
+  .bloc { background: var(--p1); border: 1px solid var(--ln); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
+  .titreB { display: flex; justify-content: space-between; font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--mu); margin-bottom: 6px; }
+  .bloc p { margin: 6px 0 0; font-size: 13px; color: var(--mu); }
+  svg { display: block; width: 100%; } svg.gl { touch-action: none; user-select: none; -webkit-user-select: none; cursor: ew-resize; }
+  .grille { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .grille b { display: block; font-size: 20px; color: var(--ac); font-variant-numeric: tabular-nums; line-height: 1.2; } .grille u { text-decoration: none; font-size: 11px; color: var(--mu); font-weight: 400; margin-left: 2px; }
+  .grille s { display: block; color: var(--mu); font-size: 13px; min-height: 19px; } .grille small { font-size: 11px; color: var(--mu); }
+  .act { display: flex; width: 100%; justify-content: center; margin-bottom: 8px; } .act.disc { background: none; border-style: dashed; color: var(--ac); }
+  .act:disabled { opacity: .45; }
+  .bornes { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; } .bornes div { text-align: center; font-size: 13px; color: var(--mu); } .bornes b { color: var(--tx); font-size: 16px; font-variant-numeric: tabular-nums; margin: 0 4px; }
+  .bornes button { padding: 4px 11px; font-size: 16px; border-radius: 9px; }
+  .info { border: 1px solid #6b5a14; background: #1d1a0a; color: #ffe08a; border-radius: 12px; padding: 9px 11px; font-size: 13px; margin-bottom: 10px; } .info a { color: #ffd60a; }
+  .main { display: flex; gap: 8px; align-items: center; } .main input { flex: 1; min-width: 0; }
+  #charge { color: var(--mu); font-size: 13px; padding: 20px 4px; }
+</style>
+</head>
+<body>
+<div id="tete"><a class="ico" id="retour" href="seances.html" title="Retour">‹</a><div class="t"><b id="titre">Corriger</b><small id="sous"></small></div></div>
+<div id="page"><div id="charge">Lecture de la séance…</div></div>
+
+<script src="traces.js"></script>
+<script src="seances.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), S = Seances, Q = new URLSearchParams(location.search), ID = Q.get('id'), MODE = Q.get('mode') === 'rogner' ? 'rogner' : 'vitesse';
+const fiche = 'seance.html?id=' + encodeURIComponent(ID);
+const quitter = () => { try { if (history.length > 1 && document.referrer && new URL(document.referrer).pathname.endsWith('/seance.html')) return history.back(); } catch {} location.replace(fiche); };
+$('retour').href = fiche; $('retour').onclick = e => { e.preventDefault(); quitter(); };
+const hms = t => new Date(t).toLocaleTimeString('fr-FR'), V = ms => { const v = S.vit(ms || 0); return `${v.n}<u>${v.u}</u>`; };
+const cel = (n, a, l) => `<div><b>${n}</b><s>${a && a !== n ? a : ''}</s><small>${l}</small></div>`;
+let s = null, corr = null, brut = [];   // brut : trace entière, sans aucune correction
+const HX = 350;
+
+// trace avec des corrections données (les points d'origine ne sont pas touchés)
+const avec = c => { const R = Traces.corriger({ type: 'x', pts: brut.map(p => ({ ...p })), sauts: [], chocs: [], brut: [] }, c); return R.pts; };
+const vBrute = p => p.vBrut ?? p.v;
+
+// glisser la poignée la plus proche : bornes() → [a, b], poser(i, t), sur le graphe de t0 à t1
+function glisser(svg, t0, t1, bornes, poser) {
+  let i = -1;
+  const tDe = e => { const r = svg.getBoundingClientRect(); return t0 + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (t1 - t0); };
+  svg.onpointerdown = e => { const t = tDe(e), [a, b] = bornes(); i = Math.abs(t - a) <= Math.abs(t - b) ? 0 : 1; try { svg.setPointerCapture(e.pointerId); } catch {} poser(i, t); };
+  svg.onpointermove = e => { if (i >= 0) poser(i, tDe(e)); };
+  svg.onpointerup = svg.onpointercancel = () => { i = -1; };
+}
+const poignee = (x, h, c) => `<path d="M${x} 0V${h}" stroke="${c}" stroke-width="3"/><circle cx="${x}" cy="${h / 2}" r="9" fill="${c}"/>`;
+
+// ---------- vitesse fausse ----------
+function vitesse() {
+  $('titre').textContent = 'Vitesse fausse';
+  let sel = null, A = null, C = null, vue = null;
+  const base = { a: corr.a, b: corr.b };
+  // maximum actuel et passage proposé autour : jusqu'à revenir à une vitesse normale (médiane des ±30 s × 1,2), 15 s au plus de chaque côté
+  function chercher() {
+    A = avec({ ...base, faux: corr.faux }); C = Traces.chiffres(A);
+    if (!C || !C.t2s) { sel = null; return; }
+    const [t0, t1] = C.t2s, autour = A.filter(p => p.t > t0 - 30000 && p.t < t1 + 30000 && !p.faux && (p.t < t0 || p.t > t1)).map(p => p.v).sort((x, y) => x - y);
+    const lim = (autour[autour.length >> 1] || 0) * 1.2;
+    let i = A.findIndex(p => p.t >= t0), j = A.findIndex(p => p.t >= t1);
+    while (i > 0 && A[i].v > lim && t0 - A[i - 1].t <= 15000) i--;
+    while (j < A.length - 1 && A[j].v > lim && A[j + 1].t - t1 <= 15000) j++;
+    sel = [A[i].t, A[j].t]; vue = [sel[0] - 25000, sel[1] + 25000];
+  }
+  function dessiner() {
+    if (!sel) { $('page').innerHTML = '<div class="bloc">Plus aucune vitesse à corriger dans cette séance.</div><button class="act disc" id="annul">Rétablir les vitesses d\'origine</button>'; $('annul').onclick = retablir; return; }
+    const car = Traces.voiture(avec(base)), dansCar = car && C.t2s[0] > car;
+    const plein = Traces.chiffres(avec(base));
+    $('page').innerHTML = (dansCar ? `<div class="info">Ce maximum tombe pendant ce qui ressemble à un trajet en voiture en fin de séance. <a href="corriger.html?id=${encodeURIComponent(ID)}&mode=rogner">Rogner la séance</a> plutôt que retirer un passage.</div>` : '') +
+      `<div class="bloc"><div class="titreB"><span>Autour du maximum</span><span>${hms(C.t2s[0])}</span></div><svg class="gl" id="g" viewBox="0 0 ${HX} 190"></svg><p>La bande rouge est le passage à retirer. Glisse ses bords pour l'ajuster.</p></div>` +
+      '<div class="bloc"><div class="titreB">Après correction</div><div class="grille" id="ap"></div></div>' +
+      '<button class="act prim" id="ok">Retirer ce passage</button><button class="act" id="suite">Retirer, puis voir le pic suivant</button>' +
+      '<button class="act disc" id="main">Saisir la vitesse max à la main</button>' +
+      (corr.faux.length || corr.v2s != null ? '<button class="act disc" id="annul">Rétablir les vitesses d\'origine</button>' : '') +
+      `<p class="sub">${corr.v2s != null ? `Vitesse max saisie à la main : ${S.vit(corr.v2s).n} ${S.vit(corr.v2s).u}. Retirer un passage remplace cette saisie. ` : ''}Le fichier d'origine n'est pas modifié. Durée et distance ne changent pas.</p>`;
+    const [t0, t1] = vue, l = A.filter(p => p.t >= t0 && p.t <= t1), H = 165, mx = Math.max(...l.map(vBrute), C.v2s, 1) * 1.08, X = t => (t - t0) / (t1 - t0) * HX, Y = v => H - v / mx * (H - 8);
+    const u = S.vit(1).u, k = u === 'km/h' ? 3.6 : u === 'm/s' ? 1 : 1.94384, pas = [2, 5, 10, 20, 50].find(x => mx * k / x <= 5) || 100;
+    let fond = ''; for (let n = pas; n < mx * k; n += pas) fond += `<line x1="0" x2="${HX}" y1="${Y(n / k)}" y2="${Y(n / k)}" stroke="var(--ln)"/><text x="2" y="${Y(n / k) - 3}" fill="var(--mu)" font-size="10">${n} ${u}</text>`;
+    for (const [a, b] of corr.faux) if (b > t0 && a < t1) fond += `<rect x="${X(Math.max(a, t0))}" width="${Math.max(2, X(Math.min(b, t1)) - X(Math.max(a, t0)))}" y="0" height="${H}" fill="#8a9aa0" opacity=".3"/>`;
+    fond += `<path d="${l.map((p, i) => (i ? 'L' : 'M') + X(p.t).toFixed(1) + ' ' + Y(vBrute(p)).toFixed(1)).join('')}" fill="none" stroke="var(--ac)" stroke-width="2"/><text x="0" y="184" fill="var(--mu)" font-size="11">${hms(t0)}</text><text x="${HX}" y="184" fill="var(--mu)" font-size="11" text-anchor="end">${hms(t1)}</text>`;
+    let prevu = 0;
+    const maj = () => {
+      const a = X(sel[0]), b = X(sel[1]);
+      $('g').innerHTML = `<rect x="${a}" y="0" width="${Math.max(0, b - a)}" height="${H}" fill="#ff3b30" opacity=".22"/>` + fond + poignee(a, H, '#ff6b61') + poignee(b, H, '#ff6b61');
+      cancelAnimationFrame(prevu); prevu = requestAnimationFrame(() => { const N = Traces.chiffres(avec({ ...base, faux: [...corr.faux, sel] })); $('ap').innerHTML = [['v2s', 'max sur 2 s'], ['v100', 'max sur 100 m'], ['v500', 'max sur 500 m']].map(([q, t]) => cel(V(N[q]), V(plein[q]), t)).join(''); });
+    };
+    maj();
+    glisser($('g'), t0, t1, () => sel, (i, t) => { sel[i] = Math.round(i ? Math.max(t, sel[0] + 1000) : Math.min(t, sel[1] - 1000)); maj(); });
+    const retirer = async () => { corr = { ...corr, v2s: null, faux: [...corr.faux, sel].sort((x, y) => x[0] - y[0]) }; await S.setCorr(s, corr); };
+    $('ok').onclick = async () => { await retirer(); quitter(); };
+    $('suite').onclick = async () => { await retirer(); chercher(); dessiner(); scrollTo(0, 0); };
+    $('main').onclick = () => {
+      const d = document.createElement('div'); d.className = 'bloc';
+      d.innerHTML = `<div class="titreB">Vitesse max saisie (${u})</div><div class="main"><input type="text" inputmode="decimal" placeholder="ex. ${Math.round(18 / 1.94384 * k)}"><button class="prim">Enregistrer</button></div><p>Remplace le max sur 2 s ; les max sur 100 m, 500 m et 1 mille ne peuvent pas la dépasser.</p>`;
+      $('main').replaceWith(d); const i = d.querySelector('input'); i.focus();
+      d.querySelector('button').onclick = async () => { const v = parseFloat(i.value.replace(',', '.')); if (!(v > 0 && v / k < 40)) return i.focus(); corr = { ...corr, v2s: v / k }; await S.setCorr(s, corr); quitter(); };
+    };
+    if ($('annul')) $('annul').onclick = retablir;
+  }
+  const retablir = async () => { await S.setCorr(s, { ...corr, faux: [], v2s: null }); quitter(); };
+  chercher(); dessiner();
+}
+
+// ---------- rogner ----------
+function rogner() {
+  $('titre').textContent = 'Rogner la séance';
+  const T = avec({ faux: corr.faux }), t0 = T[0].t, t1 = T[T.length - 1].t, car = corr.b == null ? Traces.voiture(T) : null;
+  const sel = [corr.a ?? t0, corr.b ?? car ?? t1], H = 112, tot = Traces.chiffres(T);
+  $('page').innerHTML = (car ? `<div class="info">🚗 Trajet en voiture probable à partir de ${new Date(car).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}. La fin proposée est placée juste avant.</div>` : '') +
+    `<div class="bloc" style="padding:0;overflow:hidden"><svg id="c" viewBox="0 0 ${HX} 210"></svg></div>` +
+    `<div class="bloc"><div class="titreB">Partie gardée</div><svg class="gl" id="g" viewBox="0 0 ${HX} ${H}"></svg><div class="bornes">${[0, 1].map(i => `<div>${i ? 'Fin' : 'Début'}<br><button data-i="${i}" data-d="-10000">−</button><b></b><button data-i="${i}" data-d="10000">＋</button></div>`).join('')}</div><p>Glisse les poignées jaunes ; − et ＋ ajustent de 10 s.</p></div>` +
+    '<div class="bloc"><div class="grille" id="ap"></div></div><button class="act prim" id="ok">Garder cette partie</button>' +
+    (corr.a != null || corr.b != null ? '<button class="act disc" id="annul">Rétablir la séance entière</button>' : '') +
+    '<p class="sub">La partie retirée disparaît du résumé, du rejeu, des sauts et du récap. Le fichier d\'origine n\'est pas modifié.</p>';
+  // courbe : vitesse médiane par tranche
+  const n = 175, tr = Array.from({ length: n }, () => []); for (const p of T) tr[Math.min(n - 1, Math.floor((p.t - t0) / (t1 - t0) * n))].push(p.v);
+  const v = tr.map(l => l.length ? l.sort((a, b) => a - b)[l.length >> 1] : null), mx = Math.max(1, ...v), X = t => (t - t0) / (t1 - t0) * HX;
+  const courbe = `<path d="${v.map((x, i) => x == null ? '' : [i * HX / (n - 1), H - x / mx * (H - 8)].map(q => q.toFixed(1)).join(' ')).filter(Boolean).map((x, i) => (i ? 'L' : 'M') + x).join('')}" fill="none" stroke="var(--ac)" stroke-width="1.6"/>`;
+  // carte : partie gardée en turquoise, retirée en orange pointillé
+  const pas = Math.max(1, Math.floor(T.length / 1500)), L = T.filter((p, i) => i % pas === 0 || i === T.length - 1), kx = Math.cos(T[0].lat * Math.PI / 180);
+  const xs = L.map(p => p.lon * kx), ys = L.map(p => -p.lat), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const r = Math.min(314 / Math.max(x1 - x0, 1e-5), 174 / Math.max(y1 - y0, 1e-5)), ox = (HX - (x1 - x0) * r) / 2, oy = (210 - (y1 - y0) * r) / 2;
+  const P = p => (ox + (p.lon * kx - x0) * r).toFixed(1) + ' ' + (oy + (-p.lat - y0) * r).toFixed(1), chemin = l => l.map((p, i) => (i ? 'L' : 'M') + P(p)).join('');
+  let dc = ''; for (const c of COTE) { let dd = '', vu = false; c.forEach((q, i) => { const p = { lat: q[0], lon: q[1] }, [x, y] = P(p).split(' '); if (x > 0 && x < HX && y > 0 && y < 210) vu = true; dd += (i ? 'L' : 'M') + x + ' ' + y; }); if (vu) dc += dd; }
+  const cote = `<rect width="${HX}" height="210" fill="#0c2329"/><path d="${dc}" fill="none" stroke="#6f97a1" stroke-width="1.2"/>`;
+  let prevu = 0;
+  const maj = () => {
+    const [a, b] = sel, xa = X(a), xb = X(b);
+    $('g').innerHTML = courbe + `<rect x="0" y="0" width="${xa}" height="${H}" fill="#071318" opacity=".72"/><rect x="${xb}" y="0" width="${HX - xb}" height="${H}" fill="#071318" opacity=".72"/>` + poignee(xa, H, '#ffd60a') + poignee(xb, H, '#ffd60a');
+    document.querySelectorAll('.bornes b').forEach((e, i) => { e.textContent = hms(sel[i]); });
+    cancelAnimationFrame(prevu); prevu = requestAnimationFrame(() => {
+      const g = L.filter(p => p.t >= a && p.t <= b), or = 'fill="none" stroke="#ff9f0a" stroke-width="2" stroke-dasharray="5 4"';
+      $('c').innerHTML = cote + `<path d="${chemin(L.filter(p => p.t <= a))}" ${or}/><path d="${chemin(L.filter(p => p.t >= b))}" ${or}/><path d="${chemin(g)}" fill="none" stroke="var(--ac)" stroke-width="2.2" stroke-linejoin="round"/>` +
+        (g.length ? `<circle cx="${P(g[0]).split(' ')[0]}" cy="${P(g[0]).split(' ')[1]}" r="5" fill="#30d158"/><circle cx="${P(g[g.length - 1]).split(' ')[0]}" cy="${P(g[g.length - 1]).split(' ')[1]}" r="5" fill="#ff3b30"/>` : '');
+      const K = T.filter(p => p.t >= a && p.t <= b), N = Traces.chiffres(K), D = x => { const q = S.dist(x); return `${q.n}<u>${q.u}</u>`; };
+      // moins de 2 min, 200 m ou 30 points : la séance disparaîtrait de la liste (Seances.liste)
+      const court = !N || K.length < 30 || N.duree < 120000 || N.dist < 200; $('ok').disabled = court || (a <= t0 && b >= t1 && corr.a == null && corr.b == null); $('ok').textContent = court ? 'Partie trop courte' : 'Garder cette partie';
+      if (N) $('ap').innerHTML = cel(S.duree(N.duree), S.duree(tot.duree), 'durée') + cel(D(N.dist), D(tot.dist), 'distance') + cel(V(N.v2s), V(tot.v2s), 'vitesse max');
+    });
+  };
+  const poser = (i, t) => { sel[i] = Math.round(i ? Math.min(t1, Math.max(t, sel[0] + 60000)) : Math.max(t0, Math.min(t, sel[1] - 60000))); maj(); };
+  maj(); glisser($('g'), t0, t1, () => sel, poser);
+  document.querySelectorAll('.bornes button').forEach(b => b.onclick = () => poser(+b.dataset.i, sel[+b.dataset.i] + +b.dataset.d));
+  $('ok').onclick = async () => { await S.setCorr(s, { ...corr, a: sel[0] > t0 ? sel[0] : null, b: sel[1] < t1 ? sel[1] : null }); quitter(); };
+  if ($('annul')) $('annul').onclick = async () => { await S.setCorr(s, { ...corr, a: null, b: null }); quitter(); };
+}
+
+let COTE = [];
+(async () => {
+  try {
+    s = await S.seance(ID);
+    if (!s || s.manuel) { $('charge').textContent = s ? 'Une séance manuelle ne se corrige pas ici.' : 'Séance introuvable.'; return; }
+    $('sous').textContent = [S.titre(s), new Date(s.t0).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' }), s.lieu].filter(Boolean).join(' · ');
+    corr = S.corrDe(s.sources);
+    const R = []; for (const x of s.sources) R.push(Traces.lire(await S.contenu(x), await S.nomSource(x)));
+    brut = Traces.fusionner(R).pts; if (brut.length < 30) throw new Error('trace trop courte');
+    if (MODE === 'rogner') { try { COTE = await S.cote(); } catch {} rogner(); } else vitesse();
+  } catch (e) { $('page').innerHTML = '<div id="charge"></div>'; $('charge').textContent = 'Lecture impossible : ' + e.message; }
+})();
+</script>
+</body>
+</html>

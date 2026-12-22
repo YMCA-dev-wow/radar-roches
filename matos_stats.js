@@ -32,7 +32,7 @@ const MatosStats = (() => {
       const c = await S.cacheLire('sauts:' + src);
       if (c && c.v === VERSION_SAUTS && c.taille === taille) { out.push(...c.sauts.filter(x => S.compte(s, src, x.t, true))); continue; }
       try {
-        const R = Traces.lire(await S.contenu(src), await S.nomSource(src));
+        const R = S.corriger(src, Traces.lire(await S.contenu(src), await S.nomSource(src)));
         const pts = Traces.completer(R.pts.slice().sort((a, b) => a.t - b.t));
         const l = R.type === 'manuel' ? [] : Traces.sautsVol(R.sauts || [], pts).map(x => ({ t: x.t, h: x.h, vol: Math.round(x.vol * 100) / 100 }));
         await S.cacheEcrire('sauts:' + src, { v: VERSION_SAUTS, taille, sauts: l }); out.push(...l.filter(x => S.compte(s, src, x.t, true)));

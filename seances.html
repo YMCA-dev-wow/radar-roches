@@ -80,6 +80,13 @@
   .chipsSport button { padding: 4px 10px; font-size: 12px; border-radius: 16px; }
   .chipsSport button.on { border-color: var(--ac); color: var(--ac); }
   .chipsSport i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .recs { background: var(--p1); border: 1px solid var(--ln); border-radius: 14px; padding: 8px 12px 4px; margin-top: 10px; }
+  .recs .ti { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--mu); }
+  .recs .ti button { border: 0; background: none; color: var(--ac); padding: 4px 0 4px 12px; font-size: 13px; }
+  .recs .rec { display: flex; width: 100%; align-items: center; gap: 10px; padding: 8px 0; border: 0; border-top: 1px solid var(--ln); border-radius: 0; background: none; text-align: left; }
+  .recs .ti + .rec { border-top: 0; } .recs .rec span { flex: 1; min-width: 0; font-size: 14px; } .recs .rec small { display: block; color: var(--mu); font-size: 12px; }
+  .recs .rec b { font-size: 19px; color: var(--ac); white-space: nowrap; font-variant-numeric: tabular-nums; } .recs .rec u { text-decoration: none; font-size: 11px; color: var(--mu); font-weight: 400; margin-left: 2px; }
+  .recs .rec.sv { padding: 5px 0; border-top: 0; } .recs .rec.sv b { font-size: 15px; font-weight: 500; } .recs .rec.sv span small { display: inline; }
   .barres { display: flex; align-items: flex-end; gap: 5px; height: 110px; margin: 6px 2px 2px; }
   .barres div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-width: 0; }
   .barres i { display: block; border-radius: 4px 4px 0 0; min-height: 0; }
@@ -177,6 +184,7 @@
       <button id="rRaz" style="margin-top:8px;padding:6px 10px;font-size:13px">Réinitialiser</button>
     </details>
     <div class="sel" id="rGroupe"><button data-v="seance">Séance</button><button data-v="semaine">Semaine</button><button data-v="mois">Mois</button><button data-v="annee">Année</button></div>
+    <div id="rRec"></div>
     <div class="groupe" id="rTitreB">Heures</div>
     <div class="barres" id="rBarres"></div>
     <table class="tab" id="rTab"></table>
@@ -641,6 +649,22 @@ function cleGroupe(s, g) {
   if (g === 'semaine') { const a = debutSemaine(d), b = new Date(a); b.setDate(b.getDate() + 7); return { k: '' + +a, lib: 'sem. ' + a.getDate() + '/' + (a.getMonth() + 1), court: a.getDate() + '/' + (a.getMonth() + 1), a, b }; }
   return { k: s.id, lib: d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }), court: d.getDate() + '/' + (d.getMonth() + 1), seance: s };
 }
+// records des séances filtrées : toucher une ligne ouvre la séance ; « Top 5 » : les quatre suivants de chacun
+let top5 = false;
+function rendreRecords(ss) {
+  const box = $('rRec'); box.innerHTML = '';
+  const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), d = document.createElement('div'); d.className = 'recs';
+  d.innerHTML = `<div class="ti"><span>Records</span><button>${top5 ? 'Réduire' : 'Top 5 ›'}</button></div>`;
+  d.querySelector('button').onclick = () => { top5 = !top5; rendreRecords(ss); };
+  for (const [k, lib] of [['v2s', 'Vitesse max'], ['v100', 'Max sur 100 m'], ['v500', 'Max sur 500 m'], ['hMax', 'Plus haut saut']]) {
+    ss.filter(s => !s.manuel && s[k] > 0).sort((a, b) => b[k] - a[k]).slice(0, top5 ? 5 : 1).forEach((s, i) => {
+      const v = k === 'hMax' ? { n: S.fr(s[k], 1), u: 'm' } : S.vit(s[k]), b = document.createElement('button'); b.className = 'rec' + (i ? ' sv' : '');
+      b.innerHTML = `<span>${i ? '' : lib}<small>${i ? i + 1 + '. ' : ''}${new Date(s.t0).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })} · ${esc([S.titre(s), s.lieu].filter(Boolean).join(' · '))}</small></span><b>${v.n}<u>${v.u}</u></b>`;
+      b.onclick = () => ouvrirSeance(s.id); d.append(b);
+    });
+  }
+  if (d.children.length > 1) box.append(d);
+}
 function rendreRecap() {
   S.setPref('recap', rf);
   Annee.banniere($('anBan'), toutes, ouvrirSeance);
@@ -671,7 +695,7 @@ function rendreRecap() {
   const nf = ['du', 'au', 'dmin', 'dmax', 'tmin', 'tmax'].filter(k => rf[k] !== '').length + (rf.sports.length ? 1 : 0) + Object.keys(mA).length + (rf.sansMatos ? 1 : 0) + (rf.incomplet ? 1 : 0);
   $('rResume').textContent = 'Filtres' + (nf ? ` (${nf} actif${nf > 1 ? 's' : ''})` : ' : toutes les séances');
   document.querySelectorAll('#rGroupe button').forEach(b => b.classList.toggle('on', b.dataset.v === rf.groupe));
-  const ss = filtrees(), grp = new Map();
+  const ss = filtrees(), grp = new Map(); rendreRecords(ss);
   for (const s of ss) { const c = cleGroupe(s, rf.groupe); if (!grp.has(c.k)) grp.set(c.k, Object.assign(c, { l: [] })); grp.get(c.k).l.push(s); }
   const G = [...grp.values()]; // du plus récent au plus ancien (séances déjà triées)
   // barres : heures par groupe et par sport, 12 derniers groupes, du plus ancien au plus récent
@@ -724,6 +748,8 @@ async function charger() {
   Annee.preparerFond(toutes, () => { if (vue === 'recap') Annee.banniere($('anBan'), toutes, ouvrirSeance); }, vents);
 }
 if ('serviceWorker' in navigator && !S.APPLI) navigator.serviceWorker.register('sw.js').catch(() => {});
+const CHARGE = Date.now();
+addEventListener('pageshow', e => { if (e.persisted && +sessionStorage.getItem('seances.corrige') > CHARGE) location.reload(); });
 charger();
 </script>
 </body>

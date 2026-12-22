@@ -69,7 +69,7 @@ const Manoeuvres = (() => {
   const empreinte = W => { let h = 0; const t = JSON.stringify([W.source, W.pts, W.tr ? W.tr.locs : 0]); for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return h; };
   async function deSeance(s, P) {
     const S = Seances; if (!s || s.manuel || !S.aVent(s.sport)) return null;
-    const lire = async () => { if (P) return P; const R = []; for (const x of s.sources) R.push(Traces.lire(await S.contenu(x), await S.nomSource(x))); return P = Traces.fusionner(R).pts; };
+    const lire = async () => { if (P) return P; const R = []; for (const x of s.sources) R.push(S.corriger(x, Traces.lire(await S.contenu(x), await S.nomSource(x)))); return P = Traces.fusionner(R).pts; };
     let W = Vent.courant(s.id);
     if (!W) { const p = await lire(); if (p.length < 30) return null; try { await Vent.arome(s.id, p.map(q => ({ lat: q.lat, lon: q.lon, t: q.t })), p[0].t, p[p.length - 1].t); } catch { return null; } W = Vent.courant(s.id); if (!W) return null; }
     const k = 'man:' + s.id, cle = [VERSION, s.sources.join('|'), s.t0, s.t1, Math.round(s.dist), empreinte(W)].join(';');

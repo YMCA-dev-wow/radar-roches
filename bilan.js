@@ -151,7 +151,7 @@ const Bilan = (() => {
     if (c && c.v === VERSION && c.taille === s.taille && c.roches === SIG_ROCHES && Math.abs((c.seuil || 0) - Seances.seuilDepl()) < 1e-6 && !(c.maree === 'predite' && navigator.onLine && Date.now() - (c.calcule || 0) > 3600e3)) return c;
     etape = 'chargement du moteur'; await pret;
     etape = 'lecture de la trace';
-    const R = Traces.lire(await Seances.contenu(s.src), s.nom);
+    const R = Seances.corriger(s.src, Traces.lire(await Seances.contenu(s.src), s.nom));
     const pts = Traces.completer(R.pts.slice().sort((a, b) => a.t - b.t));
     const b = { v: VERSION, taille: s.taille, roches: SIG_ROCHES, seuil: Seances.seuilDepl(), tDepl: 0, dDepl: 0, calcule: Date.now(), sauts: [], evites: [], contacts: [] };
     if (pts.length >= 30 && R.type !== 'manuel') { // séance manuelle : trace dessinée, ni roches ni sauts ni vitesses

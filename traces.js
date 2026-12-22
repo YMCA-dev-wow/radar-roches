@@ -18,6 +18,13 @@ const Traces = (() => {
       out[i].v = out[i].vDev != null ? out[i].vDev : Math.hypot(dx, dy) / dt;
       out[i].cap = Math.hypot(dx, dy) > 1 ? (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360 : (i ? out[i - 1].cap : 0);
     }
+    // passages retirés par l'utilisateur (pointes fausses du GPS) : vitesse affichée interpolée entre les bords, vBrut = mesurée
+    for (let i = 0; i < out.length; i++) if (out[i].faux) {
+      let j = i; while (j < out.length - 1 && out[j + 1].faux) j++;
+      const p = out[i - 1], q = out[j + 1], ta = p ? p.t : 0, tb = q ? q.t : 0;
+      for (let k = i; k <= j; k++) { out[k].vBrut = out[k].v; out[k].v = p && q ? p.v + (q.v - p.v) * (out[k].t - ta) / (tb - ta) : p ? p.v : q ? q.v : 0; }
+      i = j;
+    }
     return out;
   }
 
@@ -194,6 +201,30 @@ const Traces = (() => {
     return R;
   }
 
+  // corrections de l'utilisateur { a, b : partie gardée (séance rognée) ; faux : [[t0, t1]…] passages exclus des vitesses max }.
+  // Le fichier n'est pas modifié. Durée et distance ne changent qu'avec le rognage.
+  function corriger(R, c) {
+    if (!c || R.type === 'manuel' || !R.pts.length) return R;
+    const dans = x => x.t == null || ((c.a == null || x.t >= c.a) && (c.b == null || x.t <= c.b)), F = c.faux || [];
+    if (c.a != null || c.b != null) for (const k of ['pts', 'sauts', 'chocs', 'brut']) R[k] = R[k].filter(dans);
+    for (const p of R.pts) if (F.some(([a, b]) => p.t >= a && p.t <= b)) p.faux = 1;
+    R.pts = completer(R.pts); return R;
+  }
+  // Fin de séance en voiture (montre oubliée) : au moins 60 s à plus de 13,5 m/s de moyenne (49 km/h), puis plus de retour :
+  // la trace finit à plus de 1,5 km. → heure du dernier moment presque à l'arrêt avant ce trajet, ou null
+  function voiture(pts) {
+    const n = pts.length; if (n < 60) return null;
+    let j = 0, c = -1;
+    for (let i = 0; i < n; i++) {
+      while (j < n - 1 && pts[j].t - pts[i].t < 60000) j++;
+      const dt = (pts[j].t - pts[i].t) / 1000; if (dt < 60 || dt > 90) continue;
+      if (distM(pts[i], pts[j]) / dt > 13.5) { c = i; break; }
+    }
+    if (c < 0) return null;
+    while (c > 0 && pts[c].v > 1.5) c--;
+    return c > 0 && distM(pts[c], pts[n - 1]) > 1500 ? pts[c].t : null;
+  }
+
   // ---------- même sortie enregistrée plusieurs fois (radar du téléphone + montre) ----------
   // Le téléphone fait foi ; les autres enregistrements ne complètent que ce qu'il n'a pas (décision du 22/12/2026).
   const RANG = { journal: 0, fit: 1, gpx: 2, manuel: 3 };
@@ -272,11 +303,15 @@ const Traces = (() => {
       else dv = d / dt <= lim ? d : ref * dt;
       cum[i] = cum[i - 1] + (dv / dt < 30 ? dv : 0);
     }
+    // passages retirés (p.faux) : aucune vitesse max ne se calcule sur une fenêtre qui en touche un
+    const nF = new Int32Array(n + 1); for (let i = 0; i < n; i++) nF[i + 1] = nF[i] + (pts[i].faux ? 1 : 0);
+    const net = (i, j) => nF[j + 1] === nF[i];
+    let t2s = null;   // où est le max sur 2 s
     // instantanée : médiane de 3 points (écarte les pointes isolées du GPS)
     let vInst = 0;
-    for (let i = 1; i < n - 1; i++) { const a = [pts[i - 1].v, pts[i].v, pts[i + 1].v].sort((x, y) => x - y)[1], dt = (pts[i + 1].t - pts[i].t) / 1000, vc = dt > 0 ? (cum[i + 1] - cum[i]) / dt : 0; if (a < 30 && a <= vc * 1.5 + 3 && a > vInst) vInst = a; }
-    const surDuree = s => { let m = 0; for (let i = 0, j = 0; i < n; i++) { while (j < n && pts[j].t - pts[i].t < s * 1000) j++; if (j >= n) break; const dt = (pts[j].t - pts[i].t) / 1000; if (dt <= s * 2) m = Math.max(m, (cum[j] - cum[i]) / dt); } return m; };
-    const surDist = D => { let m = 0; for (let i = 0, j = 0; i < n; i++) { while (j < n && cum[j] - cum[i] < D) j++; if (j >= n) break; const dt = (pts[j].t - pts[i].t) / 1000; if (dt > 0) m = Math.max(m, (cum[j] - cum[i]) / dt); } return m; };
+    for (let i = 1; i < n - 1; i++) { const a = [pts[i - 1].v, pts[i].v, pts[i + 1].v].sort((x, y) => x - y)[1], dt = (pts[i + 1].t - pts[i].t) / 1000, vc = dt > 0 ? (cum[i + 1] - cum[i]) / dt : 0; if (a < 30 && a <= vc * 1.5 + 3 && a > vInst && net(i - 1, i + 1)) vInst = a; }
+    const surDuree = s => { let m = 0; for (let i = 0, j = 0; i < n; i++) { while (j < n && pts[j].t - pts[i].t < s * 1000) j++; if (j >= n) break; const dt = (pts[j].t - pts[i].t) / 1000; if (dt <= s * 2 && (cum[j] - cum[i]) / dt > m && net(i, j)) { m = (cum[j] - cum[i]) / dt; t2s = [pts[i].t, pts[j].t]; } } return m; };
+    const surDist = D => { let m = 0; for (let i = 0, j = 0; i < n; i++) { while (j < n && cum[j] - cum[i] < D) j++; if (j >= n) break; const dt = (pts[j].t - pts[i].t) / 1000; if (dt > 0 && (cum[j] - cum[i]) / dt > m && net(i, j)) m = (cum[j] - cum[i]) / dt; } return m; };
     const duree = pts[n - 1].t - pts[0].t;
     let tDepl = 0, dDepl = 0;
     if (seuil > 0) for (let i = 1; i < n; i++) {
@@ -284,7 +319,7 @@ const Traces = (() => {
       if (dt > 0 && dt <= 10 && dd / dt >= seuil) { tDepl += dt * 1000; dDepl += dd; }
     }
     return { t0: pts[0].t, t1: pts[n - 1].t, duree, dist: cum[n - 1], vmoy: duree > 0 ? cum[n - 1] / (duree / 1000) : 0,
-      vInst, v2s: surDuree(2), v100: surDist(100), v250: surDist(250), v500: surDist(500), v1852: surDist(1852),
+      vInst, v2s: surDuree(2), v100: surDist(100), v250: surDist(250), v500: surDist(500), v1852: surDist(1852), t2s,
       seuil: seuil || 0, tDepl, dDepl, vDepl: tDepl > 0 ? dDepl / (tDepl / 1000) : 0 };
   }
 
@@ -347,5 +382,5 @@ const Traces = (() => {
       + '\n</trkseg></trk>\n</gpx>\n';
   }
 
-  return { prioriser, ecart, fusionner, cardio, lire, completer, chiffres, alleger, gpx, pompage, distM, rognerKite, distVol, sautsVol };
+  return { corriger, voiture, prioriser, ecart, fusionner, cardio, lire, completer, chiffres, alleger, gpx, pompage, distM, rognerKite, distVol, sautsVol };
 })();

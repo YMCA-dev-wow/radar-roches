@@ -1300,7 +1300,7 @@ $('gpxFile').onchange = async e => {
 async function ouvrirContenus(contenus, nom) {
   togglePlay(false);
   contenusCourants = contenus;
-  const F = Traces.fusionner(contenus.map(c => Traces.lire(c.contenu, c.nom, { vSupp: +$('vSupp').value }))), R = F.R;   // même sortie : téléphone d'abord, complété par la montre
+  const F = Traces.fusionner(contenus.map(c => Seances.corriger(c.src, Traces.lire(c.contenu, c.nom, { vSupp: +$('vSupp').value })))), R = F.R;   // même sortie : téléphone d'abord, complété par la montre
   pts = F.pts; sautsJournal = F.sauts; chocsJournal = F.chocs; brutFIT = F.brut;
   reglagesJournal = (R.find(r => r.reglages) || {}).reglages || null; exempleJournal = (R.find(r => r.exemple) || {}).exemple || null;
   sansHeure = R.some(r => r.sansHeure);
@@ -1312,7 +1312,7 @@ async function ouvrirContenus(contenus, nom) {
   manuelCourant = (R.find(r => r.type === 'manuel') || {}).manuel || null;
   if (manuelCourant && pts.length < 2) return afficherManuelSeul(nom);
   if (pts.length < 10) throw new Error('trop peu de points');
-  chiffresSeance = Traces.chiffres(pts, Seances.seuilDepl());
+  chiffresSeance = Seances.vSaisie(contenus.map(c => c.src), Traces.chiffres(pts, Seances.seuilDepl()));
   $('info').textContent = manuelCourant ? 'Séance manuelle · trace dessinée, parcourue à vitesse constante' : (sansHeure ? '⚠ trace sans heures, vitesse supposée constante · ' : '') + `${nom} · ${new Date(pts[0].t).toLocaleDateString('fr-FR')} ${heure(pts[0].t)} · ${pts.length} points${repris}`;
   majTitre();
   map.invalidateSize();
