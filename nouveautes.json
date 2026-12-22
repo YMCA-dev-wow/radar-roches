@@ -2,6 +2,18 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 120,
+      "date": "2026-12-22",
+      "titre": "Version 0.9 : les nouveautés de fin décembre",
+      "couvre": [114, 119],
+      "points": [
+        "Jibes et tacks pour les sports à vent : nombre, réussite et vitesse gardée, avec la trajectoire de chacun. La page « Vent et manœuvres » y ajoute la meilleure VMG, les caps et les allures.",
+        "Séances : résumé personnalisable (blocs et ordre au choix), carte en grand dans le détail en glissant le bandeau vers le bas, et une explication en touchant un chiffre.",
+        "Import de plusieurs fichiers d'un coup, .zip compris. Une sortie enregistrée par le téléphone et la montre ne fait plus qu'une séance, avec la fréquence cardiaque.",
+        "Et diverses corrections et améliorations d'affichage."
+      ]
+    },
+    {
       "id": 119,
       "date": "2026-12-22",
       "titre": "Version 0.9 : toucher un chiffre pour le comprendre",
