@@ -202,7 +202,9 @@ let toutes = [], vue = S.pref('vue', 'liste'), selMode = false, choisies = new S
 // ouvrir une séance : la position du calendrier (période affichée, jour ouvert) est gardée pour le retour (16/12/2026 : on
 // revenait sur aujourd'hui, pénible pour corriger une à une les séances d'un import ancien)
 const ouvrirSeance = id => {
-  try { sessionStorage.setItem('seances.retour', JSON.stringify({ calDate: +calDate, calMode, calJour })); } catch {}
+  // liste : la séance ouverte revient à la même hauteur d'écran, avec le filtre d'un groupe du récap s'il y en avait un
+  const el = document.querySelector(`#liste .carteS[data-id="${CSS.escape(id)}"]`);
+  try { sessionStorage.setItem('seances.retour', JSON.stringify({ calDate: +calDate, calMode, calJour, vue, id, y: scrollY, haut: el ? el.getBoundingClientRect().top : null, filtre: filtreListe && { lib: filtreListe.lib, ids: toutes.filter(filtreListe.f).map(s => s.id) } })); } catch {}
   location.href = 'seance.html?id=' + encodeURIComponent(id);
 };
 const jourCle = t => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
@@ -333,11 +335,11 @@ async function garminNouvelles(auto = false) {
   if (!auto) bl('<div class="l1"><span>Garmin : recherche…</span></div>'); Garmin.noter({ essai: Date.now() });
   try {
     const R = await Garmin.nouvelles((n, t) => bl(`<div class="l1"><span>Garmin : ${n < t ? 'récupération…' : 'lecture…'}</span><small>${n} / ${t}</small></div><div class="barreG"><i style="width:${100 * n / t}%"></i></div>`));
-    if (R.ajoutes.length) await charger();
+    if (R.ajoutes.length || R.corriges) await charger();
     if (R.erreur) return auto && !R.faits && R.erreur.code !== 'cle' ? (z.innerHTML = '') : fin(Garmin.message(R.erreur, R));
-    if (auto && !R.ajoutes.length) { z.innerHTML = ''; return; }
+    if (auto && !R.ajoutes.length && !R.corriges) { z.innerHTML = ''; return; }
     const b = Garmin.bilan(R), v = Garmin.etat().derniereVue;
-    if (!R.total) b.texte = 'La montre est-elle synchronisée avec Garmin Connect ?' + (v ? ` Dernière activité vue : ${new Date(v).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' })}.` : '');
+    if (!R.total && !R.corriges) b.texte = 'La montre est-elle synchronisée avec Garmin Connect ?' + (v ? ` Dernière activité vue : ${new Date(v).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' })}.` : '');
     fin(b);
   } catch (e) { if (auto && !['cle', 'sans_cle'].includes(e.code)) z.innerHTML = ''; else fin(Garmin.message(e)); }
 }
@@ -407,6 +409,7 @@ $('voileJ').onclick = fermerVolet;
 let calMode = S.pref('cal.mode', 'mois'), calDate = new Date(), calJour = null;
 // retour d'une séance : même période et même jour qu'avant (aujourd'hui : glisser, ou toucher à nouveau Semaine/Mois/Année)
 const retourCal = (() => { try { const r = JSON.parse(sessionStorage.getItem('seances.retour')); sessionStorage.removeItem('seances.retour'); return r; } catch { return null; } })();
+if (retourCal && retourCal.filtre && retourCal.vue === vue) { const ids = new Set(retourCal.filtre.ids); filtreListe = { lib: retourCal.filtre.lib, f: s => ids.has(s.id) }; }
 if (retourCal && retourCal.calDate) { calDate = new Date(retourCal.calDate); if (retourCal.calMode) calMode = retourCal.calMode; }
 const parJour = () => { const m = new Map(), mA = matosActif(); for (const s of toutes) { if (!okMatos(s, mA)) continue; const k = jourCle(s.t0); if (!m.has(k)) m.set(k, []); m.get(k).push(s); } return m; };
 const points = l => (l || []).slice(0, 3).map(s => `<i style="background:${S.couleur(s)}"></i>`).join('');
@@ -711,6 +714,10 @@ async function charger() {
   $('chargement').hidden = true;
   changerVue(vue);
   if (retourCal && retourCal.calJour && vue === 'cal' && !charger.fait) voletJour(retourCal.calJour); // jour qui était ouvert
+  if (retourCal && retourCal.vue === vue && !charger.fait) {   // liste ou récap : à l'endroit quitté, autour de la séance d'où l'on revient
+    const el = vue === 'liste' && retourCal.haut != null && document.querySelector(`#liste .carteS[data-id="${CSS.escape(retourCal.id)}"]`);
+    scrollTo(0, el ? el.getBoundingClientRect().top + scrollY - retourCal.haut : retourCal.y || 0);
+  }
   charger.fait = true;
   const vents = ventsManquants();
   // récap de l'année : chiffres des nouvelles séances calculés en tâche de fond (une fois par séance), météo après le vent

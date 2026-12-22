@@ -103,12 +103,10 @@ function carteSVG() {
     if (b !== cour) { if (i > 0) { const q = tr[Math.max(0, i - pas)]; chemins[b] += 'M' + X(q) + ' ' + Y(q) + 'L' + p; } else chemins[b] += 'M' + p; cour = b; }
     else chemins[b] += 'L' + p;
   }
-  const deb = tr[0], fin = tr[tr.length - 1], sM = S.seuilMan(s.sport);
-  // jibes et tacks : point plein = réussi, cercle orange = sous le seuil
-  const ptsM = (man || []).filter(m => m.type !== 'droit').map(m => { const q = [m.lat, m.lon], ok = m.vmin >= sM; return `<circle cx="${X(q)}" cy="${Y(q)}" r="3.6" fill="${ok ? '#fff' : '#071318'}" stroke="${ok ? '#071318' : '#ff9f0a'}" stroke-width="${ok ? 1.2 : 1.8}"/>`; }).join('');
+  const deb = tr[0], fin = tr[tr.length - 1];
   return `<svg viewBox="0 0 ${W} ${H}" ><rect width="${W}" height="${H}" fill="#0c2329"/>` +
     (dc ? `<path d="${dc}" fill="none" stroke="#6f97a1" stroke-width="1.2" stroke-linejoin="round"/>` : '') +
-    chemins.map((d, i) => d ? `<path d="${d}" fill="none" stroke="${COUL[i]}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>` : '').join('') + ptsM +
+    chemins.map((d, i) => d ? `<path d="${d}" fill="none" stroke="${COUL[i]}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>` : '').join('') +
     `<circle cx="${X(deb)}" cy="${Y(deb)}" r="5" fill="#30d158" stroke="#071318" stroke-width="2"/><circle cx="${X(fin)}" cy="${Y(fin)}" r="5" fill="#ff3b30" stroke="#071318" stroke-width="2"/></svg>`;
 }
 // courbe de vitesse : médiane par tranche (≈ 120 tranches)

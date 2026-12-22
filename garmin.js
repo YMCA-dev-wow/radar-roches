@@ -51,10 +51,31 @@ const Garmin = (() => {
     }
     const out = l.filter(a => a.activityId != null && (!jusqua || iso(depart(a)) <= jusqua)).map(a => ({ id: String(a.activityId), t: depart(a), g: groupe(a), nom: a.activityName || '', dist: +a.distance || 0, duree: (+a.duration || 0) * 1000 }));
     // déjà là : récupérée auparavant, ou fichier importé à la main (départ à moins de 2 min ; un journal du radar n'en est pas un)
-    const E = lire(), t0 = (await S.liste()).filter(s => !s.manuel && s.sources.some(x => x.startsWith('f:'))).map(s => s.t0);
+    const E = lire(), avant = await S.liste(), t0 = avant.filter(s => !s.manuel && s.sources.some(x => x.startsWith('f:'))).map(s => s.t0);
     for (const a of out) a.deja = !!E.vus[a.id] || t0.some(t => Math.abs(t - a.t) < 120000);
+    out.corriges = await reprendreNoms(out, avant);
     if (out.length) { const m = Math.max(...out.map(a => a.t)); if (!(E.derniereVue > m)) noter({ derniereVue: m }); }
     return out;
+  }
+
+  // Noms des activités déjà importées, d'où vient le sport (Garmin ne propose que « planche à voile », le nom dit « Wingfoil ») :
+  // retrouvées par le numéro Garmin du fichier, sinon par l'heure de départ. → nombre de séances qui ont changé de sport
+  const numero = nom => (/(?:^|_)(\d{9,})(?:_ACTIVITY)?\.fit$/i.exec(nom || '') || [])[1];
+  async function reprendreNoms(l, avant) {
+    const parId = new Map(l.map(a => [a.id, a])), T = new Map();
+    for (const f of await S.sources()) if (f.type === 'fit') {
+      let a = parId.get(numero(f.nom));
+      if (!a && !numero(f.nom)) { const s = avant.find(x => x.sources.length === 1 && x.sources[0] === f.src); a = s && l.find(x => Math.abs(x.t - s.t0) < 120000); }
+      if (a && a.nom && a.nom !== f.titre) T.set(f.src, a.nom);
+    }
+    if (!T.size || !(await S.titrer(T))) return 0;
+    const sp = new Map(avant.map(s => [s.id, s.sport]));
+    return (await S.liste()).filter(s => sp.has(s.id) && sp.get(s.id) !== s.sport).length;
+  }
+  // plus ancienne séance Garmin importée avant que le nom soit gardé (22/12/2026) ; null : rien à rattraper
+  async function sansNom() {
+    const l = new Set((await S.sources()).filter(f => f.type === 'fit' && !f.titre && /^Garmin_/.test(f.nom)).map(f => f.src)); if (!l.size) return null;
+    const t = (await S.liste()).filter(s => s.sources.some(x => l.has(x))).map(s => s.t0); return t.length ? Math.min(...t) : null;
   }
 
   // ---------- récupération ----------
@@ -83,6 +104,7 @@ const Garmin = (() => {
           if (o[0] === 0x50 && o[1] === 0x4b) { const z = (await S.dezipper(new Blob([o]))).find(x => /\.fit$/i.test(x.name)); if (z) f = new File([z], nom); }
           else if (o.length > 12 && String.fromCharCode(...o.subarray(8, 12)) === '.FIT') f = new File([o], nom);
         } catch (e) { if (e.code !== 'absent') throw e; }
+        if (f && l[i].nom) f.titre = l[i].nom;
         if (f) lot.push({ id: l[i].id, f });
         else { const vus = lire().vus; vus[l[i].id] = 1; noter({ vus }); R.vides++; R.faits++; }   // saisie à la main sur Garmin : pas de fichier
         if (progres) progres(i + 1, l.length);
@@ -98,9 +120,13 @@ const Garmin = (() => {
   }
   // nouvelles séances des sports choisis : 7 jours avant la dernière recherche complète (montre synchronisée en retard), 30 jours la 1re fois
   async function nouvelles(progres) {
-    const E = lire(), l = (await activites(iso(E.jusqua ? E.jusqua - 7 * JOUR : Date.now() - 30 * JOUR))).filter(a => !a.deja && pris(a.g, E));
+    const E = lire(), base = iso(E.jusqua ? E.jusqua - 7 * JOUR : Date.now() - 30 * JOUR), vieux = E.noms ? null : await sansNom();
+    // une fois : liste depuis la plus ancienne séance importée, pour lire les noms manquants ; les séances non prises alors ne sont pas proposées
+    const tout = await activites(vieux && iso(vieux - JOUR) < base ? iso(vieux - JOUR) : base), l = tout.filter(a => !a.deja && pris(a.g, E) && iso(a.t) >= base);
+    noter({ noms: 1 });
     for (const a of E.reste || []) if (!E.vus[a.id] && !l.some(x => x.id === a.id)) l.push(a);
     const R = l.length ? await recuperer(l, progres) : { ajoutes: [], doublons: [], regroupees: 0, vides: 0, total: 0, faits: 0, erreur: null };
+    R.corriges = tout.corriges;
     if (!l.length) noter({ dernier: Date.now(), dernieres: 0 });
     if (!R.erreur && lire().derniereVue) noter({ jusqua: Date.now() });   // compte encore vide : 30 jours de nouveau la prochaine fois
     return R;
@@ -119,12 +145,14 @@ const Garmin = (() => {
     if (c === 'occupe') return { titre: 'Récupération déjà en cours.', texte: 'Attends la fin avant d’en lancer une autre.' };
     return { titre: 'Garmin a renvoyé une erreur.', texte: suite + 'Réessaie plus tard' + (e && e.message ? ` (${e.message}).` : '.') };
   }
+  const corrige = n => n > 1 ? `${n} séances ont changé de sport, d’après leur nom sur Garmin` : 'une séance a changé de sport, d’après son nom sur Garmin';
   const bilan = R => {
     const pl = (n, a, b) => `${n} ${n > 1 ? b : a}`, n = R.ajoutes.length, t = [];
     if (R.regroupees) t.push(pl(R.regroupees, 'regroupée avec le journal du radar', 'regroupées avec le journal du radar'));
     if (R.doublons.length) t.push(pl(R.doublons.length, 'déjà importée, ignorée', 'déjà importées, ignorées'));
     if (R.vides) t.push(pl(R.vides, 'activité sans position GPS', 'activités sans position GPS'));
+    if (R.corriges) t.push(corrige(R.corriges));
     return { titre: n ? pl(n, 'séance ajoutée', 'séances ajoutées') : 'Aucune nouvelle séance.', texte: t.join(' · ') };
   };
-  return { dispo, relie, relier, oublier, coller: async () => (await P().coller()).texte, etat: lire, noter, joursRestants, activites, recuperer, nouvelles, aChercher, pris, nomGroupe, estGlisse, message, bilan, iso };
+  return { dispo, relie, relier, oublier, coller: async () => (await P().coller()).texte, etat: lire, noter, joursRestants, activites, recuperer, nouvelles, aChercher, pris, nomGroupe, estGlisse, message, bilan, corrige, iso };
 })();

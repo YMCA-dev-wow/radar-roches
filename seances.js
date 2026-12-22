@@ -74,6 +74,20 @@ const Seances = (() => {
   // pour ce nom (fiche Modifier), appliqué à toutes ses séances sans sport saisi ; se corrige en modifiant la même séance.
   const NOM_SPORT = [[/wing/i, 'wing'], [/kite/i, 'kite'], [/windsurf|planche/i, 'windsurf'], [/paddle|\bsup\b/i, 'sup'], [/sail|voile/i, 'voile'], [/\bsurf/i, 'surf']];
   const sportDuNom = nom => { if (!nom) return null; const r = NOM_SPORT.find(x => x[0].test(nom)), c = lireLS('sportsMontre', {})[nom.toLowerCase()]; return c ? c.sport : r ? r[1] : null; };
+  // Sport d'après le nom de l'activité sur Garmin Connect (« Saint-Suliac Wingfoil ») : Garmin n'a que « planche à voile » ou
+  // « kitesurf », le nom corrigé à la main en dit plus. Comparé aux noms des sports de l'appli (y compris ajoutés) et aux
+  // appellations courantes ; le texte reconnu le plus long l'emporte (« SUP foil » avant « SUP »). null : rien de reconnu.
+  const SPORT_TITRE = [[/\bkite[\s-]*foil\w*/, 'kitefoil'], [/\bwind[\s-]*foil\w*/, 'windfoil'], [/\bpara[\s-]*wing\w*/, 'parawing'], [/\bwing(?!suit)[\s-]*(?:foil\w*|surf\w*)?/, 'wing'],
+    [/\bwind[\s-]*surf\w*|\bplanche a voile/, 'windsurf'], [/\bkite[\s-]*(?:surf\w*|board\w*)?/, 'kite'], [/\bsurf[\s-]*foil\w*|\bdown[\s-]*wind\w*/, 'foil'],
+    [/\bstand[\s-]*up[\s-]*paddle\w*|\bpaddle\w*|\bsup\b/, 'sup'], [/\bsurf\w*/, 'surf'], [/\bvoile\b|\bsail\w*|\bderiveur\w*|\bcatamaran\w*/, 'voile']];
+  const sansAccent = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function sportDuTitre(titre, l = sports()) {
+    const t = sansAccent(titre); if (!t) return null;
+    let id = null, n = 0; const voir = (r, x) => { const m = r.exec(t), k = m ? m[0].trim().length : 0; if (k > n) { n = k; id = x; } };
+    for (const s of l) { const mots = sansAccent(s.nom).match(/[a-z0-9]+/g); if (s.id !== 'autre' && mots && mots.join('').length > 1) voir(new RegExp('\\b' + mots.join('[^a-z0-9]*') + '\\b'), s.id); }
+    for (const [r, x] of SPORT_TITRE) if (l.some(s => s.id === x)) voir(r, x);
+    return id;
+  }
   const retenirSport = (s, sport) => { if (!s.sportNom || !sport) return; const l = lireLS('sportsMontre', {}), k = s.sportNom.toLowerCase(); if (!l[k] || l[k].id === s.id) { l[k] = { sport, id: s.id }; ecrireLS('sportsMontre', l); } };
 
   // ---------- quiver (Plus → Mon matos) ----------
@@ -136,7 +150,7 @@ const Seances = (() => {
     }
     try {
       const cles = await idbCles('fichiers'), fs = await idbTout('fichiers');
-      fs.forEach((f, i) => l.push({ src: 'f:' + cles[i], nom: f.nom, date: f.ajoute, taille: f.taille, type: f.type }));
+      fs.forEach((f, i) => l.push({ src: 'f:' + cles[i], nom: f.nom, date: f.ajoute, taille: f.taille, type: f.type, titre: f.titre }));
     } catch {}
     return l;
   }
@@ -154,8 +168,14 @@ const Seances = (() => {
   async function ajouterFichier(file) {
     const fit = /\.fit$/i.test(file.name), data = fit ? await file.arrayBuffer() : await file.text();
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    await idbPut('fichiers', id, { nom: file.name, type: fit ? 'fit' : /\.jsonl$/i.test(file.name) ? 'journal' : 'gpx', data, taille: file.size, ajoute: Date.now() });
+    await idbPut('fichiers', id, { nom: file.name, type: fit ? 'fit' : /\.jsonl$/i.test(file.name) ? 'journal' : 'gpx', data, taille: file.size, ajoute: Date.now(), ...(file.titre ? { titre: file.titre } : {}) });   // titre : nom de l'activité sur Garmin Connect
     return 'f:' + id;
+  }
+  // titres(Map src → nom sur Garmin Connect) : notés dans les fichiers déjà importés ; → true si au moins un a changé
+  async function titrer(titres) {
+    let n = 0;
+    for (const [src, t] of titres) { const k = src.slice(2), f = await idbGet('fichiers', k); if (f && t && f.titre !== t) { f.titre = t; await idbPut('fichiers', k, f); n++; } }
+    return n > 0;
   }
   // ---------- import de plusieurs fichiers ----------
   // contenu d'un .zip (export Garmin Connect) : fichiers FIT / GPX, sans bibliothèque (répertoire central + deflate du navigateur)
@@ -372,7 +392,7 @@ const Seances = (() => {
   // liste(progres) : séances triées de la plus récente à la plus ancienne ; progres(fait, total) pendant le calcul des résumés
   async function liste(progres) {
     const m = meta(), sups = new Set(m.supprimes), src = (await sources()).filter(s => !sups.has(s.src));
-    const res = new Map();
+    const res = new Map(), tit = new Map(src.map(s => [s.src, s.titre])), lS = sports();
     let fait = 0;
     for (const s of src) {
       try { res.set(s.src, await resume(s)); } catch (e) { res.set(s.src, null); }
@@ -387,10 +407,10 @@ const Seances = (() => {
         if (vus.has(g)) continue; vus.add(g);
         const membres = m.groupes[g].filter(x => res.get(x) && !vide(res.get(x)));
         if (!membres.length) continue;
-        const mb = membres.map(x => ({ src: x, r: res.get(x) }));
+        const mb = membres.map(x => ({ src: x, r: res.get(x), sT: sportDuTitre(tit.get(x), lS) }));
         let f = null; try { f = await resumeFusion(g, mb); } catch (e) { console.warn('fusion', g, e); }
         out.push(construire(g, mb, m, f));
-      } else if (!vide(res.get(s.src))) out.push(construire(s.src, [{ src: s.src, r: res.get(s.src) }], m));
+      } else if (!vide(res.get(s.src))) out.push(construire(s.src, [{ src: s.src, r: res.get(s.src), sT: sportDuTitre(s.titre, lS) }], m));
     }
     await nommer(out);
     return out.sort((a, b) => b.t0 - a.t0);
@@ -426,16 +446,18 @@ const Seances = (() => {
     membres.sort((a, b) => f ? f.ordre.indexOf(a.src) - f.ordre.indexOf(b.src) : a.r.t0 - b.r.t0);   // même sortie : téléphone d'abord
     const R = membres.map(x => x.r), mx = k => Math.max(...R.map(r => r[k] || 0)), sm = k => R.reduce((s, r) => s + (r[k] || 0), 0);
     const e = m.seances[id] || {};
+    // sport d'un enregistrement : profil du radar, sinon nom de l'activité Garmin, sinon sport du fichier
+    const sportDe = x => x.r.type === 'journal' && x.r.sportAuto || x.sT || x.r.sportAuto || null;
     const s = { id, sources: membres.map(x => x.src), groupe: membres.length > 1, t0: R[0].t0, t1: R[R.length - 1].t1, duree: sm('duree'), dist: sm('dist'),
       vInst: mx('vInst'), v2s: mx('v2s'), v100: mx('v100'), v250: mx('v250'), v500: mx('v500'), v1852: mx('v1852'), nSauts: sm('nSauts'), hMax: mx('hMax'),
       trace: R.flatMap(r => r.trace || []), traces: R.map(r => r.trace || []), type: R[0].type, profil: R[0].profil, manuel: R.every(r => r.manuel),
-      sport: e.sport !== undefined ? e.sport : R[0].sportAuto || sportDuNom(R[0].sportNom), sportNom: R[0].sportAuto ? '' : R[0].sportNom || '', commentaire: e.commentaire || R.map(r => r.description).filter(Boolean).join(' / '), lieu: e.lieu || R[0].lieu || '',
+      sport: e.sport !== undefined ? e.sport : sportDe(membres[0]) || sportDuNom(R[0].sportNom), sportNom: R[0].sportAuto ? '' : R[0].sportNom || '', commentaire: e.commentaire || R.map(r => r.description).filter(Boolean).join(' / '), lieu: e.lieu || R[0].lieu || '',
       // nom saisi : seulement s'il diffère du port proposé avant le 16/12/2026 (la fiche Modifier enregistrait le nom affiché)
       lieuSaisi: e.lieu && e.lieu !== R[0].lieu ? e.lieu : null, lieuAuto: R[0].lieu || '', matos: e.matos || null };
     if (f) {
       for (const k of ['t0', 't1', 'duree', 'dist', 'vInst', 'v2s', 'v100', 'v250', 'v500', 'v1852', 'nSauts', 'hMax', 'trace']) s[k] = f[k];
       s.traces = [f.trace]; s.fusion = { principales: f.principales, couvert: f.couvert, sautsPrinc: f.sautsPrinc };
-      if (e.sport === undefined) s.sport = (R.find(r => r.sportAuto) || {}).sportAuto || R.map(r => sportDuNom(r.sportNom)).find(Boolean) || null;
+      if (e.sport === undefined) s.sport = membres.map(sportDe).find(Boolean) || R.map(r => sportDuNom(r.sportNom)).find(Boolean) || null;
     }
     return s;
   }
@@ -507,5 +529,5 @@ const Seances = (() => {
 
   return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, vit, dist, duree, fr, sports, setSports, sport, aVent, seuilMan, setSeuilManNd, bornerSeuilMan, proposerVent, SPORTS_DEFAUT, PALETTE,
     nid, quiver, setQuiver, categories, pourSport, coutMatos, fusionnerMatos, matosDe, matosTexte,
-    liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, importer, dezipper, blocsResume, setBlocsResume, compte, bilanDe, retenirSport, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
+    liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, importer, dezipper, blocsResume, setBlocsResume, compte, bilanDe, retenirSport, sportDuTitre, sources, titrer, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
 })();

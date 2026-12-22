@@ -2,6 +2,17 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 117,
+      "date": "2026-12-22",
+      "titre": "Jibes sur la carte et sport des séances Garmin",
+      "points": [
+        "Séances Garmin (version développement) : le sport est lu dans le nom de l'activité (« Saint-Suliac Wingfoil »), Garmin ne proposant que la planche à voile. Les séances déjà importées sont reclassées à la récupération suivante, sauf si leur sport a été choisi dans l'appli.",
+        "Jibes et tacks : retirés de la petite carte du résumé, ils s'affichent au choix sur la carte du détail (bouton Jibes et tacks de la légende) ; toucher un point donne ses vitesses et l'accès à la manœuvre.",
+        "Détail d'un jibe ou d'un tack : glisser le doigt sur la courbe de vitesse montre la position sur la trace.",
+        "Retour d'une séance vers la liste : elle se rouvre à l'endroit quitté."
+      ]
+    },
+    {
       "id": 116,
       "date": "2026-12-22",
       "titre": "Séances Garmin et résumé personnalisable",

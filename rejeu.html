@@ -84,6 +84,9 @@
   #vmDefil.long { max-height: 42vh; overflow: auto; } table.vh input.h { padding: 5px 2px; min-width: 64px; }
   .supL { border: 0; background: none; color: var(--muted); padding: 4px 6px; font-size: 14px; }
   #roseV { display: block; margin: 8px auto; width: 170px; height: 170px; touch-action: none; cursor: pointer; }
+  #legendeC #bMan { display: flex; align-items: center; gap: 6px; margin-top: 5px; padding: 2px 8px; font-size: 11px; line-height: 1.5; border-radius: 10px; } #legendeC #bMan[hidden] { display: none; }
+  #bMan i { width: 9px; height: 9px; border-radius: 50%; background: #fff; border: 1.5px solid #071318; } #bMan.sel { background: var(--accent); color: #04221f; border-color: var(--accent); font-weight: 600; }
+  .bulleM .leaflet-popup-content-wrapper, .bulleM .leaflet-popup-tip { background: #0c2329; color: #d6f3f1; } .bulleM .leaflet-popup-content { margin: 9px 12px; font-size: 13px; line-height: 1.45; } .bulleM a { color: #5ee6d6; }
   #legendeC .grad { height: 7px; border-radius: 4px; margin: 5px 0 2px; }
   #legendeC .ech { display: flex; justify-content: space-between; }
   .pastilleSaut { background: none; border: 0; }
@@ -215,7 +218,7 @@
   <div id="ventP" hidden title="Vent : touche pour le détail"></div>
   <div id="legendeC"><div class="modes"><button data-v="vitesse">Vitesse</button><button data-v="profondeur">Profondeur</button><button data-v="allure" id="modeAllure" hidden>Allure</button><button data-v="aucune">Aucune</button></div>
     <div id="legendeAll" hidden><span><i style="background:#ff7ab6"></i>près</span><span><i style="background:#9be15d"></i>travers</span><span><i style="background:#5ac8fa"></i>portant</span></div>
-    <div id="legendeGrad"><div class="grad" id="gradC"></div><div class="ech"><span id="gradMin"></span><span id="gradMil"></span><span id="gradMax"></span></div></div></div>
+    <div id="legendeGrad"><div class="grad" id="gradC"></div><div class="ech"><span id="gradMin"></span><span id="gradMil"></span><span id="gradMax"></span></div></div><button id="bMan" hidden title="Afficher les jibes et tacks sur la carte"><i></i>Jibes et tacks</button></div>
   <div id="bandeauEx" hidden></div>
 </div>
 <div id="bas">
@@ -572,6 +575,7 @@ function dessinerTrace() {
   flushA();
   boat.addTo(trackLayer);
   majLegendeC();
+  manLayer.eachLayer(c => { const dehors = c._man.t < f0 || c._man.t > f1; c.setStyle({ opacity: dehors ? .25 : 1, fillOpacity: dehors ? .25 : 1 }); });
   sautsLayer.eachLayer(m => m.setOpacity(m._saut && (m._saut.t < f0 || m._saut.t0 > f1) ? 0.3 : 1));
 }
 // portion de la frise affichée : toute la séance, ou la portion zoomée
@@ -795,6 +799,22 @@ addEventListener('resize', () => { dessinerFrise(); resizeRadar(); map.invalidat
 // =====================================================================
 let sauts = [], sautSel = null, sautsTous = false;
 const sautsLayer = L.layerGroup().addTo(map);
+// jibes et tacks sur la carte (bouton de la légende, masqués au départ, choix gardé) : point plein = réussi, cercle orange = sous le seuil
+const manLayer = L.layerGroup().addTo(map);
+function dessinerMan() {
+  manLayer.clearLayers();
+  const l = (manVent || []).filter(m => m.type !== 'droit'), on = Seances.pref('fiche.man', false);
+  $('bMan').hidden = !l.length; $('bMan').classList.toggle('sel', on); if (!on || !l.length) return;
+  const sM = Seances.seuilMan(seanceCourante && seanceCourante.sport), [f0, f1] = fenetre();
+  for (const m of l) {
+    const ok = m.vmin >= sM, op = m.t < f0 || m.t > f1 ? .25 : 1;
+    const c = L.circleMarker([m.lat, m.lon], { radius: 6, color: ok ? '#071318' : '#ff9f0a', weight: ok ? 1.5 : 2.5, fillColor: ok ? '#fff' : '#071318', opacity: op, fillOpacity: op });
+    c._man = m;
+    c.bindPopup(`<b>${m.type === 'jibe' ? 'Jibe' : 'Tack'} ${ok ? 'réussi' : 'sous le seuil'}</b> · ${heure(m.t).slice(0, 5)}<br>${Seances.vit(m.ve).n} → <b>${Seances.vit(m.vmin).n}</b> → ${fmtVit(m.vs)}${seanceCourante ? `<br><a href="manoeuvres.html?seance=${encodeURIComponent(seanceCourante.id)}&t=${m.t}">Voir la manœuvre ›</a>` : ''}`, { className: 'bulleM', closeButton: false, autoPanPaddingTopLeft: [10, 140], autoPanPaddingBottomRight: [10, 20] });
+    c.on('click', () => seek(m.t)); c.addTo(manLayer);
+  }
+}
+$('bMan').onclick = () => { Seances.setPref('fiche.man', !Seances.pref('fiche.man', false)); dessinerMan(); };
 const fr = (v, n = 1) => v.toFixed(n).replace('.', ',');
 function ptA(t) { // position et vitesse interpolées à l'instant t (recherche dichotomique)
   let lo = 0, hi = pts.length - 1;
@@ -1593,7 +1613,7 @@ async function chargerVent() {
 function majVent() {
   pts.forEach((p, i) => { p._i = i; });
   analyseVent = ventCourant ? Vent.analyse(pts, ventCourant) : null; analyseCle = '';
-  manVent = ventCourant && (!seanceCourante || Seances.aVent(seanceCourante.sport)) ? Manoeuvres.detecter(pts, ventCourant) : null;
+  manVent = ventCourant && (!seanceCourante || Seances.aVent(seanceCourante.sport)) ? Manoeuvres.detecter(pts, ventCourant) : null; dessinerMan();
   $('modeAllure').hidden = !ventCourant; $('cVentL').hidden = !ventCourant;
   if (!ventCourant && modeTrace === 'allure') modeTrace = 'vitesse';
   majPastilleVent(); if (pts.length && pts[0].W != null) dessinerTrace(); majLegendeC(); majResume(); dessinerFrise();

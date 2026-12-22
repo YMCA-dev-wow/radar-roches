@@ -98,7 +98,10 @@ function rendreChoix(retour) {
   if (!liste.length) { z.innerHTML = '<div class="bloc"><b>Aucune activité sur cette période.</b><p class="mu" style="margin:3px 0 0">La montre est-elle synchronisée avec Garmin Connect ?</p></div>' + (retour ? '' : '<button class="bt" id="plusTard">Voir les réglages</button>'); if (!retour) $('plusTard').onclick = accueil; return; }
   const n = {}; for (const a of liste) n[a.g] = (n[a.g] || 0) + 1;
   const gs = Object.keys(n).sort((a, b) => G.pris(b) - G.pris(a) || n[b] - n[a]);
-  z.innerHTML = `<div class="bloc"><div class="titreB">Sports trouvés</div>${gs.map(g => `<label class="li"><input type="checkbox" data-g="${esc(g)}" ${G.pris(g) ? 'checked' : ''}><div>${esc(G.nomGroupe(g))}<small>${pl(n[g], 'activité', 'activités')}</small></div></label>`).join('')}</div>
+  // Garmin ne propose que quelques sports : celui écrit dans le nom de l'activité est repris à l'import
+  const lus = g => { const c = {}; for (const a of liste) if (a.g === g) { const x = Seances.sportDuTitre(a.nom); if (x) c[x] = (c[x] || 0) + 1; }
+    const l = Object.keys(c).sort((x, y) => c[y] - c[x]).map(x => Seances.sport(x).nom + ' ' + c[x]); return l.length ? ' · d’après le nom : ' + l.join(', ') : ''; };
+  z.innerHTML = (liste.corriges ? `<div class="bloc"><p style="margin:0">${esc(G.corrige(liste.corriges)).replace(/^./, c => c.toUpperCase())}.</p></div>` : '') + `<div class="bloc"><div class="titreB">Sports trouvés</div>${gs.map(g => `<label class="li"><input type="checkbox" data-g="${esc(g)}" ${G.pris(g) ? 'checked' : ''}><div>${esc(G.nomGroupe(g))}<small>${pl(n[g], 'activité', 'activités')}${esc(lus(g))}</small></div></label>`).join('')}</div>
     <div class="bloc"><div class="titreB">À récupérer <button id="detail">Choisir ›</button></div><p style="margin:0"><b style="font-size:19px" id="nb"></b> <span id="nbT"></span></p><p class="mu" style="margin:0" id="nbD"></p></div>
     <button class="bt prim" id="go"></button><p class="mu">Le choix des sports est gardé pour les fois suivantes.</p>`;
   const maj = () => { const k = liste.filter(retenue).length, d = liste.filter(a => a.deja && G.pris(a.g) && !aussi.has(a.id)).length;
@@ -126,7 +129,7 @@ async function lancer(l) {
     if (l && !R.erreur && !G.etat().jusqua) G.noter({ jusqua: Date.now() });
     await accueil(); const b = G.bilan(R);
     if (R.erreur) dire(G.message(R.erreur, R));
-    else if (!R.total && G.etat().derniereVue) dire({ titre: b.titre, texte: `La montre est-elle synchronisée avec Garmin Connect ? Dernière activité vue : ${jourC(G.etat().derniereVue)}.` }, false);
+    else if (!R.total && !R.corriges && G.etat().derniereVue) dire({ titre: b.titre, texte: `La montre est-elle synchronisée avec Garmin Connect ? Dernière activité vue : ${jourC(G.etat().derniereVue)}.` }, false);
     else { dire(b, false); if (R.ajoutes.length) proposerAuto(); }
   } catch (e) { await accueil(); dire(G.message(e)); }
 }
