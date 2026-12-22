@@ -158,7 +158,7 @@ async function accueil() {
   $('oubli').onclick = async () => { if (!confirm('Oublier la clé Garmin sur ce téléphone ? Il faudra en coller une nouvelle pour récupérer d’autres séances.')) return; await G.oublier(); ecranCle(); };
 }
 (async () => {
-  if (!await G.dispo()) { montrer('', '<div class="bloc"><b>Disponible dans l’appli Android, version développement.</b></div>'); return; }
+  if (!await G.dispo()) { montrer('', '<div class="bloc"><b>Disponible dans l’appli Android.</b></div>'); return; }
   if (!await G.relie()) return ecranCle();
   if (location.hash === '#maintenant' && G.etat().dernier) { history.replaceState(null, '', 'garmin.html'); return lancer(null); }
   accueil();

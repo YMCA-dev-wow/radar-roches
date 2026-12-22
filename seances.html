@@ -316,7 +316,7 @@ function rendreListe() {
     ex.append(b);
   }
 }
-// Importer : fichiers, et séances Garmin si l'appli les propose (canal développement)
+// Importer : fichiers, et séances Garmin dans l'appli Android
 let garminOk = false;
 Garmin.dispo().then(o => { garminOk = o; if (o) $('bOuvrir').textContent = '＋ Importer'; });
 $('bOuvrir').onclick = () => {

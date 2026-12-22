@@ -1,19 +1,14 @@
 // Séances Garmin Connect, sans câble ni ordinateur : liste des activités, choix des sports, récupération des fichiers FIT.
 // La clé personnelle reste côté Android (GarminPlugin, chiffrée) : cette page ne la relit jamais.
-// Dépend de seances.js (importer, liste, dezipper). Canal développement seulement (conditions de Garmin pour une appli
-// distribuée à éclaircir) : ailleurs, Garmin.dispo() est faux et rien n'est proposé.
+// Dépend de seances.js (importer, liste, dezipper). Appli Android seulement, tous canaux depuis le 22/12 (sur le site,
+// Garmin.dispo() est faux et rien n'est proposé). Conditions de Garmin pour une appli distribuée : à éclaircir avant la v1.0.
 'use strict';
 const Garmin = (() => {
   const S = Seances, CLE = 'radar.garmin', JOUR = 864e5;
   const lire = () => { try { return Object.assign({ sports: {}, vus: {} }, JSON.parse(localStorage.getItem(CLE))); } catch { return { sports: {}, vus: {} }; } };
   const noter = o => { const e = Object.assign(lire(), o); try { localStorage.setItem(CLE, JSON.stringify(e)); } catch {} return e; };
   let pl = null; const P = () => pl || (pl = window.Capacitor.registerPlugin('Garmin'));
-  let dispoP = null;
-  const dispo = () => dispoP || (dispoP = (async () => {
-    if (!S.APPLI) return false;
-    try { if (JSON.parse(localStorage.getItem('radar.maj.canal')) === 'dev') return true; } catch {}
-    try { return (await (await fetch('version.json', { cache: 'no-store' })).json()).canal === 'dev'; } catch { return false; }
-  })());
+  const dispo = async () => !!S.APPLI;
   const relie = async () => { try { return !!(await P().etat()).relie; } catch { return false; } };
   const iso = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
