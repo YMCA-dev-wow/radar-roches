@@ -84,8 +84,8 @@
   #vmDefil.long { max-height: 42vh; overflow: auto; } table.vh input.h { padding: 5px 2px; min-width: 64px; }
   .supL { border: 0; background: none; color: var(--muted); padding: 4px 6px; font-size: 14px; }
   #roseV { display: block; margin: 8px auto; width: 170px; height: 170px; touch-action: none; cursor: pointer; }
-  #legendeC #bMan { display: flex; align-items: center; gap: 6px; margin-top: 5px; padding: 2px 8px; font-size: 11px; line-height: 1.5; border-radius: 10px; } #legendeC #bMan[hidden] { display: none; }
-  #bMan i { width: 9px; height: 9px; border-radius: 50%; background: #fff; border: 1.5px solid #071318; } #bMan.sel { background: var(--accent); color: #04221f; border-color: var(--accent); font-weight: 600; }
+  #legendeC .points { display: flex; gap: 5px; } #legendeC .points button { display: flex; align-items: center; gap: 6px; margin-top: 5px; padding: 2px 8px; font-size: 11px; line-height: 1.5; border-radius: 10px; }
+  .points i { width: 9px; height: 9px; border-radius: 50%; background: #fff; border: 1.5px solid #071318; } #bPSauts i { width: 14px; border-radius: 5px; background: #b9f3c9; } #legendeC .points button.sel { background: var(--accent); color: #04221f; border-color: var(--accent); font-weight: 600; }
   .bulleM .leaflet-popup-content-wrapper, .bulleM .leaflet-popup-tip { background: #0c2329; color: #d6f3f1; } .bulleM .leaflet-popup-content { margin: 9px 12px; font-size: 13px; line-height: 1.45; } .bulleM a { color: #5ee6d6; }
   #legendeC .grad { height: 7px; border-radius: 4px; margin: 5px 0 2px; }
   #legendeC .ech { display: flex; justify-content: space-between; }
@@ -96,7 +96,11 @@
   #bandeauEx ul { margin: 4px 0 0; padding-left: 18px; } #bandeauEx li { margin: 2px 0; }
   #bandeauEx .x { position: absolute; top: 4px; right: 4px; padding: 2px 9px; }
   /* bas : lecture, frise, résumé */
-  #bas { flex: none; border-top: 1px solid var(--line); padding: 6px 10px 6px; background: var(--bg); }
+  #bas { flex: none; border-top: 1px solid var(--line); padding: 0 10px 6px; background: var(--bg); touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 16px 16px 0 0; }
+  #bas.doux { transition: margin-bottom .24s ease-out; }
+  #poignee { height: 24px; margin: 0 -10px; display: flex; align-items: center; justify-content: center; cursor: pointer; } #poignee::before { content: ''; width: 44px; height: 4px; border-radius: 2px; background: #3a7f7a; }
+  #bas.replie > :not(#poignee) { visibility: hidden; } #bas.replie #poignee { height: 32px; }
+  #scene.grand #medChoix { display: none; }
   #ctrl { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
   #play { width: 44px; font-size: 18px; padding: 4px; }
   #speed { width: 56px; padding: 4px; }
@@ -218,10 +222,11 @@
   <div id="ventP" hidden title="Vent : touche pour le détail"></div>
   <div id="legendeC"><div class="modes"><button data-v="vitesse">Vitesse</button><button data-v="profondeur">Profondeur</button><button data-v="allure" id="modeAllure" hidden>Allure</button><button data-v="aucune">Aucune</button></div>
     <div id="legendeAll" hidden><span><i style="background:#ff7ab6"></i>près</span><span><i style="background:#9be15d"></i>travers</span><span><i style="background:#5ac8fa"></i>portant</span></div>
-    <div id="legendeGrad"><div class="grad" id="gradC"></div><div class="ech"><span id="gradMin"></span><span id="gradMil"></span><span id="gradMax"></span></div></div><button id="bMan" hidden title="Afficher les jibes et tacks sur la carte"><i></i>Jibes et tacks</button></div>
+    <div id="legendeGrad"><div class="grad" id="gradC"></div><div class="ech"><span id="gradMin"></span><span id="gradMil"></span><span id="gradMax"></span></div></div><div class="points"><button id="bMan" hidden title="Afficher les jibes et tacks sur la carte"><i></i>Jibes et tacks</button><button id="bPSauts" hidden title="Afficher les sauts sur la carte"><i></i>Sauts</button></div></div>
   <div id="bandeauEx" hidden></div>
 </div>
 <div id="bas">
+  <div id="poignee" role="button" aria-label="Replier ou rouvrir le bandeau"></div>
   <div id="ctrl">
     <button id="play" disabled>▶</button>
     <select id="speed" title="Vitesse de lecture"><option selected>1</option><option>2</option><option>5</option><option>10</option><option>30</option><option>60</option></select>
@@ -238,7 +243,6 @@
     <span class="fen" id="lFen"></span>
   </div>
   <canvas id="tl"></canvas>
-  <div class="poignee" id="poignee"></div>
   <div id="resume" title="Tous les chiffres de la séance"></div>
 </div>
 
@@ -799,6 +803,12 @@ addEventListener('resize', () => { dessinerFrise(); resizeRadar(); map.invalidat
 // =====================================================================
 let sauts = [], sautSel = null, sautsTous = false;
 const sautsLayer = L.layerGroup().addTo(map);
+// pastilles des sauts : bouton de la légende, affichées au départ, choix gardé
+function majPastillesSauts() {
+  const on = Seances.pref('fiche.sauts', true); $('bPSauts').hidden = !sauts.length; $('bPSauts').classList.toggle('sel', on);
+  if (on) sautsLayer.addTo(map); else sautsLayer.remove();
+}
+$('bPSauts').onclick = () => { Seances.setPref('fiche.sauts', !Seances.pref('fiche.sauts', true)); majPastillesSauts(); };
 // jibes et tacks sur la carte (bouton de la légende, masqués au départ, choix gardé) : point plein = réussi, cercle orange = sous le seuil
 const manLayer = L.layerGroup().addTo(map);
 function dessinerMan() {
@@ -835,7 +845,7 @@ function preparerSauts() {
     hauteurCorrigee(r);
     return r;
   });
-  $('bSauts').hidden = !sauts.length;
+  $('bSauts').hidden = !sauts.length; majPastillesSauts();
   if (!sauts.length) { $('sautsPan').hidden = true; if (vueMed === 'sauts' || vuePrinc === 'sauts') { if (vuePrinc === 'sauts') vuePrinc = 'carte'; vueMed = 'radar'; } placerVues(); return; }
   // pastilles sur la trace : hauteur inscrite, couleur d'autant plus claire que le saut est haut ; toucher = curseur + médaillon
   const hmax = Math.max(...sauts.map(s => s.hc), 0.1), RS = ['#7fbfe6', '#5ee6d6', '#b9f3c9', '#f4f7a8'];
@@ -1514,18 +1524,36 @@ if (window.ResizeObserver) {
   [...$('rPiste').children].forEach(p => roR.observe(p));
 }
 function majPoints(n) { [...$('rPoints').children].forEach((d, i) => d.classList.toggle('on', i === n)); }
-$('resume').onclick = () => ouvrirResume(); $('poignee').onclick = () => ouvrirResume();
-// balayage vers le haut sur le résumé (ou sa poignée) : tous les chiffres
-for (const el of [$('resume'), $('poignee')]) {
-  let y0 = null;
-  el.addEventListener('pointerdown', e => { y0 = e.clientY; });
-  el.addEventListener('pointermove', e => { if (y0 != null && y0 - e.clientY > 25) { y0 = null; ouvrirResume(); } });
-  // doigt : événements tactiles (les événements « pointer » sont annulés dès que le navigateur prend la main)
-  let ty = null;
-  el.addEventListener('touchstart', e => { ty = e.touches[0].clientY; }, { passive: true });
-  el.addEventListener('touchmove', e => { if (ty != null && ty - e.touches[0].clientY > 25) { ty = null; ouvrirResume(); } }, { passive: true });
-  el.addEventListener('touchend', () => { ty = null; }, { passive: true });
-  ['pointerup', 'pointercancel'].forEach(t => el.addEventListener(t, () => { y0 = null; }));
+// Bandeau du bas : balayage vers le bas = replié (carte en grand), vers le haut = rouvert, encore vers le haut = tous les
+// chiffres (pages chiffres, vent, sauts). Il suit le doigt ; la frise garde ses propres gestes.
+$('resume').onclick = () => ouvrirResume();
+{
+  const bas = $('bas'), H = () => bas.offsetHeight - 32; let replie = false, x0 = 0, y0 = null, axe = null, dep = 0, tD = 0, image = 0;
+  const suivreCarte = () => { cancelAnimationFrame(image); image = requestAnimationFrame(() => map.invalidateSize({ pan: false, debounceMoveend: true })); };
+  const fixer = px => { bas.style.marginBottom = px ? -px + 'px' : ''; suivreCarte(); };
+  window.replierBandeau = r => {
+    replie = r; $('scene').classList.toggle('grand', r); bas.classList.remove('replie'); bas.classList.add('doux'); fixer(r ? H() : 0);
+    const fin = () => { bas.classList.remove('doux'); if (replie === r) { bas.classList.toggle('replie', r); if (r) fixer(H()); } map.invalidateSize({ pan: false }); resizeRadar(); dessinerMed(); };
+    clearTimeout(bas._fin); bas._fin = setTimeout(fin, 260);
+  };
+  bas.addEventListener('pointerdown', e => { if (e.target === tl || /SELECT|INPUT/.test(e.target.tagName) || !e.isPrimary) return; x0 = e.clientX; y0 = e.clientY; axe = null; tD = e.timeStamp; });
+  bas.addEventListener('pointermove', e => {
+    if (y0 == null) return; const d = e.clientY - y0;
+    if (!axe) {
+      if (Math.hypot(d, e.clientX - x0) < 8) return;
+      if (Math.abs(d) <= Math.abs(e.clientX - x0)) { y0 = null; return; }
+      axe = 'v'; dep = replie ? H() : 0; try { bas.setPointerCapture(e.pointerId); } catch {} clearTimeout(bas._fin); bas.classList.remove('doux', 'replie');
+    }
+    if (!replie && d < -25) { y0 = null; fixer(0); ouvrirResume(); return; }
+    fixer(Math.max(0, Math.min(H(), dep + d)));
+  });
+  const fin = e => {
+    if (y0 == null) return; const d = e.clientY - y0, vite = Math.abs(d) / Math.max(1, e.timeStamp - tD) > .4; y0 = null;
+    if (axe) replierBandeau(e.type === 'pointercancel' ? replie : Math.abs(d) > H() / 3 || vite && Math.abs(d) > 20 ? d > 0 : replie);
+  };
+  bas.addEventListener('pointerup', fin); bas.addEventListener('pointercancel', fin);
+  $('poignee').onclick = () => { if (!axe) replierBandeau(!replie); axe = null; };
+  addEventListener('resize', () => { if (replie) fixer(H()); });
 }
 document.querySelectorAll('.feuilleR').forEach(f => {
   f.addEventListener('click', e => { if (e.target === f) f.hidden = true; });

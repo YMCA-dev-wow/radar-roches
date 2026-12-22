@@ -2,6 +2,15 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 118,
+      "date": "2026-12-22",
+      "titre": "Carte en grand dans le détail d'une séance",
+      "points": [
+        "Détail d'une séance : le bandeau du bas se replie en le glissant vers le bas (ou en touchant sa poignée), la carte prend toute la place. Vers le haut, il se rouvre ; encore vers le haut, tous les chiffres.",
+        "Bouton Sauts dans la légende de la carte : affiche ou masque les pastilles des sauts."
+      ]
+    },
+    {
       "id": 117,
       "date": "2026-12-22",
       "titre": "Jibes sur la carte et sport des séances Garmin",
