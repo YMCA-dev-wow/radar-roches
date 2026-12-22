@@ -2,6 +2,14 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 119,
+      "date": "2026-12-22",
+      "titre": "Version 0.9 : toucher un chiffre pour le comprendre",
+      "points": [
+        "Résumé, détail d'une séance, jibes et tacks : toucher un chiffre ouvre une bulle qui dit ce qu'il veut dire et comment il est calculé (VMG, allures, jibe réussi ou raté, vitesses max, hauteur des sauts…)."
+      ]
+    },
+    {
       "id": 118,
       "date": "2026-12-22",
       "titre": "Carte en grand dans le détail d'une séance",

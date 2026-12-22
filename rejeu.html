@@ -342,6 +342,7 @@
 <script src="seances.js"></script>
 <script src="vent.js"></script>
 <script src="manoeuvres.js"></script>
+<script src="aide.js"></script>
 <script src="regles_matos.js"></script>
 <script src="modif_seance.js"></script>
 <script>
@@ -1627,6 +1628,7 @@ const ouvrirModif = () => { if (seanceCourante) ModifSeance.ouvrir(seanceCourant
 // =====================================================================
 // Vent : prévision AROME HD (vent.js) ou valeurs saisies ; pastille, allures, VMG
 // =====================================================================
+Aide.sport = () => seanceCourante && seanceCourante.sport;   // bulles d'explication des chiffres (aide.js)
 let idVent = null, ventCourant = null, analyseVent = null, analyseCle = '', analyseCache = null, manVent = null;
 const fmtVit = v => { const x = Seances.vit(v); return `${x.n} ${x.u}`; };
 async function chargerVent() {

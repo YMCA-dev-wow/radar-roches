@@ -51,6 +51,7 @@
 <script src="seances.js"></script>
 <script src="vent.js"></script>
 <script src="manoeuvres.js"></script>
+<script src="aide.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), S = Seances;
@@ -61,6 +62,7 @@ const hm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minut
 const NOM = { jibe: 'Jibe', tack: 'Tack', droit: 'Chute en ligne droite' }, AM = { babord: 'bâbord', tribord: 'tribord' };
 let s = null, P = null, W = null, L = [], filtre = 'tous', fiche = -1;   // fiche : manœuvre affichée (indice dans la liste filtrée)
 
+Aide.sport = () => s && s.sport;
 const resume = () => 'seance.html?id=' + encodeURIComponent(ID);
 $('retour').onclick = e => {
   if (fiche >= 0) { e.preventDefault(); history.back(); return; }
