@@ -560,12 +560,12 @@ function dessinerTrace() {
   // hors de la portion de frise affichée (zoom) : trace grisée
   const [f0, f1] = fenetre(), dedans = p => p.t >= f0 && p.t <= f1;
   const ALL_C = ['#ff7ab6', '#9be15d', '#5ac8fa']; // près, travers, portant
-  const e = echelleTrace(), base = e && !e.categ ? RAMPE[modeTrace] : null, cle = p => { if (!dedans(p)) return -2; const x = e && e.f(p); return x == null ? -1 : e.categ ? x : Math.round(Math.max(0, Math.min(1, x)) * 16); };
+  const e = echelleTrace(), base = e && !e.categ ? RAMPE[modeTrace] : null, cle = p => { if (!dedans(p) || p.terre) return -2; const x = e && e.f(p); return x == null ? -1 : e.categ ? x : Math.round(Math.max(0, Math.min(1, x)) * 16); };
   let run = [pts[0]], k = cle(pts[0]);
   const flushB = () => {
     if (run.length < 2) return;
     const ll = run.map(p => [p.lat, p.lon]);
-    if (k === -2) { // hors portion : gris avec un liseré sombre, lisible sur tous les fonds
+    if (k === -2) { // hors portion, ou à terre : gris avec un liseré sombre, lisible sur tous les fonds
       L.polyline(ll, { color: '#10181c', weight: 5, opacity: 0.45, interactive: false }).addTo(trackLayer);
       L.polyline(ll, { color: '#b4bec4', weight: 2.5, opacity: 0.9, interactive: false }).addTo(trackLayer);
     } else L.polyline(ll, { color: !e || k < 0 ? (e && e.categ ? '#8a9399' : '#5ac8fa') : e.categ ? ALL_C[k] : couleurRampe(base, k / 16), weight: 3.5, opacity: 0.95 }).addTo(trackLayer);
@@ -1482,14 +1482,15 @@ function ouvrirResume(page = 0) {
   const V = x => { const v = Seances.vit(x); return `${v.n}<u>${v.u}</u>`; }, D = Seances.dist(c.dist);
   const hm = sauts.length ? Math.max(...sauts.map(x => x.hc)) : 0;
   // en déplacement : intervalles à au moins la vitesse de déplacement (Plus → Réglages généraux) ; le reste est « sous le seuil »
-  const vs = Seances.vit(c.seuil), lS = 'sous ' + vs.n.replace(/,0$/, '') + ' ' + vs.u, tSous = Math.max(0, c.duree - c.tDepl), pS = c.duree > 0 ? Math.round(tSous / c.duree * 100) : 0;
-  const cases = [[Seances.duree(c.duree), 'durée'], [`${D.n}<u>${D.u}</u>`, 'distance'], [V(c.vmoy), 'moyenne'],
+  const vs = Seances.vit(c.seuil), lS = 'sous ' + vs.n.replace(/,0$/, '') + ' ' + vs.u, tri = c.tTerre > 60000, tSous = Math.max(0, c.tMer - c.tDepl), pS = c.tMer > 0 ? Math.round(tSous / c.tMer * 100) : 0;
+  const cases = [[Seances.duree(c.duree), tri ? 'durée totale' : 'durée'], [`${D.n}<u>${D.u}</u>`, tri ? 'distance en mer' : 'distance'], [V(c.vmoy), tri ? 'moyenne en mer' : 'moyenne'],
     [Seances.duree(c.tDepl), 'en déplacement'], [c.tDepl ? V(c.vDepl) : '–', 'moyenne en déplacement'], [Seances.duree(tSous), lS + ' · ' + pS + ' %'],
     [V(c.vInst), 'vitesse instantanée'], [V(c.v2s), 'max sur 2 s'], [V(c.v100), 'max sur 100 m'],
     [V(c.v250), 'max sur 250 m'], [V(c.v500), 'max sur 500 m'], [c.v1852 ? V(c.v1852) : '–', 'max sur 1 mille'],
     [events.length, events.length > 1 ? 'alertes' : 'alerte'], [sauts.length, sauts.length > 1 ? 'sauts' : 'saut'], [sauts.length ? fr(hm) + '<u>m</u>' : '–', 'plus haut saut']];
   const fc = Traces.cardio(F.zoom ? pts.filter(p => p.t >= F.a && p.t <= F.b) : pts);
   if (fc) cases.push([fc.moy + '<u>bpm</u>', 'fréquence cardiaque moyenne'], [fc.max + '<u>bpm</u>', 'fréquence cardiaque max']);
+  if (tri) cases.push([Seances.duree(c.tMer), 'en mer'], [Seances.duree(c.tTerre), 'à terre']);
   if (manuelCourant) cases.splice(3);   // séance manuelle : stats indisponibles masquées
   $('rGrille').innerHTML = cases.map(([b, l]) => `<div><b>${b}</b><small>${l}</small></div>`).join('');
   $('rBarreS').innerHTML = `<div class="barreS"><i style="width:${100 - pS}%;background:var(--accent)"></i><i style="width:${pS}%;background:#4a6168"></i></div>` +

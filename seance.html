@@ -41,6 +41,8 @@
   .barresH i { flex: 1; background: var(--ac); border-radius: 2px 2px 0 0; opacity: .85; min-height: 2px; }
   .btnL { display: flex; justify-content: center; width: 100%; background: var(--p2); border: 1px solid var(--ln2); color: var(--ac); border-radius: 12px; padding: 11px; font-size: 14px; font-weight: 600; margin: 2px 0 10px; text-decoration: none; }
   .btnP { display: block; text-align: center; color: var(--ac); border: 1px dashed var(--ln2); border-radius: 12px; padding: 11px; font-size: 13.5px; margin-top: 12px; text-decoration: none; }
+  .derou { position: relative; height: 14px; border-radius: 7px; overflow: hidden; background: var(--ac); margin: 8px 0 6px; } .derou i { position: absolute; top: 0; bottom: 0; }
+  .derouL { display: flex; gap: 14px; font-size: 12px; color: var(--mu); } .derouL i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; }
   .piedV { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--mu); margin-top: 6px; } .piedV a { text-decoration: none; padding: 4px 0; }
   .pied { text-align: center; color: var(--mu); font-size: 12px; }
   #charge { color: var(--mu); font-size: 13px; padding: 20px 4px; }
@@ -85,10 +87,10 @@ const CHARGE = Date.now();
 Aide.sport = () => s && s.sport;
 
 // ---------- carte fixe : trait de côte + trace colorée par la vitesse (image, ne défile pas) ----------
-const COUL = ['#2f7fa3', '#5ee6d6', '#ffd60a', '#ff9f0a'];
+const COUL = ['#2f7fa3', '#5ee6d6', '#ffd60a', '#ff9f0a', '#8a9aa0', '#ff9f0a'];   // 4 vitesses, à terre, walk of shame
 function carteSVG() {
   const W = Math.max(280, Math.round(($('page').clientWidth || 340) - 2)), H = 210;
-  const tr = pts && pts.length > 1 ? pts.map(p => [p.lat, p.lon, p.v]) : (s.trace || []).map(p => [p[0], p[1], null]);
+  const tr = pts && pts.length > 1 ? pts.map(p => [p.lat, p.lon, p.v, !p.terre ? 0 : (s.marches || []).some(m => p.t >= m.a && p.t <= m.b) ? 5 : 4]) : (s.trace || []).map(p => [p[0], p[1], null]);
   if (tr.length < 2) return `<svg viewBox="0 0 ${W} ${H}"></svg>`;
   const k = Math.cos(tr[0][0] * Math.PI / 180), xs = tr.map(p => p[1] * k), ys = tr.map(p => -p[0]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), m = 18;
@@ -99,19 +101,19 @@ function carteSVG() {
   let dc = '';
   for (const c of COTE) if (c.b[0] <= la1 && c.b[2] >= la0 && c.b[1] <= lo1 && c.b[3] >= lo0) dc += c.l.map((p, i) => (i ? 'L' : 'M') + X(p) + ' ' + Y(p)).join('');
   // couleur : quartiles des vitesses en mouvement (> 1,5 m/s) ; sans vitesse (trace seule) : turquoise
-  const vs = tr.map(p => p[2]).filter(v => v != null && v > 1.5).sort((a, b) => a - b), qv = f => vs[Math.floor(f * (vs.length - 1))];
+  const vs = tr.filter(p => !p[3]).map(p => p[2]).filter(v => v != null && v > 1.5).sort((a, b) => a - b), qv = f => vs[Math.floor(f * (vs.length - 1))];
   const q = vs.length > 20 ? [qv(.25), qv(.5), qv(.75)] : null, bin = v => v == null || !q ? 1 : v < q[0] ? 0 : v < q[1] ? 1 : v < q[2] ? 2 : 3;
-  let chemins = ['', '', '', ''], cour = -1;
+  let chemins = ['', '', '', '', '', ''], cour = -1;
   const pas = Math.max(1, Math.floor(tr.length / 1500));
   for (let i = 0; i < tr.length; i += pas) {
-    const b = bin(tr[i][2]), p = X(tr[i]) + ' ' + Y(tr[i]);
+    const b = tr[i][3] || bin(tr[i][2]), p = X(tr[i]) + ' ' + Y(tr[i]);
     if (b !== cour) { if (i > 0) { const q = tr[Math.max(0, i - pas)]; chemins[b] += 'M' + X(q) + ' ' + Y(q) + 'L' + p; } else chemins[b] += 'M' + p; cour = b; }
     else chemins[b] += 'L' + p;
   }
   const deb = tr[0], fin = tr[tr.length - 1];
   return `<svg viewBox="0 0 ${W} ${H}" ><rect width="${W}" height="${H}" fill="#0c2329"/>` +
     (dc ? `<path d="${dc}" fill="none" stroke="#6f97a1" stroke-width="1.2" stroke-linejoin="round"/>` : '') +
-    chemins.map((d, i) => d ? `<path d="${d}" fill="none" stroke="${COUL[i]}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>` : '').join('') +
+    chemins.map((d, i) => d ? `<path d="${d}" fill="none" stroke="${COUL[i]}" stroke-width="${i === 5 ? 3.6 : i === 4 ? 1.8 : 2.6}"${i === 5 ? ' stroke-dasharray="1 6"' : ''} stroke-linejoin="round" stroke-linecap="round"/>` : '').join('') +
     `<circle cx="${X(deb)}" cy="${Y(deb)}" r="5" fill="#30d158" stroke="#071318" stroke-width="2"/><circle cx="${X(fin)}" cy="${Y(fin)}" r="5" fill="#ff3b30" stroke="#071318" stroke-width="2"/></svg>`;
 }
 // courbe de vitesse : médiane par tranche (≈ 120 tranches)
@@ -123,6 +125,13 @@ function courbeSVG(k = 'v', coul = 'var(--ac)') {
   let d = '', h = 46;
   v.forEach((x, i) => { if (x == null) return; d += (d ? 'L' : 'M') + (i * 300 / (n - 1)).toFixed(1) + ' ' + (h - (x - mn) / (mx - mn) * (h - 4)).toFixed(1); });
   return `<svg class="courbe" viewBox="0 0 300 48" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="${coul}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+// déroulé de la séance : en mer (turquoise), à terre (gris), walk of shame (orange)
+function deroule() {
+  const L = Math.max(1, s.t1 - s.t0), x = t => Math.max(0, Math.min(100, (t - s.t0) / L * 100)), z = (a, b, c) => `<i style="left:${x(a)}%;width:${Math.max(.6, x(b) - x(a))}%;background:${c}"></i>`;
+  return `<div class="derou">${s.sources.flatMap(k => (S.terreDe(k) || {}).l || []).map(([a, b]) => z(a, b, '#75868c')).join('')}${(s.marches || []).map(m => z(m.a, m.b, '#ff9f0a')).join('')}</div>` +
+    `<div class="derouL"><span><i style="background:var(--ac)"></i>en mer</span><span><i style="background:#75868c"></i>à terre</span>${(s.marches || []).length ? '<span><i style="background:#ff9f0a"></i>walk of shame</span>' : ''}</div>`;
 }
 
 // jibes et tacks : réussite, vitesse gardée, une barre par manœuvre (vitesse la plus basse, pointillé = seuil du sport)
@@ -147,11 +156,11 @@ function rendre() {
   const D = S.dist(s.dist);
   const BM = man && !manu ? Manoeuvres.bilan(man, S.seuilMan(s.sport)) : null, jb = BM && BM.jibe, tk = BM && BM.tack;
   // chiffres clés (6) : selon ce que la séance contient
-  const cles = [[S.duree(s.duree), 'Durée'], [`${D.n}<u>${D.u}</u>`, 'Distance']];
+  const tri = s.tTerre > 60000, cles = [[S.duree(s.duree), tri ? 'Durée totale' : 'Durée'], [`${D.n}<u>${D.u}</u>`, tri ? 'Distance en mer' : 'Distance']];
   if (manu) cles.push([V(s.duree > 0 ? s.dist / (s.duree / 1000) : 0), 'Moyenne']);
   else {
     cles.push([V(s.v2s), 'Vitesse max'], [ch && ch.tDepl ? V(ch.vDepl) : ch ? V(ch.vmoy) : '–', ch && ch.tDepl ? 'Moy. en déplacement' : 'Moyenne']);
-    if (nS) cles.push([`${nS}`, `Sauts · max ${fr1(hMax)} m`]); else cles.push([ch && ch.tDepl && s.duree ? `${Math.round(100 * Math.min(1, ch.tDepl / s.duree))}<u>%</u>` : '–', 'En déplacement']);
+    if (nS) cles.push([`${nS}`, `Sauts · max ${fr1(hMax)} m`]); else cles.push([ch && ch.tDepl && s.duree ? `${Math.round(100 * Math.min(1, ch.tDepl / Math.max(1, s.duree - (s.tTerre || 0))))}<u>%</u>` : '–', 'En déplacement']);
     if (jb && (jb.n || tk.n)) { const x = jb.n >= tk.n ? jb : tk; cles.push([`${x.ok}<u>/ ${x.n}</u>`, x === jb ? 'Jibes réussis' : 'Tacks réussis']); }   // vent moyen déjà dans la bulle de la carte
     else if (ventM != null) cles.push([V(ventM), 'Vent moyen']); else if (nS) cles.push([ch ? S.duree(ch.tDepl) : '–', 'En déplacement']); else cles.push([V(s.v500), 'Max sur 500 m']);
   }
@@ -165,6 +174,14 @@ function rendre() {
   // blocs : chacun construit s'il a des données, puis affichés dans l'ordre choisi (resume_perso.html)
   const X = {}, corr = S.corrDe(s.sources);
   X.cles = `<div class="bloc"><div class="grille">${cles.map(([b, l]) => cellule(b, l)).join('')}</div></div>`;
+  if (tri) {
+    const W = s.marches || [], tW = W.reduce((a, m) => a + m.b - m.a, 0), dW = W.reduce((a, m) => a + m.d, 0), tM = Math.max(0, s.duree - s.tTerre);
+    X.mer = `<div class="bloc"><div class="titreB">En mer et à terre</div><div class="grille">${cellule(S.duree(tM), 'en mer')}${cellule(S.duree(s.tTerre), 'à terre')}${cellule(Math.round(100 * tM / s.duree) + '<u>%</u>', 'de la durée')}</div>${deroule()}</div>`;
+    const mS = t => Math.floor(t / 60000) + ':' + String(Math.round(t / 1000) % 60).padStart(2, '0');
+    if (W.length) X.marche = `<div class="bloc"><div class="titreB">🥾 Walk of shame${W.length > 1 ? ' × ' + W.length : ''} <button data-m="1">Ce n'en est pas une</button></div><div class="grille">${cellule(dW + '<u>m</u>', 'à pied')}${cellule(mS(tW) + '<u>min</u>', 'de marche')}${cellule(fr1(dW / (tW / 3.6e6) / 1000) + '<u>km/h</u>', 'allure de marche')}</div>` +
+      `<div class="sub">${W.map(m => `Sortie de l'eau à ${hm(m.a)}, à ${m.e} m de la mise à l'eau.`).join('<br>')}</div></div>`;
+    else if (s.sansMarche && S.marchesDe(s.sources).length) X.marche = '<div class="bloc"><div class="titreB" style="margin:0">Walk of shame écartée <button data-m="0">Rétablir</button></div></div>';
+  }
   X.com = `<div class="bloc"><div class="titreB">Commentaire <button data-z="commentaire" title="Modifier">✎</button></div>` +
     (s.commentaire ? `<div class="com" data-z="commentaire">${esc(s.commentaire)}</div>` : '<div class="vide" data-z="commentaire">Ajouter un commentaire…</div>') + '</div>';
   if (!manu) {
@@ -184,8 +201,9 @@ function rendre() {
     (cats.length ? chipsM : '<div class="vide"><a href="matos.html">Plus → Mon matos</a> pour ajouter du matos à ce sport.</div>') + '</div>';
   h += S.blocsResume().filter(b => b.on).map(b => X[b.id] || '').join('');
   h += `<a class="btnL" href="${detail()}">▶ Détail de la séance</a>`;
-  h += `<div class="pied">${s.fusion ? 'Radar du téléphone, complété par la montre' : s.sources.length > 1 ? s.sources.length + ' fichiers regroupés' : esc(s.sources[0].startsWith('j:') ? 'Journal du radar' : s.sources[0].startsWith('f:') ? 'Fichier importé' : 'Séance')}${manu ? ' · séance manuelle' : ''}${corr.a != null || corr.b != null ? ' · séance rognée' : ''}</div><a class="btnP" href="resume_perso.html">⇅ Personnaliser ce résumé</a>`;
+  h += `<div class="pied">${s.fusion ? 'Radar du téléphone, complété par la montre' : s.sources.length > 1 ? s.sources.length + ' fichiers regroupés' : esc(s.sources[0].startsWith('j:') ? 'Journal du radar' : s.sources[0].startsWith('f:') ? 'Fichier importé' : 'Séance')}${manu ? ' · séance manuelle' : ''}${corr.a != null || corr.b != null ? ' · séance rognée' : ''}${!manu && !s.trie && s.sources.some(x => (S.terreDe(x) || {}).ko === 'zone') ? '<br>Pas de relief du fond ici : à terre et en mer non triés' : ''}</div><a class="btnP" href="resume_perso.html">⇅ Personnaliser ce résumé</a>`;
   $('page').innerHTML = h;
+  $('page').querySelectorAll('[data-m]').forEach(e => e.onclick = () => { const non = e.dataset.m === '1'; S.modifier(s.id, { sansMarche: non }); s.sansMarche = non; s.marches = non ? [] : S.marchesDe(s.sources); rendre(); });
   $('carte').onclick = () => { location.href = detail(); };
   $('page').querySelectorAll('[data-z]').forEach(e => e.onclick = () => ModifSeance.ouvrir(s, { focus: e.dataset.z, apres: apresModif }));
 }

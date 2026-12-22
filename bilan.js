@@ -144,20 +144,49 @@ const Bilan = (() => {
     return { evites, contacts, maree: mesuree ? 'mesuree' : 'predite' };
   }
 
+  // à terre / en mer d'une source : eau sous chaque point (relief, marée mesurée sinon prédite), puis Traces.terreMer.
+  // Calculé sur la trace entière du fichier (ne dépend pas des corrections). → true si les chiffres de la source changent
+  async function terre(s) {
+    etape = 'chargement du moteur'; await pret;
+    etape = 'lecture de la trace';
+    const R = Traces.lire(await Seances.contenu(s.src), s.nom), pts = R.type === 'manuel' ? [] : Traces.completer(R.pts.slice().sort((a, b) => a.t - b.t));
+    let mar = 1;
+    for (const S of zonesTrace(pts)) {
+      if (!S.z) continue;
+      etape = 'zone ' + S.z; activerZone(S.z);
+      etape = 'marée'; let tm = null; try { tm = await mareeMesuree(pts[S.i0].t - 3600e3, pts[S.i1].t + 3600e3); } catch {}
+      if (!tm) mar = 0;
+      const cle = p => { const [x, y] = toPx(p.lat, p.lon); return Math.floor(x / 256) + '/' + Math.floor(y / 256); }, need = new Set();
+      for (let i = S.i0; i <= S.i1; i++) need.add(cle(pts[i]));
+      etape = 'relief (' + need.size + ' tuiles)';
+      await Promise.all([...need].map(k => { const [x, y] = k.split('/').map(Number); return loadTile(x, y); }));
+      for (let i = S.i0; i <= S.i1; i++) { const p = pts[i], f = fondA(p.lat, p.lon); p.prof = !f ? null : f.cote === -Infinity ? Infinity : niveauEau(p.lon, p.t, tm || undefined, p.lat) - f.cote; if (i % 1000 === 0) await pause(); }
+    }
+    return Seances.setTerre(s.src, { ...Traces.terreMer(pts), mar });
+  }
+  // en déplacement et sauts, d'après la trace corrigée et triée
+  const partTrace = (R, pts, seuil) => { const ch = Traces.chiffres(pts, seuil); return { tDepl: ch ? ch.tDepl : 0, dDepl: ch ? ch.dDepl : 0,
+    sauts: Traces.sautsVol(R.sauts || [], pts).map(x => ({ t: x.t, vol: Math.round(x.vol * 100) / 100, d: x.d == null ? null : Math.round(x.d * 10) / 10, h: x.h })) }; };
+
   // bilan d'une source ({ src, taille }) : gardé tant que la source et la version ne changent pas
   async function source(s, avance) {
     const k = 'bilan:' + s.src, c = await Seances.cacheLire(k);
     // marée prédite faute de réseau : recalculé avec la marée mesurée quand le réseau revient (au plus une fois par heure)
-    if (c && c.v === VERSION && c.taille === s.taille && c.roches === SIG_ROCHES && Math.abs((c.seuil || 0) - Seances.seuilDepl()) < 1e-6 && !(c.maree === 'predite' && navigator.onLine && Date.now() - (c.calcule || 0) > 3600e3)) return c;
+    if (c && c.v === VERSION && c.taille === s.taille && c.roches === SIG_ROCHES && Math.abs((c.seuil || 0) - Seances.seuilDepl()) < 1e-6 && !(c.maree === 'predite' && navigator.onLine && Date.now() - (c.calcule || 0) > 3600e3)) {
+      const sig = Seances.sigTerre(s.src); if ((c.terre || '') === sig) return c;
+      // tri à terre / en mer fait depuis : l'analyse des roches reste valable, seuls le déplacement et les sauts changent
+      const R = Seances.corriger(s.src, Traces.lire(await Seances.contenu(s.src), s.nom));
+      Object.assign(c, partTrace(R, Traces.completer(R.pts.slice().sort((a, b) => a.t - b.t)), c.seuil), { terre: sig });
+      await Seances.cacheEcrire(k, c); return c;
+    }
     etape = 'chargement du moteur'; await pret;
     etape = 'lecture de la trace';
     const R = Seances.corriger(s.src, Traces.lire(await Seances.contenu(s.src), s.nom));
     const pts = Traces.completer(R.pts.slice().sort((a, b) => a.t - b.t));
-    const b = { v: VERSION, taille: s.taille, roches: SIG_ROCHES, seuil: Seances.seuilDepl(), tDepl: 0, dDepl: 0, calcule: Date.now(), sauts: [], evites: [], contacts: [] };
+    const b = { v: VERSION, taille: s.taille, roches: SIG_ROCHES, seuil: Seances.seuilDepl(), terre: Seances.sigTerre(s.src), tDepl: 0, dDepl: 0, calcule: Date.now(), sauts: [], evites: [], contacts: [] };
     if (pts.length >= 30 && R.type !== 'manuel') { // séance manuelle : trace dessinée, ni roches ni sauts ni vitesses
       // en déplacement : au-dessus du seuil des réglages (comme le rejeu) ; recalculé si le seuil change
-      const ch = Traces.chiffres(pts, b.seuil); if (ch) { b.tDepl = ch.tDepl; b.dDepl = ch.dDepl; }
-      b.sauts = Traces.sautsVol(R.sauts || [], pts).map(x => ({ t: x.t, vol: Math.round(x.vol * 100) / 100, d: x.d == null ? null : Math.round(x.d * 10) / 10, h: x.h }));
+      Object.assign(b, partTrace(R, pts, b.seuil));
       Object.assign(b, await securite(pts, R.reglages, avance));
     }
     await Seances.cacheEcrire(k, b);
@@ -168,21 +197,22 @@ const Bilan = (() => {
   const meteo = seances => MeteoSeances.serie(seances), meteoLue = seances => MeteoSeances.lue(seances);
 
   // bilans des sources données (liste de src) ; progres(fait, total) ; renvoie Map src -> bilan
-  async function preparer(srcs, progres) {
+  // tri = true : à terre / en mer (terre), renvoie le nombre de sources dont les chiffres changent
+  async function preparer(srcs, progres, tri) {
     const voulues = new Set(srcs), l = (await Seances.sources()).filter(s => voulues.has(s.src)), res = new Map();
-    let fait = 0, z0 = null;
+    let fait = 0, z0 = null, changes = 0;
     try { z0 = localStorage.getItem('radar.zone'); } catch {}
     try {
       for (const s of l) {
         // progression fine : séances faites + part de la séance en cours (pour la barre et le temps restant)
         let bloque = null;
         const garde = new Promise((_, ko) => setTimeout(() => ko(bloque = new Error(`séance du ${new Date(s.t0 || Date.now()).toLocaleDateString('fr-FR')} bloquée à l'étape « ${etape} »`)), SEANCE_MAX));
-        try { res.set(s.src, await Promise.race([source(s, x => progres && progres(fait + x, l.length)), garde])); }
+        try { const r = await Promise.race([tri ? terre(s) : source(s, x => progres && progres(fait + x, l.length)), garde]); if (tri) changes += r ? 1 : 0; else res.set(s.src, r); }
         catch (e) { if (bloque) throw bloque; console.warn('bilan', s.src, e); } // bloquée : arrêt (pas deux calculs à la fois)
         if (progres) progres(++fait, l.length);
       }
     } finally { try { if (z0) localStorage.setItem('radar.zone', z0); } catch {} } // zone du radar inchangée
-    return res;
+    return tri ? changes : res;
   }
 
   return { VERSION, pret, source, preparer, meteo, meteoLue };

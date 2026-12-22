@@ -2,6 +2,15 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 123,
+      "date": "2026-12-22",
+      "titre": "En mer, à terre et walk of shame",
+      "points": [
+        "Les chiffres d'une séance (distance, vitesses, sauts, manœuvres) ne comptent plus que la partie en mer ; la durée totale compte tout. L'appli s'appuie sur le relief du fond et la marée : sans relief (Rance, lacs), rien ne change. Les anciennes séances sont triées une fois, en tâche de fond, à l'ouverture de l'onglet Séances.",
+        "Walk of shame : distance et durée du retour à pied quand tu ressors loin de ta mise à l'eau, dans la fiche et dans le récap. « Ce n'en est pas une » corrige une erreur."
+      ]
+    },
+    {
       "id": 122,
       "date": "2026-12-22",
       "titre": "Records, vitesses fausses et séances à rogner",

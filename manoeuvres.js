@@ -74,7 +74,7 @@ const Manoeuvres = (() => {
     if (!W) { const p = await lire(); if (p.length < 30) return null; try { await Vent.arome(s.id, p.map(q => ({ lat: q.lat, lon: q.lon, t: q.t })), p[0].t, p[p.length - 1].t); } catch { return null; } W = Vent.courant(s.id); if (!W) return null; }
     const k = 'man:' + s.id, cle = [VERSION, s.sources.join('|'), s.t0, s.t1, Math.round(s.dist), empreinte(W)].join(';');
     const c = await S.cacheLire(k); if (c && c.cle === cle) return c.l;
-    const l = detecter(await lire(), W); await S.cacheEcrire(k, { cle, l }); return l;
+    const Q = await lire(), sec = t => Q.some(p => p.terre && Math.abs(p.t - t) < 5000), l = detecter(Q, W).filter(m => !sec(m.t)); await S.cacheEcrire(k, { cle, l }); return l;
   }
   // l : manœuvres, seuil (m/s) → jibes, tacks { l, n, ok, garde (vitesse mini moyenne des réussis) }, droits (chutes en ligne droite)
   function bilan(l, seuil) {

@@ -157,7 +157,28 @@ const Seances = (() => {
   // ---------- corrections de l'utilisateur (corriger.html) ----------
   // meta.corr[src] = { a, b, faux: [[t0, t1]…], v2s } : partie gardée, passages exclus des vitesses max, vitesse max saisie (m/s).
   // Rangées par source : elles suivent le fichier quand la séance est regroupée ou séparée ; appliquées à chaque lecture (corriger).
-  const corriger = (src, R) => Traces.corriger(R, src && meta().corr[src]);
+  const corriger = (src, R) => Traces.corriger(R, src && meta().corr[src], src && terreDe(src));
+  // ---------- à terre / en mer (Traces.terreMer, calculé une fois par source dans bilan.html) ----------
+  // radar.terre[src] = { v, l, m } ou { v, ko } ; mar 0 : marée prédite faute de réseau (nouvel essai plus tard, 3 fois au plus)
+  const V_TERRE = 1; let terreC = null, terreT = null;
+  const terres = () => { const t = localStorage.getItem('radar.terre'); if (t !== terreT || !terreC) { terreT = t; try { terreC = JSON.parse(t) || {}; } catch { terreC = {}; } } return terreC; };
+  const terreDe = src => { const x = terres()[src]; return x && x.v === V_TERRE ? x : null; };
+  const sigTerre = src => { const x = terreDe(src); return x && x.l && x.l.length ? JSON.stringify(x.l) : ''; };
+  const terreAFaire = src => { const x = terreDe(src); return !x || (x.mar === 0 && x.n < 3 && navigator.onLine); };
+  // → true si le tri change les chiffres de la source (résumés à relire)
+  async function setTerre(src, x) {
+    const avant = sigTerre(src) + JSON.stringify((terreDe(src) || {}).m || []), t = terres(), n = ((t[src] || {}).n || 0) + 1;
+    if (x) t[src] = { v: V_TERRE, n, ...x }; else delete t[src];
+    ecrireLS('terre', t); if (!x || avant === sigTerre(src) + JSON.stringify(x.m || [])) return false;
+    for (const k of [src, 'sauts:' + src]) try { await idbDel('resumes', k); } catch {}
+    return true;
+  }
+  // walks of shame d'une séance (rien n'est compté deux fois ; hors partie rognée ; écartées par l'utilisateur : aucune)
+  function marchesDe(srcs) {
+    const out = [];
+    for (const x of srcs) { const c = meta().corr[x] || {}; for (const m of (terreDe(x) || {}).m || []) if ((c.a == null || m.a >= c.a) && (c.b == null || m.b <= c.b) && !out.some(o => m.a < o.b && m.b > o.a)) out.push(m); }
+    return out.sort((x, y) => x.a - y.a);
+  }
   function corrDe(srcs) {
     const l = srcs.map(x => meta().corr[x]).filter(Boolean), un = k => { const c = l.find(x => x[k] != null); return c ? c[k] : null; };
     return { a: un('a'), b: un('b'), v2s: un('v2s'), faux: [...new Map(l.flatMap(c => c.faux || []).map(f => [f.join(), f])).values()].sort((x, y) => x[0] - y[0]) };
@@ -309,7 +330,7 @@ const Seances = (() => {
   async function resumeFusion(g, membres) {
     if (typeof Traces === 'undefined' || membres.length < 2) return null;
     const P = Traces.prioriser(membres.map(x => x.r)); if (!P.doubles.length) return null;
-    const cle = membres.map(x => x.src + ':' + x.r.taille).sort().join('|') + (membres.some(x => meta().corr[x.src]) ? JSON.stringify(corrDe(membres.map(x => x.src))) : '');
+    const cle = membres.map(x => x.src + ':' + x.r.taille).sort().join('|') + (membres.some(x => meta().corr[x.src]) ? JSON.stringify(corrDe(membres.map(x => x.src))) : '') + membres.map(x => sigTerre(x.src)).join('');
     try { const c = await idbGet('resumes', 'fusion:' + g); if (c && c.v === VERSION_RESUME && c.cle === cle) return c; } catch {}
     const R = []; for (const x of membres) R.push(corriger(x.src, Traces.lire(await contenu(x.src), x.r.nom || '')));
     const M = Traces.fusionner(R), f = vSaisie(membres.map(x => x.src), Traces.chiffres(M.pts)); if (!f) return null;
@@ -469,13 +490,15 @@ const Seances = (() => {
     // sport d'un enregistrement : profil du radar, sinon nom de l'activité Garmin, sinon sport du fichier
     const sportDe = x => x.r.type === 'journal' && x.r.sportAuto || x.sT || x.r.sportAuto || null;
     const s = { id, t0Brut: Math.min(...R.map(r => r.t0Brut || r.t0)), sources: membres.map(x => x.src), groupe: membres.length > 1, t0: R[0].t0, t1: R[R.length - 1].t1, duree: sm('duree'), dist: sm('dist'),
-      vInst: mx('vInst'), v2s: mx('v2s'), v100: mx('v100'), v250: mx('v250'), v500: mx('v500'), v1852: mx('v1852'), nSauts: sm('nSauts'), hMax: mx('hMax'),
+      vInst: mx('vInst'), v2s: mx('v2s'), v100: mx('v100'), v250: mx('v250'), v500: mx('v500'), v1852: mx('v1852'), nSauts: sm('nSauts'), hMax: mx('hMax'), tTerre: sm('tTerre'),
+      marches: e.sansMarche ? [] : marchesDe(membres.map(x => x.src)), sansMarche: !!e.sansMarche, trie: membres.some(x => (terreDe(x.src) || {}).l),
       trace: R.flatMap(r => r.trace || []), traces: R.map(r => r.trace || []), type: R[0].type, profil: R[0].profil, manuel: R.every(r => r.manuel),
       sport: e.sport !== undefined ? e.sport : sportDe(membres[0]) || sportDuNom(R[0].sportNom), sportNom: R[0].sportAuto ? '' : R[0].sportNom || '', commentaire: e.commentaire || R.map(r => r.description).filter(Boolean).join(' / '), lieu: e.lieu || R[0].lieu || '',
       // nom saisi : seulement s'il diffère du port proposé avant le 16/12/2026 (la fiche Modifier enregistrait le nom affiché)
       lieuSaisi: e.lieu && e.lieu !== R[0].lieu ? e.lieu : null, lieuAuto: R[0].lieu || '', matos: e.matos || null };
     if (f) {
       for (const k of ['t0', 't1', 'duree', 'dist', 'vInst', 'v2s', 'v100', 'v250', 'v500', 'v1852', 'nSauts', 'hMax', 'trace']) s[k] = f[k];
+      s.tTerre = f.tTerre || 0;
       s.traces = [f.trace]; s.fusion = { principales: f.principales, couvert: f.couvert, sautsPrinc: f.sautsPrinc };
       if (e.sport === undefined) s.sport = membres.map(sportDe).find(Boolean) || R.map(r => sportDuNom(r.sportNom)).find(Boolean) || null;
     }
@@ -519,7 +542,7 @@ const Seances = (() => {
     delete m.groupes[s.id]; delete m.seances[s.id];
     try { await idbDel('resumes', 'fusion:' + s.id); await idbDel('resumes', 'man:' + s.id); } catch {}
     m.supprimes = [...new Set(m.supprimes)].slice(-500);
-    setMeta(m);
+    setMeta(m); for (const src of s.sources) await setTerre(src, null);
   }
 
   // ---------- export ----------
@@ -536,7 +559,7 @@ const Seances = (() => {
   }
 
   // blocs du résumé d'une séance (seance.html) : ordre et affichage choisis dans resume_perso.html, les mêmes pour tous les sports
-  const BLOCS_RESUME = [['cles', 'Chiffres clés', 'durée, distance, vitesse max…'], ['com', 'Commentaire', ''], ['man', 'Jibes et tacks', 'sports à vent'], ['vit', 'Vitesses', 'courbe, 2 s, 100 m, 500 m'],
+  const BLOCS_RESUME = [['cles', 'Chiffres clés', 'durée, distance, vitesse max…'], ['mer', 'En mer et à terre', 'là où le relief du fond est connu'], ['marche', 'Walk of shame', 'retour à pied vers la mise à l’eau'], ['com', 'Commentaire', ''], ['man', 'Jibes et tacks', 'sports à vent'], ['vit', 'Vitesses', 'courbe, 2 s, 100 m, 500 m'],
     ['fc', 'Fréquence cardiaque', 'si la montre la donne'], ['sauts', 'Sauts', 'nombre, hauteur, plus long vol'], ['radar', 'Radar', 'cailloux évités, contacts possibles'], ['matos', 'Matos', ''], ['meteo', 'Météo', 'vent, rafales, température de l’air']];
   function blocsResume() {
     const g = pref('blocs', null), l = (Array.isArray(g) ? g : []).filter(x => BLOCS_RESUME.some(b => b[0] === x.id));
@@ -555,5 +578,5 @@ const Seances = (() => {
 
   return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, vit, dist, duree, fr, sports, setSports, sport, aVent, seuilMan, setSeuilManNd, bornerSeuilMan, proposerVent, SPORTS_DEFAUT, PALETTE,
     nid, quiver, setQuiver, categories, pourSport, coutMatos, fusionnerMatos, matosDe, matosTexte,
-    corriger, corrDe, setCorr, vSaisie, liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, importer, dezipper, blocsResume, setBlocsResume, compte, bilanDe, retenirSport, sportDuTitre, sources, titrer, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
+    terreDe, sigTerre, terreAFaire, setTerre, marchesDe, corriger, corrDe, setCorr, vSaisie, liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, importer, dezipper, blocsResume, setBlocsResume, compte, bilanDe, retenirSport, sportDuTitre, sources, titrer, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
 })();

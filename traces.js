@@ -203,13 +203,67 @@ const Traces = (() => {
 
   // corrections de l'utilisateur { a, b : partie gardée (séance rognée) ; faux : [[t0, t1]…] passages exclus des vitesses max }.
   // Le fichier n'est pas modifié. Durée et distance ne changent qu'avec le rognage.
-  function corriger(R, c) {
-    if (!c || R.type === 'manuel' || !R.pts.length) return R;
+  // T (facultatif) : { l : [[t0, t1]…] à terre } (terreMer) ; ces points ne comptent plus dans les chiffres, sauf la durée.
+  function corriger(R, c, T) {
+    if (R.type === 'manuel' || !R.pts.length) return R;
+    if (T && T.l && T.l.length) {
+      const sec = t => T.l.some(([a, b]) => t >= a && t <= b);
+      for (const p of R.pts) if (sec(p.t)) p.terre = 1;
+      R.sauts = R.sauts.filter(x => x.t == null || !sec(x.t));
+    }
+    if (!c) return R;
     const dans = x => x.t == null || ((c.a == null || x.t >= c.a) && (c.b == null || x.t <= c.b)), F = c.faux || [];
     if (c.a != null || c.b != null) for (const k of ['pts', 'sauts', 'chocs', 'brut']) R[k] = R[k].filter(dans);
     for (const p of R.pts) if (F.some(([a, b]) => p.t >= a && p.t <= b)) p.faux = 1;
     R.pts = completer(R.pts); return R;
   }
+  // ---------- à terre / en mer ----------
+  // pts : p.prof = eau sous le point (m, relief et marée ; négatif : sol sec ; Infinity : profond ; null : pas de relevé).
+  // À terre : moins de 0,3 m d'eau à moins de 11 km/h, ou sol à plus de 1 m au-dessus de l'eau ; en mer : plus de 0,8 m d'eau,
+  // ou plus de 11 km/h ; entre les deux ou sans relevé : état précédent. Médianes sur 20 s, bouts de moins de 30 s absorbés.
+  // → { l : [[t0, t1]…] à terre, m : [{ a, b, d, e }…] walks of shame }, ou { ko } : 'zone' (pas de relief), 'mer' (pas de navigation)
+  function terreMer(pts) {
+    const n = pts.length, connus = pts.filter(p => p.prof != null).length;
+    if (n < 30 || connus < n * 0.3) return { ko: 'zone' };
+    const med = l => l.sort((x, y) => x - y)[l.length >> 1], E = new Array(n);
+    let a = 0, b = 0, et = null;
+    for (let i = 0; i < n; i++) {
+      while (pts[i].t - pts[a].t > 10000) a++;
+      if (b < i) b = i; while (b < n - 1 && pts[b + 1].t - pts[i].t <= 10000) b++;
+      const w = pts.slice(a, b + 1), pr = w.filter(p => p.prof != null).map(p => p.prof);
+      if (pr.length) { const m = med(pr), v = med(w.map(p => p.v)); if (m < -1 || (m < 0.3 && v <= 3)) et = 'T'; else if (m > 0.8 || v > 3) et = 'M'; }
+      E[i] = et;
+    }
+    const e0 = E.find(Boolean); for (let i = 0; i < n && !E[i]; i++) E[i] = e0;
+    const decoupe = () => { const s = []; for (let i = 0; i < n; i++) { const q = s[s.length - 1]; if (q && q.e === E[i]) q.b = i; else s.push({ e: E[i], a: i, b: i }); } return s; };
+    for (const q of decoupe()) if (q.a > 0 && q.b < n - 1 && pts[q.b].t - pts[q.a].t < 30000) for (let i = q.a; i <= q.b; i++) E[i] = q.e === 'T' ? 'M' : 'T';
+    // mise à l'eau : début de la première navigation (au moins 60 s en mer)
+    const mer = decoupe().filter(q => q.e === 'M' && pts[q.b].t - pts[q.a].t >= 60000); if (!mer.length) return { ko: 'mer' };
+    // walk of shame : marche (1,5 à 8 km/h, moins de 1 m d'eau, 60 s au moins, arrêts de 45 s au plus) commencée à plus de
+    // 200 m de la mise à l'eau et qui en rapproche d'au moins 150 m ; arrêtée au point le plus proche (la suite mène à la voiture)
+    const eau = pts[mer[0].a], M = []; let c = null; a = b = mer[0].a;
+    for (let i = mer[0].a; i < n; i++) {
+      while (pts[i].t - pts[a].t > 10000) a++;
+      if (b < i) b = i; while (b < n - 1 && pts[b + 1].t - pts[i].t <= 10000) b++;
+      const v = distM(pts[a], pts[b]) / Math.max(1, (pts[b].t - pts[a].t) / 1000) * 3.6;
+      if (pts[i].prof == null || pts[i].prof >= 1 || v < 1.5 || v > 8) continue;
+      if (c && pts[i].t - pts[c.b].t < 45000) c.b = i; else M.push(c = { a: i, b: i });
+    }
+    const m = [];
+    for (const q of M) {
+      const d0 = distM(eau, pts[q.a]); let k = q.a, dm = d0;
+      for (let i = q.a; i <= q.b; i++) { const d = distM(eau, pts[i]); if (d < dm) { dm = d; k = i; } }
+      if (d0 <= 200 || d0 - dm < 150 || pts[k].t - pts[q.a].t < 60000) continue;
+      let d = 0, j = q.a; for (let i = q.a + 1; i <= k; i++) if (pts[i].t - pts[j].t >= 5000 || i === k) { d += distM(pts[j], pts[i]); j = i; }
+      m.push({ a: pts[q.a].t, b: pts[k].t, d: Math.round(d), e: Math.round(d0) });
+      for (let i = q.a; i <= k; i++) E[i] = 'T';
+    }
+    const S = decoupe(); let tm = 0, dm = 0;
+    for (const q of S) if (q.e === 'M') { tm += pts[q.b].t - pts[q.a].t; for (let i = q.a + 5; i <= q.b; i += 5) dm += distM(pts[i - 5], pts[i]); }
+    if (tm < 120000 || dm < 300) return { ko: 'mer' };
+    return { l: S.filter(q => q.e === 'T').map(q => [pts[q.a].t, pts[q.b].t]), m };
+  }
+
   // Fin de séance en voiture (montre oubliée) : au moins 60 s à plus de 13,5 m/s de moyenne (49 km/h), puis plus de retour :
   // la trace finit à plus de 1,5 km. → heure du dernier moment presque à l'arrêt avant ce trajet, ou null
   function voiture(pts) {
@@ -290,10 +344,11 @@ const Traces = (() => {
       else if (okA) vD[i] = pts[a].vDev; else if (okB) vD[i] = pts[b].vDev;
     }
     const cum = new Float64Array(n);
-    let a0 = 0, b0 = 0;
+    let a0 = 0, b0 = 0, tTerre = 0;
     for (let i = 1; i < n; i++) {
       const d = distM(pts[i - 1], pts[i]), dt = (pts[i].t - pts[i - 1].t) / 1000;
       if (!(dt > 0)) { cum[i] = cum[i - 1]; continue; }
+      if (pts[i].terre || pts[i - 1].terre) { if (dt < 600) tTerre += dt * 1000; cum[i] = cum[i - 1]; continue; }   // à terre : seule la durée compte
       while (pts[i - 1].t - pts[a0].t > 5000) a0++;
       if (b0 < i) b0 = i;
       while (b0 < n - 1 && pts[b0 + 1].t - pts[i].t <= 5000) b0++;
@@ -304,7 +359,7 @@ const Traces = (() => {
       cum[i] = cum[i - 1] + (dv / dt < 30 ? dv : 0);
     }
     // passages retirés (p.faux) : aucune vitesse max ne se calcule sur une fenêtre qui en touche un
-    const nF = new Int32Array(n + 1); for (let i = 0; i < n; i++) nF[i + 1] = nF[i] + (pts[i].faux ? 1 : 0);
+    const nF = new Int32Array(n + 1); for (let i = 0; i < n; i++) nF[i + 1] = nF[i] + (pts[i].faux || pts[i].terre ? 1 : 0);
     const net = (i, j) => nF[j + 1] === nF[i];
     let t2s = null;   // où est le max sur 2 s
     // instantanée : médiane de 3 points (écarte les pointes isolées du GPS)
@@ -313,12 +368,12 @@ const Traces = (() => {
     const surDuree = s => { let m = 0; for (let i = 0, j = 0; i < n; i++) { while (j < n && pts[j].t - pts[i].t < s * 1000) j++; if (j >= n) break; const dt = (pts[j].t - pts[i].t) / 1000; if (dt <= s * 2 && (cum[j] - cum[i]) / dt > m && net(i, j)) { m = (cum[j] - cum[i]) / dt; t2s = [pts[i].t, pts[j].t]; } } return m; };
     const surDist = D => { let m = 0; for (let i = 0, j = 0; i < n; i++) { while (j < n && cum[j] - cum[i] < D) j++; if (j >= n) break; const dt = (pts[j].t - pts[i].t) / 1000; if (dt > 0 && (cum[j] - cum[i]) / dt > m && net(i, j)) m = (cum[j] - cum[i]) / dt; } return m; };
     const duree = pts[n - 1].t - pts[0].t;
-    let tDepl = 0, dDepl = 0;
+    let tDepl = 0, dDepl = 0; const tMer = Math.max(0, duree - tTerre);
     if (seuil > 0) for (let i = 1; i < n; i++) {
       const dt = (pts[i].t - pts[i - 1].t) / 1000, dd = cum[i] - cum[i - 1];
       if (dt > 0 && dt <= 10 && dd / dt >= seuil) { tDepl += dt * 1000; dDepl += dd; }
     }
-    return { t0: pts[0].t, t1: pts[n - 1].t, duree, dist: cum[n - 1], vmoy: duree > 0 ? cum[n - 1] / (duree / 1000) : 0,
+    return { t0: pts[0].t, t1: pts[n - 1].t, duree, dist: cum[n - 1], tTerre, tMer, vmoy: tMer > 0 ? cum[n - 1] / (tMer / 1000) : 0,
       vInst, v2s: surDuree(2), v100: surDist(100), v250: surDist(250), v500: surDist(500), v1852: surDist(1852), t2s,
       seuil: seuil || 0, tDepl, dDepl, vDepl: tDepl > 0 ? dDepl / (tDepl / 1000) : 0 };
   }
@@ -382,5 +437,5 @@ const Traces = (() => {
       + '\n</trkseg></trk>\n</gpx>\n';
   }
 
-  return { corriger, voiture, prioriser, ecart, fusionner, cardio, lire, completer, chiffres, alleger, gpx, pompage, distM, rognerKite, distVol, sautsVol };
+  return { corriger, terreMer, voiture, prioriser, ecart, fusionner, cardio, lire, completer, chiffres, alleger, gpx, pompage, distM, rognerKite, distVol, sautsVol };
 })();

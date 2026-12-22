@@ -185,6 +185,7 @@
     </details>
     <div class="sel" id="rGroupe"><button data-v="seance">Séance</button><button data-v="semaine">Semaine</button><button data-v="mois">Mois</button><button data-v="annee">Année</button></div>
     <div id="rRec"></div>
+    <div id="rMar"></div>
     <div class="groupe" id="rTitreB">Heures</div>
     <div class="barres" id="rBarres"></div>
     <table class="tab" id="rTab"></table>
@@ -664,6 +665,12 @@ function rendreRecords(ss) {
     });
   }
   if (d.children.length > 1) box.append(d);
+  // walk of shame : retours à pied vers la mise à l'eau
+  const W = ss.flatMap(s => (s.marches || []).map(m => ({ s, m }))), bm = $('rMar'); bm.innerHTML = ''; if (!W.length) return;
+  const mx = W.reduce((a, x) => x.m.d > a.m.d ? x : a), km = W.reduce((a, x) => a + x.m.d, 0), mn = W.reduce((a, x) => a + x.m.b - x.m.a, 0), m2 = x => x < 1000 ? x + '<u>m</u>' : S.fr(x / 1000, 1) + '<u>km</u>';
+  const r = document.createElement('div'); r.className = 'recs'; r.innerHTML = `<div class="ti"><span>🥾 Walk of shame</span></div><button class="rec"><span>La plus longue<small>${new Date(mx.s.t0).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })} · ${esc([S.titre(mx.s), mx.s.lieu].filter(Boolean).join(' · '))}</small></span><b>${m2(mx.m.d)}</b></button>` +
+    `<div class="rec" style="cursor:default"><span>${W.length} au total<small>${Math.round(mn / 60000)} min à pied</small></span><b>${m2(km)}</b></div>`;
+  r.querySelector('button').onclick = () => ouvrirSeance(mx.s.id); bm.append(r);
 }
 function rendreRecap() {
   S.setPref('recap', rf);
@@ -745,7 +752,10 @@ async function charger() {
   charger.fait = true;
   const vents = ventsManquants();
   // récap de l'année : chiffres des nouvelles séances calculés en tâche de fond (une fois par séance), météo après le vent
-  Annee.preparerFond(toutes, () => { if (vue === 'recap') Annee.banniere($('anBan'), toutes, ouvrirSeance); }, vents);
+  Annee.preparerFond(toutes, () => { if (vue === 'recap') Annee.banniere($('anBan'), toutes, ouvrirSeance); }, vents, async () => {
+    toutes = await S.liste(); if (selMode || document.querySelector('.anOv')) return;   // pas de réaffichage pendant une sélection ou sous le récap
+    const y = scrollY; if (vue !== 'carte') changerVue(vue); scrollTo(0, y);
+  });
 }
 if ('serviceWorker' in navigator && !S.APPLI) navigator.serviceWorker.register('sw.js').catch(() => {});
 const CHARGE = Date.now();

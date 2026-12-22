@@ -49,7 +49,7 @@ let s = null, corr = null, brut = [];   // brut : trace entière, sans aucune co
 const HX = 350;
 
 // trace avec des corrections données (les points d'origine ne sont pas touchés)
-const avec = c => { const R = Traces.corriger({ type: 'x', pts: brut.map(p => ({ ...p })), sauts: [], chocs: [], brut: [] }, c); return R.pts; };
+const avec = c => { const R = Traces.corriger({ type: 'x', pts: brut.map(p => ({ ...p })), sauts: [], chocs: [], brut: [] }, c, { l: s.sources.flatMap(x => (S.terreDe(x) || {}).l || []) }); return R.pts; };
 const vBrute = p => p.vBrut ?? p.v;
 
 // glisser la poignée la plus proche : bornes() → [a, b], poser(i, t), sur le graphe de t0 à t1

@@ -59,14 +59,15 @@ const Annee = (() => {
   const delAnnee = (toutes, an) => toutes.filter(s => new Date(s.t0).getFullYear() === an);
   // bilans des séances de l'année en cours et de la précédente, en tâche de fond (une seule à la fois)
   // apres : promesse à attendre avant la météo (vent des séances en cours de téléchargement : Open-Meteo refuse les requêtes simultanées)
-  function preparerFond(toutes, majEtat, apres) {
+  // change(n) : le tri à terre / en mer a modifié les chiffres de n sources (liste à relire)
+  function preparerFond(toutes, majEtat, apres, change) {
     if (prep) return prep;
     const an = new Date().getFullYear(), l = toutes.filter(s => new Date(s.t0).getFullYear() >= an - 1);
-    const srcs = l.flatMap(s => s.sources).filter(x => !bilans.has(x));
+    const srcs = l.flatMap(s => s.sources).filter(x => !bilans.has(x)), tri = toutes.filter(s => !s.manuel).flatMap(s => s.sources).filter(S.terreAFaire);
     const meteoFond = () => Promise.resolve(apres).catch(() => {}).then(() => navigator.onLine && moteur().then(B => B.meteo(l.map(pourMeteo)))).catch(() => {}); // une fois les bilans faits
-    if (!srcs.length) { meteoFond(); return Promise.resolve(); }
-    const t0 = Date.now(); etat = { fait: 0, total: srcs.length, t0 };
-    const titre = 'Récap de l\'année en préparation';
+    if (!srcs.length && !tri.length) { meteoFond(); return Promise.resolve(); }
+    let t0 = Date.now(); etat = { fait: 0, total: tri.length || srcs.length, t0 };
+    let titre = tri.length ? 'Séances : tri à terre / en mer' : 'Récap de l\'année en préparation';
     natif('demarrer', { titre, texte: etatTexte(etat) });
     let dernier = 0;
     const suivre = (f, n) => {
@@ -75,7 +76,10 @@ const Annee = (() => {
       if (majEtat) majEtat();
       natif('progres', { titre, texte: etatTexte(etat), fait: Math.round(f * 100), total: n * 100 });
     };
-    prep = moteur().then(B => B.preparer(srcs, suivre))
+    prep = moteur().then(async B => {
+      if (tri.length) { const n = await B.preparer(tri, suivre, true); if (n && change) try { await change(n); } catch (e) { console.warn('tri', e); } titre = 'Récap de l\'année en préparation'; t0 = Date.now(); }
+      return srcs.length ? B.preparer(srcs, suivre) : new Map();
+    })
       .then(m => { for (const [k, v] of m) bilans.set(k, v); erreur = ''; }).catch(e => { console.warn('récap', e); erreur = e.message; })
       .finally(() => {
         prep = null; etat = { fait: 0, total: 0, t0: 0 };
@@ -147,7 +151,7 @@ const Annee = (() => {
       const bs = B(s); if (!bs.length || s.manuel) continue; // manuelle : pas de temps en déplacement
       const t = bs.reduce((a, b) => a + (b.tDepl || 0), 0), d = bs.reduce((a, b) => a + (b.dDepl || 0), 0), k = s.sport || null;
       if (!C.deplSport.has(k)) C.deplSport.set(k, dep0());
-      for (const o of [C.depl, C.deplSport.get(k)]) { o.t += t; o.d += d; o.duree += s.fusion ? s.fusion.couvert.reduce((a, [x, y]) => a + y - x, 0) : s.duree; }
+      for (const o of [C.depl, C.deplSport.get(k)]) { o.t += t; o.d += d; o.duree += Math.max(t, (s.fusion ? s.fusion.couvert.reduce((a, [x, y]) => a + y - x, 0) : s.duree) - (s.tTerre || 0)); }
     }
     C.vDepl = o => o && o.t > 0 ? o.d / (o.t / 1000) : 0;
     C.nSauts = somme(ss, 'nSauts');
