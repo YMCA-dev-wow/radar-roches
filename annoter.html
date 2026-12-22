@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Annoter les vagues</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#071318">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="theme.css">
+<script src="nav.js"></script>
+<style>
+  /* Essai (canal développement) : marquer les portions surfées, pour en tirer les règles de détection des vagues. Tout reste sur le téléphone
+     (localStorage radar.annot) jusqu'à « Envoyer ». Même format que l'outil sur ordinateur (annotation_vagues/). */
+  .tete { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--bg); }
+  .tete .t { flex: 1; min-width: 0; } .tete b { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tete small { display: block; color: var(--mu); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ico { width: 40px; height: 40px; border-radius: 11px; justify-content: center; padding: 0; font-size: 18px; flex: none; }
+  #liste { padding: 0 12px 96px; max-width: 640px; margin: 0 auto; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; } .chips button { padding: 7px 12px; font-size: 14px; border-radius: 18px; white-space: nowrap; flex: none; } .chips .on { border-color: var(--ac); color: var(--ac); }
+  .s { display: block; width: 100%; text-align: left; margin-bottom: 7px; background: var(--p1); padding: 10px 12px; } .s i { float: right; font-style: normal; color: var(--ok); }
+  .s small { color: var(--mu); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .s.rep { border-color: var(--ac); }
+  #ed { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); z-index: 40; padding-bottom: env(safe-area-inset-bottom); user-select: none; -webkit-user-select: none; }
+  #carte { flex: 1; min-height: 120px; background: #0c2329; } .leaflet-container { font: inherit; } .leaflet-control-attribution { font-size: 9px; }
+  canvas { display: block; width: 100%; touch-action: none; } #vue { height: 34px; } #det { height: 138px; }
+  #act { padding: 6px 10px 10px; } .rang { display: flex; gap: 6px; margin-top: 6px; } .rang button { flex: 1; justify-content: center; padding: 10px 4px; min-height: 46px; font-size: 14px; white-space: nowrap; }
+  .rang .pt { flex: 0 0 46px; font-size: 17px; } #info { font-size: 13px; color: var(--mu); min-height: 20px; font-variant-numeric: tabular-nums; } #info b { color: var(--tx); }
+  .vague { background: #22c55e !important; color: #04210f !important; } .houle { background: #c084fc !important; color: #1f0637 !important; } .non { background: #f0596b !important; color: #2b0309 !important; } .doute { background: #f5b83d !important; color: #2b1c00 !important; }
+  .rang.types button { border-color: transparent; font-weight: 600; } .rang.types button:disabled { opacity: .35; }
+  #act select, #act input[type=text] { flex: 1; min-width: 0; } label.cpl { display: flex; gap: 10px; align-items: center; padding: 10px 0; }
+</style>
+</head>
+<body>
+<div id="acc">
+  <div class="tete"><a class="btn ico" href="plus.html" title="Retour">‹</a><div class="t"><b>Annoter les vagues</b><small id="etat"></small></div><button class="ico" id="aide" title="Aide">?</button></div>
+  <div id="liste"><div class="chips" id="chips"></div><label class="cpl"><input type="checkbox" id="sug"> Commentaire parlant de vagues</label><div id="res"><p class="sub">Lecture des séances…</p></div></div>
+</div>
+<div id="ed" hidden>
+  <div class="tete"><button class="ico" id="retour" title="Retour">‹</button><div class="t"><b id="titre"></b><small id="sous"></small></div><button class="ico" id="annuler" title="Annuler la dernière action">↶</button><button class="ico" id="plus" title="Options">⋮</button></div>
+  <div id="carte"></div><canvas id="vue"></canvas><canvas id="det"></canvas><div id="act"></div>
+</div>
+<div class="feuille" id="feuille"><div class="in" id="fin"></div></div>
+<input type="file" id="fic" accept=".json,application/json" hidden>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="traces.js"></script>
+<script src="seances.js"></script>
+<script src="vagues.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), S = Seances, CLE = 'radar.annot', esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const TYPES = { vague: 'Vague de bord', houle: 'Surf downwind', non: 'Pas une vague', doute: 'Pas sûr' }, COUL = { vague: '#22c55e', houle: '#c084fc', non: '#f0596b', doute: '#f5b83d' };
+const AILES = ['Aile : ?', 'En drapeau, tenue à une main', 'Rangée ou repliée', 'Tirée, je la gardais gonflée', 'Un mélange'];
+const estPW = n => /para/i.test(n), estWing = n => /wing/i.test(n) && !estPW(n), estSurf = n => /surf|sup|foil|beach|dock|prone|downwind/i.test(n) && !/wing|kite|wind[ -]?(surf|foil)/i.test(n), propose = n => estSurf(n) && !/prone|^downwind/i.test(n);
+const FILTRES = [['pw', 'Parawing', estPW], ['wing', 'Wing', estWing], ['surf', 'Surf et foil', estSurf], ['tout', 'Toutes', () => true], ['fait', 'Annotées', null]];
+let D; try { D = JSON.parse(localStorage.getItem(CLE)); } catch {} D = D && D.seances ? D : { seances: {}, envoye: 0, modif: 0, dernier: null, filtre: 'pw' };
+let LISTE = [], s = null, P = [], R = null, cur = 0, duree = 240000, deb = null, sel = null, choix = -1, hist = [], lect = 0, vm = 8, repris = null;   // repris : annotation dont on refait les bords
+const nom = x => S.sport(x.sport).nom || '', fiche = () => D.seances[s.id] || (D.seances[s.id] = { debut: P[0].t, complete: false, cap: null, annotations: [] });
+const lireF = id => D.seances[id] || { annotations: [] };
+const hms = t => new Date(t).toLocaleTimeString('fr-FR'), dur = ms => { const x = Math.round(ms / 1000); return x < 60 ? x + ' s' : Math.floor(x / 60) + ' min ' + String(x % 60).padStart(2, '0'); };
+const jour = t => new Date(t).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+function garder(modif = true) { if (modif) D.modif = Date.now(); try { localStorage.setItem(CLE, JSON.stringify(D)); } catch { alert('Mémoire du téléphone pleine : envoie tes annotations maintenant.'); } etat(); }
+function etat() { const n = Object.values(D.seances).reduce((q, f) => q + f.annotations.length, 0); $('etat').textContent = n ? `${n} annotation${n > 1 ? 's' : ''}${D.modif > D.envoye ? ', pas encore envoyées' : ', envoyées'}` : 'Marque les portions dont tu es sûr'; }
+
+// ---------- liste ----------
+function liste() {
+  $('chips').innerHTML = FILTRES.map(([k, t]) => `<button data-f="${k}" class="${D.filtre === k ? 'on' : ''}">${t}</button>`).join('');
+  const f = FILTRES.find(x => x[0] === D.filtre) || FILTRES[0], L = LISTE.filter(x => { const a = lireF(x.id); if (f[0] === 'fait') return a.annotations.length || a.complete; return f[2](nom(x)) && (!$('sug').checked || /vague|surf|houle|bump|onde|downwind|\bDW\b|reconn/i.test(x.commentaire || '')); });
+  const ligne = (x, rep) => { const a = lireF(x.id), n = a.annotations.length; return `<button class="s${rep ? ' rep' : ''}" data-s="${esc(x.id)}"><i>${a.complete ? '✓ ' : ''}${n || ''}</i><b>${rep ? 'Reprendre : ' : ''}${jour(x.t0)}</b> · ${esc(nom(x))}<small>${esc([x.lieu, x.commentaire].filter(Boolean).join(' · '))}</small></button>`; };
+  const d = D.dernier && LISTE.find(x => x.id === D.dernier.id), n = Object.values(D.seances).some(a => a.annotations.length);
+  $('res').innerHTML = (d ? ligne(d, 1) : '') + (n ? '<button class="prim" id="env" style="width:100%;margin:2px 0 10px">Envoyer mes annotations</button>' : '') + (L.map(x => ligne(x)).join('') || '<p class="sub">Aucune séance ici.</p>') + '<button id="imp" style="width:100%;justify-content:center;margin-top:8px">Reprendre un fichier d\'annotations</button>';
+  if ($('env')) $('env').onclick = envoyer; $('imp').onclick = () => $('fic').click();
+}
+$('chips').onclick = e => { const b = e.target.closest('button'); if (b) { D.filtre = b.dataset.f; garder(false); liste(); } };
+$('sug').onchange = liste; $('res').onclick = e => { const b = e.target.closest('.s'); if (b) ouvrir(b.dataset.s); };
+
+// ---------- séance ----------
+const idx = t => { let a = 0, b = P.length - 1; while (a < b) { const m = (a + b) >> 1; if (P[m].t < t) a = m + 1; else b = m; } return a && t - P[a - 1].t < P[a].t - t ? a - 1 : a; };
+const D2 = (a, b) => Math.hypot((b.lon - a.lon) * Math.cos(a.lat * Math.PI / 180), b.lat - a.lat) * 111195, capDe = (a, b) => (Math.atan2((b.lon - a.lon) * Math.cos(a.lat * Math.PI / 180), b.lat - a.lat) * 180 / Math.PI + 360) % 360;
+const mesure = (t0, t1) => { const a = idx(t0), b = idx(t1); let d = 0, m = 0; for (let i = a; i <= b; i++) { m = Math.max(m, P[i].v); if (i > a) d += D2(P[i - 1], P[i]); } return { d: Math.round(d), vmax: +(m * 3.6).toFixed(1), cap: Math.round(capDe(P[a], P[b])) }; };
+async function points(x) { const L = []; for (const q of x.sources) L.push(S.corriger(q, Traces.lire(await S.contenu(q), await S.nomSource(q)))); return Traces.fusionner(L).pts.filter((p, i, l) => !i || p.t > l[i - 1].t); }
+let carte = null, gF, gT, mq;
+function creerCarte() {
+  const ign = (l, f) => L.tileLayer(`https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${l}&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/${f}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`, { maxZoom: 20, maxNativeZoom: 19, attribution: '© IGN' });
+  carte = L.map('carte', { preferCanvas: true, zoomControl: false, maxZoom: 20 }).setView([48.65, -2], 12); ign('ORTHOIMAGERY.ORTHOPHOTOS', 'jpeg').addTo(carte);
+  gF = L.layerGroup().addTo(carte); gT = L.layerGroup().addTo(carte); mq = L.circleMarker([0, 0], { radius: 8, color: '#fff', weight: 2.5, fillColor: '#0ea5e9', fillOpacity: 1, interactive: false }).addTo(carte);
+  carte.on('click', e => { const o = carte.latLngToContainerPoint(e.latlng), a = cur - duree / 2, b = cur + duree / 2; let m = 45, k = -1; P.forEach((p, i) => { const d = carte.latLngToContainerPoint([p.lat, p.lon]).distanceTo(o) + (p.t < a || p.t > b ? 12 : 0); if (d < m) { m = d; k = i; } }); if (k >= 0) aller(P[k].t); });
+}
+async function ouvrir(id) {
+  const x = LISTE.find(q => q.id === id); if (!x) return;
+  if (typeof L === 'undefined') return alert('La carte a besoin de réseau pour se charger. Réessaie une fois connecté.');
+  let pts; try { pts = await points(x); if (pts.length < 30) throw new Error('trace trop courte'); } catch (e) { return alert('Lecture impossible : ' + e.message); }
+  s = x; P = pts; sel = deb = repris = null; choix = -1; hist = [];
+  $('ed').hidden = false; if (!carte) creerCarte(); carte.invalidateSize();
+  $('titre').textContent = `${nom(x)} · ${jour(x.t0)}`; $('sous').textContent = [x.lieu, x.commentaire].filter(Boolean).join(' · ');
+  const v = P.map(p => p.v).sort((a, b) => a - b); vm = Math.max(5, Math.min(v[Math.floor(v.length * .995)] * 1.25, v[v.length - 1] * 1.05));
+  calcul(); gF.clearLayers(); L.polyline(P.map(p => [p.lat, p.lon]), { color: '#fff', weight: 1.2, opacity: .45, interactive: false }).addTo(gF);
+  carte.fitBounds(P.map(p => [p.lat, p.lon]), { padding: [20, 20], animate: false });
+  const rep = D.dernier && D.dernier.id === id; duree = rep && D.dernier.duree || 240000; cur = rep ? D.dernier.cur : (P.find(p => p.v > 2.8) || P[0]).t;
+  if (history.state !== 'ed') history.pushState('ed', ''); tout();
+}
+const calcul = () => { R = propose(nom(s)) ? Vagues.detecter(P, nom(s), { cap: lireF(s.id).cap }) : null; };
+const props = () => R ? R.glisses.filter(g => !g.courte).flatMap(g => g.vagues) : [];
+const noter = () => { D.dernier = { id: s.id, cur, duree }; garder(false); };
+function fermer() { arret(); noter(); $('ed').hidden = true; s = null; liste(); }
+addEventListener('popstate', () => { if ($('feuille').classList.contains('on')) { $('feuille').classList.remove('on'); if (s) history.pushState('ed', ''); } else if (s) fermer(); });
+$('retour').onclick = () => history.back();
+document.addEventListener('visibilitychange', () => { if (document.hidden && s) noter(); });
+
+const TEINTES = ['#3b6fb6', '#38a3c9', '#5eead4', '#fde047', '#fb923c', '#ef4444'], teinte = v => TEINTES[Math.max(0, Math.min(5, Math.floor(v / vm * 6)))];
+const portion = () => sel || (deb != null && Math.abs(cur - deb) >= 1000 ? [Math.min(deb, cur), Math.max(deb, cur)] : null);
+let prevu = 0;
+function tracer() {   // carte : fenêtre affichée en couleur, le reste en blanc fin
+  cancelAnimationFrame(prevu); prevu = requestAnimationFrame(() => {
+    if (!s) return; gT.clearLayers(); const T0 = cur - duree / 2, T1 = cur + duree / 2, b = idx(T1); let i = idx(T0);
+    const bout = (a, c, k) => { if (a[1] < T0 || a[0] > T1) return; const l = P.slice(idx(a[0]), idx(a[1]) + 1).map(p => [p.lat, p.lon]); if (l.length > 1) L.polyline(l, { color: c, weight: 10, opacity: k, interactive: false }).addTo(gT); };
+    for (const w of props()) bout([w.t0, w.t1], '#7aa2ff', .5); for (const a of lireF(s.id).annotations) bout([a.t0, a.t1], COUL[a.type], .7); if (portion()) bout(portion(), '#fff', .7);
+    while (i < b) { const c = teinte(P[i].v), l = [[P[i].lat, P[i].lon]]; let j = i; do { j++; l.push([P[j].lat, P[j].lon]); } while (j < b && teinte(P[j].v) === c); L.polyline(l, { color: c, weight: 3.5, interactive: false }).addTo(gT); i = j; }
+  });
+}
+function marque() { const p = P[idx(cur)], q = [p.lat, p.lon]; mq.setLatLng(q); if (!carte.getBounds().pad(-.08).contains(q)) carte.panTo(q, { animate: false }); }
+function toile(c) { const r = c.getBoundingClientRect(), k = devicePixelRatio || 1, W = Math.round(r.width * k), H = Math.round(r.height * k); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, r.width, r.height); return [x, r.width, r.height]; }
+function courbe(x, t0, t1, w, y0, h) { const a = Math.max(0, idx(t0) - 1), b = Math.min(P.length - 1, idx(t1) + 1), pas = Math.max(1, Math.floor((b - a) / w / 2)); x.beginPath(); for (let i = a; i <= b; i += pas) { let v = 0; for (let k = i; k < Math.min(b + 1, i + pas); k++) v = Math.max(v, P[k].v); const X = (P[i].t - t0) / (t1 - t0) * w, Y = y0 + h - Math.min(1, v / vm) * h; i === a ? x.moveTo(X, Y) : x.lineTo(X, Y); } x.stroke(); }
+function dessiner() {
+  const T0 = P[0].t, T1 = P[P.length - 1].t, an = lireF(s.id).annotations;
+  { const [x, w, h] = toile($('vue')), X = t => (t - T0) / (T1 - T0) * w; x.strokeStyle = '#5b8f8a'; courbe(x, T0, T1, w, 3, h - 10); for (const a of an) { x.fillStyle = COUL[a.type]; x.fillRect(X(a.t0), h - 6, Math.max(3, X(a.t1) - X(a.t0)), 6); } x.fillStyle = '#5ee6d633'; const a = X(cur - duree / 2), l = Math.max(6, X(cur + duree / 2) - a); x.fillRect(a, 0, l, h); x.strokeStyle = '#5ee6d6'; x.strokeRect(a + .5, .5, l - 1, h - 1); }
+  const [x, w, h] = toile($('det')), a0 = cur - duree / 2, a1 = cur + duree / 2, X = t => (t - a0) / duree * w, y0 = 30, hc = h - y0 - 16; x.font = '11px system-ui';
+  if (R) { for (const g of R.glisses) { x.fillStyle = '#7aa2ff1c'; x.fillRect(X(g.t0), y0, X(g.t1) - X(g.t0), hc); } for (const v of props()) { x.fillStyle = '#7aa2ff88'; x.fillRect(X(v.t0), 15, X(v.t1) - X(v.t0), 14); } }
+  an.forEach((a, i) => { const p = X(a.t0), l = X(a.t1) - p; x.fillStyle = COUL[a.type] + (i === choix ? '77' : '33'); x.fillRect(p, y0, l, hc); x.fillStyle = COUL[a.type]; x.fillRect(p, 0, Math.max(3, l), 14); });
+  const z = portion(); if (z) { x.fillStyle = '#ffffff30'; x.fillRect(X(z[0]), 0, X(z[1]) - X(z[0]), y0 + hc); } if (deb != null || sel) { x.fillStyle = '#fff'; for (const t of sel || [deb]) x.fillRect(X(t) - 1, 0, 2, y0 + hc); }
+  x.strokeStyle = '#d6f3f1'; x.lineWidth = 1.6; courbe(x, a0, a1, w, y0, hc);
+  x.fillStyle = '#7fb8b2'; for (const v of [10, 20, 30, 40]) if (v < vm * 3.6) { const y = y0 + hc - v / vm / 3.6 * hc; x.fillText(v, 3, y - 2); x.fillRect(0, y, w, .4); }
+  const pas = [5, 10, 30, 60, 120, 300, 600, 1200, 1800].find(k => duree / 1000 / k < 6) * 1000 || 3600000; for (let t = Math.ceil(a0 / pas) * pas; t < a1; t += pas) { x.fillRect(X(t), y0 + hc, 1, 4); x.fillText(hms(t).slice(0, pas < 60000 ? 8 : 5), X(t) + 3, h - 3); }
+  x.fillStyle = '#0ea5e9'; x.fillRect(w / 2 - 1, 0, 2.5, y0 + hc); x.beginPath(); x.moveTo(w / 2 - 6, 0); x.lineTo(w / 2 + 6, 0); x.lineTo(w / 2, 8); x.fill();
+}
+function info() { const e = $('info'); if (!e) return; const p = P[idx(cur)], z = portion(); if (z) { const m = mesure(z[0], z[1]); e.innerHTML = `<b>${dur(z[1] - z[0])}</b> · ${m.d} m · max ${String(m.vmax).replace('.', ',')} km/h · cap ${m.cap}°`; } else e.innerHTML = `<b>${hms(cur)}</b> · ${(p.v * 3.6).toFixed(1).replace('.', ',')} km/h${deb == null ? ' · place le trait bleu sur le début' : ''}`; for (const b of document.querySelectorAll('.types button')) b.disabled = !z || z[1] - z[0] < 2000; }
+function actions() {
+  const an = lireF(s.id).annotations, a = an[choix];
+  if (a) { $('act').innerHTML = `<div id="fInfo" class="sub"><b style="color:${COUL[a.type]}">${TYPES[a.type]}</b> · ${hms(a.t0)} · ${dur(a.t1 - a.t0)} · ${a.d} m · cap ${a.cap}°</div><div class="rang">${!estSurf(nom(s)) && a.type !== 'non' ? `<select id="aile">${AILES.map((t, i) => `<option value="${i}"${i === a.aile ? ' selected' : ''}>${t}</option>`).join('')}</select>` : ''}<input type="text" id="rem" placeholder="Remarque" value="${esc(a.note)}"></div><div class="rang"><button data-a="bords">Refaire les bords</button><button data-a="eff" class="danger">Effacer</button><button data-a="ok" class="prim">OK</button></div>`;
+    if ($('aile')) $('aile').onchange = e => { memo(); fiche().annotations[choix].aile = +e.target.value; garder(); }; $('rem').onchange = e => { memo(); fiche().annotations[choix].note = e.target.value; garder(); }; return; }
+  $('act').innerHTML = `<div id="info"></div><div class="rang"><button class="pt" data-a="m1" title="Une seconde avant">‹</button><button data-a="deb" class="${deb == null && !sel ? 'prim' : ''}">${deb == null && !sel ? 'Début ici' : 'Abandonner'}</button><button class="pt" data-a="p1" title="Une seconde après">›</button><button class="pt" data-a="lire" title="Lecture">${lect ? '❚❚' : '▶'}</button><button class="pt" data-a="z-" title="Voir plus large">−</button><button class="pt" data-a="z+" title="Zoomer">+</button></div>
+    <div class="rang types"><button class="vague" data-t="vague">Vague de bord</button><button class="houle" data-t="houle">Surf downwind</button></div><div class="rang types"><button class="non" data-t="non">Pas une vague</button><button class="doute" data-t="doute">Pas sûr</button></div>`; info();
+}
+function tout() { if (!s) return; actions(); dessiner(); tracer(); marque(); }
+const borner = t => Math.max(P[0].t, Math.min(P[P.length - 1].t, t));
+function aller(t) { cancelAnimationFrame(elan); cur = borner(t); choix < 0 ? info() : (choix = -1, actions()); dessiner(); marque(); tracer(); }
+function zoom(k) { duree = Math.max(20000, Math.min(P[P.length - 1].t - P[0].t, duree * k)); dessiner(); tracer(); }
+const memo = () => { hist.push(JSON.stringify(D.seances[s.id] || null)); if (hist.length > 40) hist.shift(); };
+function annoter(type) { const z = portion(); if (!z) return; memo(); const a = { t0: Math.round(z[0]), t1: Math.round(z[1]), type, aile: 0, note: '', source: sel && sel[2] ? 'proposée' : 'main', ...mesure(z[0], z[1]) }, l = fiche().annotations; if (repris) { const i = l.findIndex(x => x.t0 === repris.t0 && x.t1 === repris.t1 && x.type === repris.type); if (i >= 0) l.splice(i, 1); a.aile = repris.aile; a.note = repris.note; repris = null; } l.push(a); l.sort((x, y) => x.t0 - y.t0); sel = deb = null; choix = estSurf(nom(s)) || type === 'non' ? -1 : l.indexOf(a); garder(); noter(); tout(); if (navigator.vibrate) navigator.vibrate(20); }
+function arret() { if (lect) { clearInterval(lect); lect = 0; } }
+$('act').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; cancelAnimationFrame(elan); if (b.dataset.t) return annoter(b.dataset.t); const k = b.dataset.a;
+  if (k === 'deb') { if (deb != null || sel) sel = deb = repris = null; else deb = cur; tout(); }
+  else if (k === 'm1' || k === 'p1') aller(cur + (k === 'm1' ? -1000 : 1000));
+  else if (k === 'z-' || k === 'z+') zoom(k === 'z-' ? 1.6 : 1 / 1.6);
+  else if (k === 'lire') { if (lect) arret(); else lect = setInterval(() => { if (cur >= P[P.length - 1].t) { arret(); return actions(); } cur = borner(cur + 500); info(); dessiner(); marque(); if (Math.round(cur / 500) % 8 === 0) tracer(); }, 50); actions(); }
+  else if (k === 'ok') { choix = -1; tout(); }
+  else if (k === 'eff') { memo(); fiche().annotations.splice(choix, 1); choix = -1; garder(); tout(); }
+  else if (k === 'bords') { const a = repris = fiche().annotations[choix]; choix = -1; deb = a.t0; cur = borner(a.t1); tout(); }
+};
+$('annuler').onclick = () => { if (!hist.length) return; const f = JSON.parse(hist.pop()); if (f) D.seances[s.id] = f; else delete D.seances[s.id]; sel = deb = repris = null; choix = -1; garder(); calcul(); tout(); };
+
+// courbe : un doigt fait défiler, deux doigts zooment, un appui choisit une annotation ou une vague proposée
+const doigts = new Map(); let geste = null, elan = 0;
+$('det').onpointerdown = e => { cancelAnimationFrame(elan); arret(); doigts.set(e.pointerId, e.offsetX); try { $('det').setPointerCapture(e.pointerId); } catch {} if (doigts.size === 1) geste = { x: e.offsetX, c: cur, bouge: 0, v: 0, tv: performance.now() }; else { const [a, b] = [...doigts.values()]; geste = { pince: Math.max(20, Math.abs(a - b)), d: duree }; } };
+$('det').onpointermove = e => { if (!doigts.has(e.pointerId) || !geste) return; const w = $('det').clientWidth, av = doigts.get(e.pointerId); doigts.set(e.pointerId, e.offsetX);
+  if (geste.pince) { if (doigts.size < 2) return; const [a, b] = [...doigts.values()]; duree = Math.max(20000, Math.min(P[P.length - 1].t - P[0].t, geste.d * geste.pince / Math.max(20, Math.abs(a - b)))); }
+  else { const dx = e.offsetX - geste.x; if (Math.abs(dx) > 6) geste.bouge = 1; if (!geste.bouge) return; const n = performance.now(); geste.v = (e.offsetX - av) / Math.max(1, n - geste.tv); geste.tv = n; if (choix >= 0) { choix = -1; actions(); } cur = borner(geste.c - dx / w * duree); info(); marque(); }
+  dessiner(); tracer(); };
+$('det').onpointerup = $('det').onpointercancel = e => { if (!doigts.delete(e.pointerId) || !geste) return; const g = geste; if (g.pince) { if (!doigts.size) geste = null; return; } geste = null;
+  if (!g.bouge && e.type === 'pointerup') { const t = cur - duree / 2 + e.offsetX / $('det').clientWidth * duree, i = lireF(s.id).annotations.findIndex(a => t >= a.t0 && t <= a.t1); if (deb != null) return aller(t); if (i >= 0) { choix = i; sel = null; return tout(); } const w = props().find(v => t >= v.t0 && t <= v.t1); choix = -1; sel = w ? [w.t0, w.t1, 1] : null; if (!w) cur = borner(t); return tout(); }
+  let v = performance.now() - g.tv > 60 ? 0 : Math.max(-2.5, Math.min(2.5, g.v)); const w = $('det').clientWidth; let n = performance.now(); const pas = () => { const m = performance.now(), dt = m - n; n = m; v *= Math.exp(-dt / 260); if (Math.abs(v) < .03 || !s) return; cur = borner(cur - v * dt / w * duree); info(); dessiner(); marque(); tracer(); elan = requestAnimationFrame(pas); }; elan = requestAnimationFrame(pas); };
+{ const v = $('vue'), va = e => aller(P[0].t + e.offsetX / v.clientWidth * (P[P.length - 1].t - P[0].t)); v.onpointerdown = e => { cancelAnimationFrame(elan); arret(); try { v.setPointerCapture(e.pointerId); } catch {} v.b = 1; va(e); }; v.onpointermove = e => v.b && va(e); v.onpointerup = v.onpointercancel = () => { v.b = 0; }; }
+addEventListener('resize', () => { if (s) { carte.invalidateSize(); dessiner(); } });
+
+// ---------- options, aide, envoi ----------
+const feuille = h => { $('fin').innerHTML = h; $('feuille').classList.add('on'); for (const b of $('fin').querySelectorAll('.fermer')) b.onclick = () => $('feuille').classList.remove('on'); };
+$('feuille').onclick = e => { if (e.target === $('feuille')) $('feuille').classList.remove('on'); };
+$('plus').onclick = () => { const f = lireF(s.id); feuille(`<h2 style="margin-top:0">Cette séance</h2><p class="sub">${esc(s.commentaire || 'Pas de commentaire.')}</p><label class="cpl"><input type="checkbox" id="cpl"${f.complete ? ' checked' : ''}> Toutes les vagues de la séance sont marquées</label>` +
+  (R ? `<div class="ligne"><span>Les vagues vont vers<small>cap en degrés ; vide = automatique</small></span><input type="number" id="cap" min="0" max="359" value="${f.cap ?? (R.cap == null ? '' : Math.round(R.cap))}"></div><p class="sub">Prototype : ${R.takeoffs} take-offs, ${R.vagues} vagues dont ${R.reconnectees} reconnectées, ${R.courtes} essais de moins de 15 s.</p>` : '') + '<button id="ent" style="width:100%;justify-content:center;margin-top:8px">Voir toute la trace</button><button class="prim fermer" style="width:100%;margin-top:8px">Fermer</button>');
+  $('cpl').onchange = e => { memo(); fiche().complete = e.target.checked; garder(); }; if ($('cap')) $('cap').onchange = e => { memo(); fiche().cap = e.target.value === '' ? null : (+e.target.value % 360 + 360) % 360; garder(); calcul(); tout(); }; $('ent').onclick = () => { $('feuille').classList.remove('on'); carte.fitBounds(P.map(p => [p.lat, p.lon]), { padding: [20, 20] }); }; };
+const AIDE = '<h2 style="margin-top:0">Marquer une vague</h2><ol style="padding-left:20px;margin:0"><li>Fais défiler la courbe de vitesse, ou touche la trace sur la carte, pour amener le trait bleu au début de la vague.</li><li>Touche « Début ici ».</li><li>Fais défiler jusqu\'à la fin, puis touche le type.</li></ol><p><b style="color:#22c55e">Vague de bord</b> : elle va casser sur le rivage.<br><b style="color:#c084fc">Surf downwind</b> : houle ou bosses surfées au large.<br><b style="color:#f0596b">Pas une vague</b> : par exemple un bord au portant sans rien surfer. Ces contre-exemples comptent autant que les vagues.</p><p class="sub">Deux doigts zooment la courbe. Les flèches déplacent d\'une seconde. En surf, le prototype propose des vagues en bleu clair : touche-en une, puis valide ou refuse. Tout est gardé sur le téléphone et la séance reprend où elle en était.</p><button class="prim fermer" style="width:100%">Compris</button>';
+$('aide').onclick = () => feuille(AIDE);
+function coder(l) { const B = new Uint8Array(l.length * 7), V = new DataView(B.buffer), g = x => Math.max(-32767, Math.min(32767, x)); let la = Math.round(l[0].lat * 1e6), lo = Math.round(l[0].lon * 1e6), t = l[0].t; const r = { n: l.length, la, lo }; l.forEach((p, i) => { const k = i * 7, dt = Math.min(65535, Math.round((p.t - t) / 100)), a = g(Math.round(p.lat * 1e6) - la), o = g(Math.round(p.lon * 1e6) - lo); V.setUint16(k, dt, true); V.setInt16(k + 2, a, true); V.setInt16(k + 4, o, true); B[k + 6] = Math.min(255, Math.round(p.v * 10)); t += dt * 100; la += a; lo += o; }); let b = ''; for (let i = 0; i < B.length; i += 0x8000) b += String.fromCharCode.apply(null, B.subarray(i, i + 0x8000)); return { ...r, d: btoa(b) }; }
+async function donnees() { const L = []; for (const [id, f] of Object.entries(D.seances)) { if (!f.annotations.length && !f.complete) continue; const x = LISTE.find(q => q.id === id); let trace = null; try { trace = x && coder(await points(x)); } catch {} L.push({ id, debut: f.debut, date: new Date(f.debut).toISOString(), fichier: x ? x.sources.join('+') : null, sport: x ? nom(x) : null, lieu: x && x.lieu, commentaire: x && x.commentaire, cap: f.cap, complete: f.complete, annotations: f.annotations.map(a => ({ ...a, aile: a.aile ? AILES[a.aile] : null })), trace }); } return { format: 'annotations-vagues', version: 1, detecteur: Vagues.VERSION, origine: 'telephone', exporte: new Date().toISOString(), seances: L }; }
+async function envoyer() { const b = $('env'); b.disabled = true; b.textContent = 'Préparation…'; const m = Date.now(); try { const x = await donnees(); await S.exporter('annotations_vagues_' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.json', JSON.stringify(x), 'application/json'); D.envoye = m; garder(false); } catch (e) { alert('Envoi impossible : ' + e.message); } liste(); }
+$('fic').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const x = JSON.parse(await f.text()); if (x.format !== 'annotations-vagues') throw 0; let n = 0, ko = 0; for (const q of x.seances) { const y = LISTE.find(l => l.id === q.id) || LISTE.find(l => Math.abs(l.t0 - q.debut) < 5000); if (!y) { ko++; continue; } const c = D.seances[y.id] || (D.seances[y.id] = { debut: q.debut, complete: false, cap: null, annotations: [] }); c.complete = c.complete || !!q.complete; c.cap = c.cap ?? q.cap ?? null; for (const a of q.annotations) if (!c.annotations.some(b => b.t0 < a.t1 && b.t1 > a.t0)) { c.annotations.push({ ...a, aile: Math.max(0, AILES.indexOf(a.aile)) }); n++; } c.annotations.sort((a, b) => a.t0 - b.t0); } garder(); liste(); alert(`${n} annotation(s) reprise(s).` + (ko ? ` ${ko} séance(s) absente(s) de ce téléphone.` : '')); } catch { alert("Ce fichier n'est pas un fichier d'annotations."); } };
+
+etat();
+(async () => {
+  try { LISTE = (await S.liste((a, n) => { $('res').innerHTML = `<p class="sub">Lecture des séances ${a} / ${n}…</p>`; })).filter(x => !x.manuel); liste(); } catch (e) { $('res').innerHTML = '<p class="sub"></p>'; $('res').firstChild.textContent = 'Lecture impossible : ' + e.message; }
+  if (!localStorage.getItem(CLE + '.aide')) { feuille(AIDE); try { localStorage.setItem(CLE + '.aide', '1'); } catch {} }
+})();
+</script>
+</body>
+</html>

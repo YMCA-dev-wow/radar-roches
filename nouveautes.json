@@ -2,6 +2,14 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 124,
+      "date": "2026-12-22",
+      "titre": "Annoter les vagues (essai)",
+      "points": [
+        "Plus → Avancé → Annoter les vagues, sur le canal développement : marquer les portions surfées d'une séance (vague de bord, surf downwind, pas une vague), pour mettre au point leur détection automatique. Les annotations restent sur le téléphone jusqu'à « Envoyer mes annotations »."
+      ]
+    },
+    {
       "id": 123,
       "date": "2026-12-22",
       "titre": "En mer, à terre et walk of shame",

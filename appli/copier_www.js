@@ -1,7 +1,7 @@
 // Copie les pages web du radar (dossier parent) dans www/, que Capacitor embarque dans l'APK.
 const fs = require('fs'), path = require('path');
 const src = path.resolve(__dirname, '..'), dst = path.join(__dirname, 'www');
-const FICHIERS = ['index.html', 'plus.html', 'zones.js', 'theme.css', 'nav.js', 'fonds.js', 'nouveautes.js', 'nouveautes.json', 'journal.js', 'logo.svg', 'notice.html', 'guide.html', 'securite.html', 'maj.js', 'relief.js', 'radar.html', 'rejeu.html', 'seance.html', 'modif_seance.js', 'regles_matos.js', 'seances.html', 'manuelle.html', 'matos.html', 'seances.js', 'bilan.html', 'bilan.js', 'annee.js', 'meteo_seances.js', 'matos_stats.js', 'qr_site.png', 'traces.js', 'vent.js', 'manoeuvres.js', 'aide.js', 'manoeuvres.html', 'garmin.js', 'garmin.html', 'resume_perso.html', 'corriger.html', 'carte.html', 'noyau.js', 'diagnostic.js', 'editeur_zones.html', 'donnees/zones.json',
+const FICHIERS = ['index.html', 'plus.html', 'zones.js', 'theme.css', 'nav.js', 'fonds.js', 'nouveautes.js', 'nouveautes.json', 'journal.js', 'logo.svg', 'notice.html', 'guide.html', 'securite.html', 'maj.js', 'relief.js', 'radar.html', 'rejeu.html', 'seance.html', 'modif_seance.js', 'regles_matos.js', 'seances.html', 'manuelle.html', 'matos.html', 'seances.js', 'bilan.html', 'bilan.js', 'annee.js', 'meteo_seances.js', 'matos_stats.js', 'qr_site.png', 'traces.js', 'vent.js', 'manoeuvres.js', 'aide.js', 'manoeuvres.html', 'garmin.js', 'garmin.html', 'resume_perso.html', 'corriger.html', 'annoter.html', 'vagues.js', 'carte.html', 'noyau.js', 'diagnostic.js', 'editeur_zones.html', 'donnees/zones.json',
   'donnees/montres.json', 'donnees/cote.json', 'donnees/lieux.json', 'donnees/exemples/exemple1.jsonl', 'donnees/exemples/exemple2.jsonl']; // applis montre (.prg) : téléchargées depuis le site, pas embarquées dans l'APK
 // données de chaque zone décrite dans donnees/zones.json : méta, têtes de roche, marées, tuiles
 const ZONES = JSON.parse(fs.readFileSync(path.join(src, 'donnees', 'zones.json'), 'utf8'));
@@ -17,7 +17,7 @@ for (const f of FICHIERS) {
 // relief (tuiles) : plus embarqué, téléchargé zone par zone dans l'appli (Plus → Zones, ZonesPlugin)
 // bibliothèque Capacitor (registerPlugin…), chargée avant noyau.js dans les pages de l'appli seulement
 fs.copyFileSync(path.join(__dirname, 'node_modules', '@capacitor', 'core', 'dist', 'capacitor.js'), path.join(dst, 'capacitor.js'));
-for (const [page, script] of [['radar.html', 'noyau.js'], ['rejeu.html', 'noyau.js'], ['bilan.html', 'relief.js'], ['seances.html', 'traces.js'], ['seance.html', 'traces.js'], ['manuelle.html', 'traces.js'], ['plus.html', 'maj.js'], ['carte.html', 'fonds.js'], ['matos.html', 'traces.js'], ['garmin.html', 'traces.js'], ['corriger.html', 'traces.js']]) {
+for (const [page, script] of [['radar.html', 'noyau.js'], ['rejeu.html', 'noyau.js'], ['bilan.html', 'relief.js'], ['seances.html', 'traces.js'], ['seance.html', 'traces.js'], ['manuelle.html', 'traces.js'], ['plus.html', 'maj.js'], ['carte.html', 'fonds.js'], ['matos.html', 'traces.js'], ['garmin.html', 'traces.js'], ['corriger.html', 'traces.js'], ['annoter.html', 'traces.js']]) {
   const p = path.join(dst, page), html = fs.readFileSync(p, 'utf8'), balise = `<script src="${script}"></script>`;
   if (!html.includes(balise)) throw new Error(page + ' : balise ' + script + ' introuvable');
   fs.writeFileSync(p, html.replace(balise, '<script src="capacitor.js"></script>\n' + balise));

@@ -92,6 +92,7 @@ const ENTREES = [
   ['journal', '#journaux', 'Journaux de session', 'à envoyer pour analyser un problème'],
   ['montre', '#sante', 'Health Connect (essai)', 'ce que Garmin Connect et les autres applis déposent sur le téléphone : séances, fréquence cardiaque, trace'],
   ['telecharger', '#canal', 'Canal de mise à jour', 'testeurs (versions validées) ou développement (chaque modification)'],
+  ['rejeu', 'annoter.html', 'Annoter les vagues (essai)', 'marquer les portions surfées, pour mettre au point leur détection'],
   ['moderation', 'carte.html#moderation', 'Modération', 'jeux de roches partagés à valider'],
 ];
 let cible = document.getElementById('menu');
@@ -110,6 +111,8 @@ for (const e of ENTREES) {
   if (href === '#canal') a.onclick = e => { e.preventDefault(); ouvrirCanal(); };
   if (href === '#sante') a.onclick = e => { e.preventDefault(); ouvrirSante(); };
   if (href === 'garmin.html') { a.hidden = true; a.id = 'eGarmin'; }
+  // essai réservé au canal développement (et au web)
+  if (href === 'annoter.html') { let c = null; try { c = JSON.parse(localStorage.getItem('radar.maj.canal')); } catch {} a.hidden = !!window.androidBridge && c !== 'dev'; }
   cible.append(a);
 }
 </script>
