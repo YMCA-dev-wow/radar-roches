@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<script src="diagnostic.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jibes et tacks</title>
+<meta name="theme-color" content="#071318">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="theme.css">
+<script src="nav.js"></script>
+<style>
+  /* Jibes et tacks d'une séance : liste filtrable, puis fiche d'une manœuvre (trajectoire, vitesse, rejeu) */
+  #tete { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 10px 12px 8px; background: var(--bg); }
+  #tete .t { flex: 1; min-width: 0; } #tete .t b { display: block; font-size: 17px; }
+  #tete .t small { display: block; color: var(--mu); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ico { width: 38px; height: 38px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: var(--p2); border: 1px solid var(--ln); color: var(--tx); font-size: 18px; padding: 0; flex: none; text-decoration: none; }
+  #page { padding: 0 12px 96px; max-width: 640px; margin: 0 auto; }
+  .bloc { background: var(--p1); border: 1px solid var(--ln); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
+  .titreB { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--mu); margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .titreB span { text-transform: none; letter-spacing: 0; }
+  .grille { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .grille div { padding: 8px 5px; border-right: 1px solid var(--ln); min-width: 0; } .grille div:nth-child(3n) { border-right: 0; }
+  .grille b { font-size: 20px; font-variant-numeric: tabular-nums; display: block; line-height: 1.15; white-space: nowrap; }
+  .grille b u { text-decoration: none; font-size: 11px; color: var(--mu); font-weight: 400; margin-left: 2px; }
+  .grille small { font-size: 11px; color: var(--mu); }
+  .sel { display: flex; gap: 3px; background: var(--p1); border: 1px solid var(--ln); border-radius: 11px; padding: 3px; margin-bottom: 10px; }
+  .sel button { flex: 1 1 auto; justify-content: center; text-align: center; font-size: 12.5px; padding: 8px 2px; border-radius: 8px; color: var(--mu); background: none; border: 0; white-space: nowrap; }
+  .sel button.on { background: var(--p2); color: var(--ac); font-weight: 600; }
+  .lig { display: grid; grid-template-columns: 14px 42px 1fr auto; gap: 8px; align-items: center; width: 100%; padding: 10px 2px; border: 0; border-bottom: 1px solid var(--ln); border-radius: 0; background: none; color: var(--tx); font-size: 13.5px; text-align: left; cursor: pointer; }
+  .lig:last-child { border-bottom: 0; }
+  .lig i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ac); background: var(--ac); }
+  .lig i.r { border-color: var(--warn); background: none; } .lig i.d { border-color: var(--mu); background: none; }
+  .lig .q { color: var(--mu); } .lig .v { font-variant-numeric: tabular-nums; white-space: nowrap; } .lig .v b { color: var(--ac); } .lig .v b.r { color: var(--warn); } .lig .v b.d { color: var(--mu); }
+  .seuil { display: flex; align-items: center; gap: 8px; font-size: 13px; } .seuil span { flex: 1; } .seuil button { width: 36px; height: 36px; padding: 0; justify-content: center; } .seuil b { min-width: 58px; text-align: center; }
+  .sub { color: var(--mu); font-size: 12px; line-height: 1.4; }
+  .carteM { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--ln); background: #0c2329; margin-bottom: 10px; } .carteM svg { display: block; width: 100%; }
+  .nav2 { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; } .nav2 b { font-size: 15px; }
+  .btnL { display: flex; justify-content: center; width: 100%; background: var(--p2); border: 1px solid var(--ln2); color: var(--ac); border-radius: 12px; padding: 11px; font-size: 14px; font-weight: 600; margin: 2px 0 10px; text-decoration: none; }
+</style>
+</head>
+<body data-onglet="seances">
+<div id="tete">
+  <a class="ico" href="seances.html" id="retour" title="Retour">‹</a>
+  <div class="t"><b id="titre">Jibes et tacks</b><small id="sousTitre"></small></div>
+</div>
+<div id="page"><div class="sub" id="charge" style="padding:20px 4px">Lecture de la séance…</div></div>
+<script src="traces.js"></script>
+<script src="seances.js"></script>
+<script src="vent.js"></script>
+<script src="manoeuvres.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), S = Seances;
+const ID = new URLSearchParams(location.search).get('seance');
+const V = ms => { const v = S.vit(ms); return `${v.n}<u>${v.u}</u>`; }, N = ms => S.vit(ms).n;
+const cellule = (b, l) => `<div><b>${b}</b><small>${l}</small></div>`;
+const hm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const NOM = { jibe: 'Jibe', tack: 'Tack', droit: 'Chute en ligne droite' }, AM = { babord: 'bâbord', tribord: 'tribord' };
+let s = null, P = null, W = null, L = [], filtre = 'tous', fiche = -1;   // fiche : manœuvre affichée (indice dans la liste filtrée)
+
+const resume = () => 'seance.html?id=' + encodeURIComponent(ID);
+$('retour').onclick = e => {
+  if (fiche >= 0) { e.preventDefault(); history.back(); return; }
+  try { if (document.referrer && new URL(document.referrer).pathname.endsWith('/seance.html') && history.length > 1) { e.preventDefault(); history.back(); } } catch {}
+};
+// la fiche a son entrée d'historique : le bouton retour du téléphone revient à la liste ; revenir du rejeu rouvre la fiche
+window.addEventListener('popstate', () => { const m = /^#m(\d+)-(\w+)$/.exec(location.hash); if (m) { filtre = m[2]; fiche = +m[1]; } else fiche = -1; rendre(); });
+
+const choisies = () => filtre === 'tous' ? L.filter(m => m.type !== 'droit') : L.filter(m => m.type === filtre);
+const seuil = () => S.seuilMan(s.sport), etat = m => m.type === 'droit' ? 'd' : m.vmin >= seuil() ? '' : 'r';
+
+function rendre() {
+  if (!s) return;
+  const l = choisies(); if (fiche >= l.length) fiche = -1;
+  if (fiche >= 0) return rendreFiche(l);
+  const B = Manoeuvres.bilan(L, seuil()), sp = S.sport(s.sport), nM = B.jibe.n + B.tack.n;
+  $('titre').textContent = 'Jibes et tacks';
+  const T = filtre === 'jibe' ? B.jibe : filtre === 'tack' ? B.tack : null, cote = a => { const x = T.l.filter(m => m.amure === a); return `${x.filter(m => m.vmin >= seuil()).length}<u>/ ${x.length}</u>`; };
+  const mieux = T && T.l.reduce((a, m) => !a || m.vmin > a.vmin ? m : a, null);
+  const sv = S.vit(seuil());
+  let h = `<div class="sel">${[['tous', 'Tous ' + nM], ['jibe', 'Jibes ' + B.jibe.n], ['tack', 'Tacks ' + B.tack.n], ['droit', 'Non comptés ' + B.droits.length]].map(([k, t]) => `<button data-f="${k}" class="${k === filtre ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+  if (filtre === 'droit') h += '<div class="bloc sub">Chutes en ligne droite suivies d\'un départ de l\'autre côté : le virage n\'était pas commencé, elles ne comptent ni comme jibe ni comme tack.</div>';
+  else {
+    h += `<div class="bloc"><div class="grille">${T ? cellule(cote('babord'), 'réussis, départ bâbord amures') + cellule(cote('tribord'), 'réussis, départ tribord amures') + cellule(mieux ? V(mieux.vmin) : '–', mieux ? 'le meilleur, à ' + hm(mieux.t) : 'le meilleur')
+      : cellule(`${B.jibe.ok}<u>/ ${B.jibe.n}</u>`, 'jibes réussis') + cellule(`${B.tack.ok}<u>/ ${B.tack.n}</u>`, 'tacks réussis') + cellule(nM ? Math.round(100 * (B.jibe.ok + B.tack.ok) / nM) + '<u>%</u>' : '–', 'de réussite')}</div></div>`;
+    h += `<div class="bloc"><div class="seuil"><span>Réussi si la vitesse reste au-dessus de<div class="sub"></div></span><button data-s="-0.5" title="Baisser">−</button><b>${sv.n.replace(/,0$/, '')} ${sv.u}</b><button data-s="0.5" title="Monter">+</button></div></div>`;
+  }
+  h += l.length ? `<div class="bloc"><div class="titreB">Départ <span>entrée → mini → sortie (${sv.u})</span></div>${l.map((m, i) => `<button class="lig" data-i="${i}"><i class="${etat(m)}"></i><span>${hm(m.t)}</span><span class="q">${filtre === 'tous' ? NOM[m.type] + ' · ' : ''}${AM[m.amure]}</span><span class="v">${N(m.ve)} → <b class="${etat(m)}">${N(m.vmin)}</b> → ${N(m.vs)}</span></button>`).join('')}</div>`
+    : '<div class="bloc sub">Aucune manœuvre ici.</div>';
+  h += `<div class="sub">Type lu au début de la manœuvre : en t'éloignant du vent, jibe ; vers le vent, tack. Vent ${W.source === 'saisi' ? 'saisi' : 'prévu par AROME'} : ${Vent.cardinal(Vent.a(W, s.t0).dir)} ${Math.round(Vent.a(W, s.t0).dir)}°. Si le classement semble faux, corrige la direction dans <a href="rejeu.html?seance=${encodeURIComponent(ID)}">le rejeu</a> (menu ⋮ → Vent).</div>`;
+  $('page').innerHTML = h;
+  const nS = $('page').querySelector('.seuil .sub'); if (nS) nS.textContent = 'Réglage du sport ' + sp.nom + ', pour toutes ses séances';
+  $('page').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filtre = b.dataset.f; rendre(); });
+  $('page').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { S.setSeuilManNd(s.sport, sp.seuilMan + +b.dataset.s); rendre(); });
+  $('page').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { fiche = +b.dataset.i; history.pushState(null, '', '#m' + fiche + '-' + filtre); rendre(); scrollTo(0, 0); });
+}
+
+// ---------- fiche d'une manœuvre ----------
+function rendreFiche(l) {
+  const m = l[fiche], e = etat(m), Q = P.filter(p => p.t >= m.t0 - 12000 && p.t <= m.t1 + 8000);
+  $('titre').textContent = `${NOM[m.type]} · ${hm(m.t)}`;
+  const coul = e === 'r' ? '#ff9f0a' : e === 'd' ? '#8fb3bb' : '#5ee6d6';
+  $('page').innerHTML = `<div class="carteM">${plan(Q, m, coul)}</div>
+    <div class="bloc"><div class="nav2"><button class="ico" id="prec" title="Précédent">‹</button><b>${m.type === 'droit' ? 'Non compté' : NOM[m.type] + (e ? ' sous le seuil' : ' réussi')} · ${fiche + 1} sur ${l.length}</b><button class="ico" id="suiv" title="Suivant">›</button></div>
+    <div class="grille">${cellule(V(m.ve), 'entrée')}${cellule(V(m.vmin), 'au plus bas')}${cellule(V(m.vs), 'sortie')}</div></div>
+    <div class="bloc"><div class="titreB">Vitesse</div>${courbe(Q, m, coul)}</div>
+    <a class="btnL" href="rejeu.html?seance=${encodeURIComponent(ID)}&t=${m.t}">▶ Voir dans le rejeu</a>
+    <div class="sub">Départ ${AM[m.amure]} amures. ${m.type === 'droit' ? 'Arrêt sans virage engagé (moins de 30°).' : `${m.type === 'jibe' ? 'Virage en t\'éloignant du vent' : 'Virage vers le vent'} de ${Math.abs(m.rot)}°${m.arret ? ' avant l\'arrêt' : ''}.`}</div>`;
+  const aller = d => { fiche = (fiche + d + l.length) % l.length; history.replaceState(null, '', '#m' + fiche + '-' + filtre); rendre(); };
+  $('prec').onclick = () => aller(-1); $('suiv').onclick = () => aller(1);
+}
+function plan(Q, m, coul) {
+  const w = 340, h = 300, mg = 40, k = Math.cos(m.lat * Math.PI / 180), xs = Q.map(p => p.lon * k), ys = Q.map(p => -p.lat);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), r = Math.min((w - 2 * mg) / Math.max(x1 - x0, 2e-4), (h - 2 * mg) / Math.max(y1 - y0, 2e-4));
+  const X = p => ((w - (x1 - x0) * r) / 2 + (p.lon * k - x0) * r).toFixed(1), Y = p => ((h - (y1 - y0) * r) / 2 + (-p.lat - y0) * r).toFixed(1);
+  const ch = l => l.map((p, i) => (i ? 'L' : 'M') + X(p) + ' ' + Y(p)).join(''), a = Q[Q.length - 2], b = Q[Q.length - 1], v = Vent.a(W, m.t), ang = Math.atan2(-(b.lat - a.lat), (b.lon - a.lon) * k) * 180 / Math.PI;
+  // échelle : 10, 20, 50 ou 100 m
+  const parM = r / 111195, ec = [10, 20, 50, 100, 200].find(d => d * parM > 40) || 200;
+  return `<svg viewBox="0 0 ${w} ${h}"><path d="${ch(Q)}" fill="none" stroke="#3f7f86" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/><path d="${ch(Q.filter(p => p.t >= m.t0 && p.t <= m.t1))}" fill="none" stroke="${coul}" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M-7-6L7 0L-7 6Z" transform="translate(${X(b)} ${Y(b)}) rotate(${ang.toFixed(0)})" fill="#d6f3f1"/><circle cx="${X(Q[0])}" cy="${Y(Q[0])}" r="4.5" fill="#30d158"/><circle cx="${X(m)}" cy="${Y(m)}" r="6.5" fill="${coul}" stroke="#071318" stroke-width="2"/>
+    <g transform="translate(30 32) rotate(${v.dir.toFixed(0)})"><path d="M0-15V9M0 16L-6 6H6Z" stroke="#d6f3f1" stroke-width="2.4" fill="#d6f3f1"/></g><text x="54" y="37" fill="#d6f3f1" font-size="12">${S.vit(v.v).n} ${S.vit(v.v).u} ${Vent.cardinal(v.dir)}</text>
+    <path d="M14 ${h - 12}h${(ec * parM).toFixed(1)}" stroke="#7fb8b2" stroke-width="2"/><text x="14" y="${h - 18}" fill="#7fb8b2" font-size="10">${ec} m</text></svg>`;
+}
+function courbe(Q, m, coul) {
+  const a = Q[0].t, b = Q[Q.length - 1].t, mx = Math.max(...Q.map(p => p.v), seuil()) * 1.1, x = t => ((t - a) / (b - a) * 300).toFixed(1), y = v => (72 - v / mx * 68).toFixed(1);
+  return `<svg viewBox="0 0 300 88" width="100%"><line x1="0" x2="300" y1="${y(seuil())}" y2="${y(seuil())}" stroke="#7fb8b2" stroke-dasharray="4 3"/><path d="${Q.map((p, i) => (i ? 'L' : 'M') + x(p.t) + ' ' + y(p.v)).join('')}" fill="none" stroke="${coul}" stroke-width="2"/><circle cx="${x(m.t)}" cy="${y(m.vmin)}" r="4" fill="${coul}" stroke="#071318" stroke-width="1.5"/>
+    <g fill="#7fb8b2" font-size="9"><text x="0" y="86">${hm(a)}</text><text x="300" y="86" text-anchor="end">${Math.round((b - a) / 1000)} s</text><text x="300" y="${y(seuil()) - 3}" text-anchor="end">seuil</text></g></svg>`;
+}
+
+(async () => {
+  try {
+    s = (await S.liste()).find(x => x.id === ID);
+    if (!s) { $('charge').textContent = 'Séance introuvable.'; return; }
+    $('retour').href = resume();
+    $('sousTitre').textContent = S.titre(s) + ' · ' + new Date(s.t0).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' }) + (s.lieu ? ' · ' + s.lieu : '');
+    const R = []; for (const x of s.sources) R.push(Traces.lire(await S.contenu(x), await S.nomSource(x)));
+    P = Traces.fusionner(R).pts;
+    const l = await Manoeuvres.deSeance(s, P);
+    if (!l) { $('charge').textContent = S.aVent(s.sport) ? 'Vent inconnu pour cette séance : réseau nécessaire, ou vent à saisir dans le rejeu.' : 'Les jibes et tacks sont comptés pour les sports à vent (Plus → Réglages généraux → Sports).'; s = null; return; }
+    L = l; W = Vent.courant(s.id);
+    const m = /^#m(\d+)-(\w+)$/.exec(location.hash); if (m) { fiche = +m[1]; filtre = m[2]; }
+    rendre();
+  } catch (e) { s = null; $('page').innerHTML = '<div class="sub" style="padding:20px 4px"></div>'; $('page').firstChild.textContent = 'Lecture impossible : ' + e.message; }
+})();
+</script>
+</body>
+</html>

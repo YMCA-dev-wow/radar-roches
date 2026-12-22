@@ -1,5 +1,5 @@
 // Vent d'une séance : prévision AROME HD (Météo-France, via Open-Meteo, au quart d'heure) ou valeurs saisies à la main
-// (relevés Holfuy, WindsUp, anémo perso…), et ce qu'on en tire : vent à l'instant, VMG, allures, virements et empannages.
+// (relevés Holfuy, WindsUp, anémo perso…), et ce qu'on en tire : vent à l'instant, VMG, allures (jibes et tacks : manoeuvres.js).
 // Stockage par séance dans localStorage « radar.vent.<id> » :
 //   { arome: { lat, lon, t0, t1, pts: [[t, v, raf, dir]], tr? }, saisi: { type: 'unique'|'heures', pts: [[t, v, raf, dir]], source }, mode: 'arome'|'saisi' }
 // v, raf en m/s ; dir en degrés, d'où vient le vent ; t en ms.
@@ -164,24 +164,9 @@ const Vent = (() => {
       if (pts[Math.min(j, n) - 1].t - pts[i].t >= 9000 && d >= 8) { bestUp = Math.max(bestUp, s / d); bestDown = Math.max(bestDown, -s / d); }
       if (mouv[i]) { s -= up[i] * dt[i]; d -= dt[i]; }
     }
-    // virements et empannages : changement d'amure confirmé (nouvelle amure tenue 8 s en mouvement) ;
-    // virement si le cap est passé par le vent (angle minimal < 90°), empannage s'il est passé par le vent arrière
-    let amure = 0, depuis = -1, candidat = 0, tCand = 0, iCand = 0, vir = 0, emp = 0, dernierStable = -1;
-    for (let i = 0; i < n; i++) {
-      if (!mouv[i]) continue;
-      const s = rel[i] > 0 ? 1 : -1;
-      if (!amure) { amure = s; dernierStable = i; continue; }
-      if (s === amure) { candidat = 0; dernierStable = i; continue; }
-      if (candidat !== s) { candidat = s; tCand = pts[i].t; iCand = i; }
-      if (pts[i].t - tCand >= 8000) {
-        let mn = 180; for (let k = Math.max(0, dernierStable); k <= iCand + 2 && k < n; k++) mn = Math.min(mn, twa[k]);
-        if (mn < 90) vir++; else emp++;
-        amure = s; candidat = 0; dernierStable = i;
-      }
-    }
     const tot = temps[0] + temps[1] + temps[2];
     return { bestUp, bestDown, vmgPres: tPres ? sPres / tPres : null, angTribord: angP.tribord[1] > 20 ? angP.tribord[0] / angP.tribord[1] : null,
-      angBabord: angP.babord[1] > 20 ? angP.babord[0] / angP.babord[1] : null, virements: vir, empannages: emp,
+      angBabord: angP.babord[1] > 20 ? angP.babord[0] / angP.babord[1] : null,
       allures: tot ? temps.map(x => x / tot) : [0, 0, 0], twa, rel };
   }
   // ---------- relevés collés (page Holfuy, WindsUp…) ou fichier CSV ----------

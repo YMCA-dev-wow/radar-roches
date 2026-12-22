@@ -126,8 +126,9 @@
   <div id="chargement">Lecture des séances…</div>
 
   <section id="vListe" hidden>
-    <div class="ligneOuvrir"><button class="ouvrir" id="bOuvrir" title="FIT, GPX ou journal">＋ Ouvrir un fichier</button><button class="ouvrir" id="bManuelle" title="Montre oubliée : durée, parcours dessiné sur la carte">＋ Séance manuelle</button></div>
-    <input type="file" id="fichier" accept=".gpx,.fit,.jsonl" hidden>
+    <div class="ligneOuvrir"><button class="ouvrir" id="bOuvrir" title="Un ou plusieurs fichiers FIT, GPX, .zip Garmin Connect ou journaux">＋ Importer des fichiers</button><button class="ouvrir" id="bManuelle" title="Montre oubliée : durée, parcours dessiné sur la carte">＋ Séance manuelle</button></div>
+    <!-- pas de « accept » : Android ne connaît pas .fit et grisait ces fichiers dès qu'un type connu (.zip) était demandé ; tri fait par S.importer -->
+    <input type="file" id="fichier" multiple hidden>
     <div class="filtreListe" id="filtreListe" hidden></div>
     <div class="filtreListe" id="fmListe" hidden></div>
     <div id="liste"></div>
@@ -185,6 +186,7 @@
 <script src="traces.js"></script>
 <script src="seances.js"></script>
 <script src="vent.js"></script>
+<script src="manoeuvres.js"></script>
 <script src="fonds.js"></script>
 <script src="annee.js"></script>
 <script>
@@ -310,9 +312,21 @@ function rendreListe() {
 $('bOuvrir').onclick = () => $('fichier').click();
 $('bManuelle').onclick = () => { location.href = 'manuelle.html'; };
 $('fichier').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { const src = await S.ajouterFichier(f); await charger(); const s = toutes.find(x => x.sources.includes(src)); if (s) ouvrirSeance(s.id); else alert('Trace trop courte ou illisible : elle est gardée mais masquée.'); }
-  catch (err) { alert('Fichier illisible : ' + err.message); }
+  const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
+  const zc = $('chargement'); zc.textContent = 'Import…'; zc.hidden = false; zc.scrollIntoView({ block: 'center' });
+  try {
+    const R = await S.importer(fs, (n, t) => { zc.textContent = `Import des fichiers… ${n} / ${t}`; });
+    await charger();
+    const de = src => toutes.find(x => x.sources.includes(src)), masquees = R.ajoutes.filter(x => !de(x)).length, vues = R.ajoutes.length - masquees;
+    // un seul fichier : ouvrir sa séance (la nouvelle, ou celle déjà importée)
+    if (R.ajoutes.length + R.doublons.length === 1 && !R.erreurs.length && de(R.ajoutes[0] || R.doublons[0])) return ouvrirSeance(de(R.ajoutes[0] || R.doublons[0]).id);
+    const pl = (n, a, b) => `${n} ${n > 1 ? b : a}`, t = [pl(vues, 'séance ajoutée', 'séances ajoutées')];
+    if (R.doublons.length) t.push(pl(R.doublons.length, 'déjà importée, ignorée', 'déjà importées, ignorées'));
+    if (R.regroupees) t.push(pl(R.regroupees, 'regroupée avec le radar du téléphone', 'regroupées avec le radar du téléphone'));
+    if (masquees) t.push(pl(masquees, 'trace trop courte, gardée mais masquée', 'traces trop courtes, gardées mais masquées'));
+    if (R.erreurs.length) t.push(pl(R.erreurs.length, 'fichier illisible ou sans position GPS', 'fichiers illisibles ou sans position GPS') + ' : ' + R.erreurs.slice(0, 5).join(', ') + (R.erreurs.length > 5 ? '…' : ''));
+    alert(t.join('\n'));
+  } catch (err) { zc.hidden = true; alert('Import impossible : ' + err.message); }
 };
 // sélection : regrouper ou supprimer
 function majBarreSel() {

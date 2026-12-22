@@ -331,6 +331,7 @@
 <script src="traces.js"></script>
 <script src="seances.js"></script>
 <script src="vent.js"></script>
+<script src="manoeuvres.js"></script>
 <script src="regles_matos.js"></script>
 <script src="modif_seance.js"></script>
 <script>
@@ -1265,9 +1266,8 @@ $('gpxFile').onchange = async e => {
 async function ouvrirContenus(contenus, nom) {
   togglePlay(false);
   contenusCourants = contenus;
-  const R = contenus.map(c => Traces.lire(c.contenu, c.nom, { vSupp: +$('vSupp').value }));
-  pts = Traces.completer(R.flatMap(r => r.pts).sort((a, b) => a.t - b.t));
-  sautsJournal = R.flatMap(r => r.sauts); chocsJournal = R.flatMap(r => r.chocs); brutFIT = R.flatMap(r => r.brut);
+  const F = Traces.fusionner(contenus.map(c => Traces.lire(c.contenu, c.nom, { vSupp: +$('vSupp').value }))), R = F.R;   // même sortie : téléphone d'abord, complété par la montre
+  pts = F.pts; sautsJournal = F.sauts; chocsJournal = F.chocs; brutFIT = F.brut;
   reglagesJournal = (R.find(r => r.reglages) || {}).reglages || null; exempleJournal = (R.find(r => r.exemple) || {}).exemple || null;
   sansHeure = R.some(r => r.sansHeure);
   const journal = R.some(r => r.type === 'journal');
@@ -1454,6 +1454,8 @@ function ouvrirResume(page = 0) {
     [V(c.vInst), 'vitesse instantanée'], [V(c.v2s), 'max sur 2 s'], [V(c.v100), 'max sur 100 m'],
     [V(c.v250), 'max sur 250 m'], [V(c.v500), 'max sur 500 m'], [c.v1852 ? V(c.v1852) : '–', 'max sur 1 mille'],
     [events.length, events.length > 1 ? 'alertes' : 'alerte'], [sauts.length, sauts.length > 1 ? 'sauts' : 'saut'], [sauts.length ? fr(hm) + '<u>m</u>' : '–', 'plus haut saut']];
+  const fc = Traces.cardio(F.zoom ? pts.filter(p => p.t >= F.a && p.t <= F.b) : pts);
+  if (fc) cases.push([fc.moy + '<u>bpm</u>', 'fréquence cardiaque moyenne'], [fc.max + '<u>bpm</u>', 'fréquence cardiaque max']);
   if (manuelCourant) cases.splice(3);   // séance manuelle : stats indisponibles masquées
   $('rGrille').innerHTML = cases.map(([b, l]) => `<div><b>${b}</b><small>${l}</small></div>`).join('');
   $('rBarreS').innerHTML = `<div class="barreS"><i style="width:${100 - pS}%;background:var(--accent)"></i><i style="width:${pS}%;background:#4a6168"></i></div>` +
@@ -1562,7 +1564,7 @@ $('bMenu').onclick = () => {
   if (pts.length) l.append(menuAction('🌬', 'Vent', ventCourant ? (ventCourant.source === 'saisi' ? 'valeurs saisies : modifier' : 'prévision AROME : détail, saisir des relevés') : 'saisir des relevés (prévision indisponible)', () => ventCourant ? ouvrirVent() : ouvrirVentModif()));
   l.append(menuAction('⚙', 'Réglages du rejeu', 'marée, eau minimale, angles, sons, montre', () => { $('fReglages').hidden = false; }));
   l.append(menuAction('📂', 'Ouvrir un fichier', 'FIT, GPX ou journal : ajouté aux séances', () => $('gpxFile').click()));
-  if (s && s.groupe) l.append(menuAction('⇹', 'Séparer', `${s.sources.length} journaux regroupés`, async () => { Seances.separer(s.id); location.href = 'seances.html'; }));
+  if (s && s.groupe) l.append(menuAction('⇹', 'Séparer', `${s.sources.length} enregistrements regroupés`, async () => { Seances.separer(s.id); location.href = 'seances.html'; }));
   if (s) l.append(menuAction('🗑', 'Supprimer la séance', 'définitif : journal ou fichier effacé', async () => {
     if (!confirm('Supprimer cette séance ? Le journal est effacé du téléphone (ou le fichier importé de l’appli). C’est définitif.')) return;
     await Seances.supprimer(s); location.href = 'seances.html';
@@ -1574,7 +1576,7 @@ const ouvrirModif = () => { if (seanceCourante) ModifSeance.ouvrir(seanceCourant
 // =====================================================================
 // Vent : prévision AROME HD (vent.js) ou valeurs saisies ; pastille, allures, VMG
 // =====================================================================
-let idVent = null, ventCourant = null, analyseVent = null, analyseCle = '', analyseCache = null;
+let idVent = null, ventCourant = null, analyseVent = null, analyseCle = '', analyseCache = null, manVent = null;
 const fmtVit = v => { const x = Seances.vit(v); return `${x.n} ${x.u}`; };
 async function chargerVent() {
   idVent = seanceCourante ? seanceCourante.id : (contenusCourants.length === 1 ? contenusCourants[0].src : null);
@@ -1588,6 +1590,7 @@ async function chargerVent() {
 function majVent() {
   pts.forEach((p, i) => { p._i = i; });
   analyseVent = ventCourant ? Vent.analyse(pts, ventCourant) : null; analyseCle = '';
+  manVent = ventCourant && (!seanceCourante || Seances.aVent(seanceCourante.sport)) ? Manoeuvres.detecter(pts, ventCourant) : null;
   $('modeAllure').hidden = !ventCourant; $('cVentL').hidden = !ventCourant;
   if (!ventCourant && modeTrace === 'allure') modeTrace = 'vitesse';
   majPastilleVent(); if (pts.length && pts[0].W != null) dessinerTrace(); majLegendeC(); majResume(); dessinerFrise();
@@ -1623,8 +1626,10 @@ function remplirVent() {
   $('vGrille').innerHTML = [[V(r.v), 'vent moyen'], [r.raf ? V(r.raf) : '–', 'rafale max'], [`${Seances.vit(r.deb.v).n} → ${Seances.vit(r.fin.v).n}`, `début → fin (${Seances.vit(0).u})`],
     [`${Vent.cardinal(r.deb.dir)} → ${Vent.cardinal(r.fin.dir)}`, `${Math.round(r.deb.dir)}° → ${Math.round(r.fin.dir)}°`]].map(([x, l]) => `<div><b>${x}</b><small>${l}</small></div>`).join('');
   const ang = x => x == null ? '–' : Math.round(x) + '°';
+  const BM = manVent ? Manoeuvres.bilan(manVent.filter(m => m.t >= a && m.t <= b), Seances.seuilMan(seanceCourante && seanceCourante.sport)) : null;
+  const manCases = BM ? [[`${BM.jibe.ok}<u>/ ${BM.jibe.n}</u>`, 'jibes réussis'], [`${BM.tack.ok}<u>/ ${BM.tack.n}</u>`, 'tacks réussis']] : [];
   $('vVmg').innerHTML = [[A.bestUp ? V(A.bestUp) : '–', 'meilleure VMG au près (10 s)'], [A.bestDown ? V(A.bestDown) : '–', 'meilleure VMG au portant (10 s)'], [A.vmgPres ? V(A.vmgPres) : '–', 'VMG moyenne au près'],
-    [ang(A.angTribord), 'angle au vent au près, tribord amures'], [ang(A.angBabord), 'angle au vent au près, bâbord amures'], [`${A.virements ?? 0} / ${A.empannages ?? 0}`, 'virements / empannages']]
+    [ang(A.angTribord), 'angle au vent au près, tribord amures'], [ang(A.angBabord), 'angle au vent au près, bâbord amures'], ...manCases]
     .map(([x, l]) => `<div><b>${x}</b><small>${l}</small></div>`).join('');
   $('vVmgNote').textContent = ventCourant.source === 'saisi' ? '' : "· d'après la prévision";
   const al = A.allures || [0, 0, 0], C = ['#ff7ab6', '#9be15d', '#5ac8fa'];
@@ -1794,6 +1799,14 @@ majLegendeC();
     const v = q.get('vue');
     if (v === 'sauts' && !$('bSauts').hidden) ouvrirSauts();
     else if (v === 'vitesses') ouvrirResume(0);
+    // ouvert depuis un jibe ou un tack (manoeuvres.html) : portion d'une minute autour de l'instant
+    const ti = +q.get('t');
+    if (ti && pts.length && ti >= pts[0].t && ti <= pts[pts.length - 1].t) {
+      const [x, y] = bornes(); vue.t0 = Math.max(x, ti - 30000); vue.t1 = Math.min(y, ti + 30000);
+      $('follow').checked = true; seek(ti - 10000); majResume();
+      map.fitBounds(L.latLngBounds(pts.filter(p => p.t >= vue.t0 && p.t <= vue.t1).map(p => [p.lat, p.lon])), { padding: [40, 40], maxZoom: 18, animate: false });
+      r.onclick = e => { try { if (document.referrer && new URL(document.referrer).pathname.endsWith('/manoeuvres.html')) { e.preventDefault(); history.back(); } } catch {} };
+    }
   }
   else if (APPLI && nj) await ouvrirSeance('j:' + nj);           // Plus → Journaux de session → Rejouer
   else if (APPLI && njs) await rejouerJournaux(njs.split(',').filter(Boolean));

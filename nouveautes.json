@@ -2,6 +2,19 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 115,
+      "date": "2026-12-22",
+      "titre": "Jibes, tacks et séances de montre",
+      "points": [
+        "Jibes et tacks pour les sports à vent : nombre, réussite et vitesse gardée dans le résumé de séance ; Détail › les liste et montre la trajectoire de chacun, avec accès au rejeu à cet instant. Le type est lu au début de la manœuvre ; une chute en ligne droite ne compte ni comme jibe ni comme tack.",
+        "Sports : case « À vent » et seuil de réussite réglables pour chaque sport (Plus → Réglages généraux), proposés aussi à l'ajout d'un sport. Un écran par sport dans le récap de l'année.",
+        "Import de plusieurs fichiers d'un coup, y compris les .zip de Garmin Connect ; les doublons sont ignorés.",
+        "Même sortie enregistrée par le téléphone et la montre : une seule séance. Le téléphone fait foi, la montre comble les trous et ajoute la fréquence cardiaque (moyenne et maximum).",
+        "Résumé de séance réordonné : carte, chiffres, commentaire, jibes et tacks, vitesses, matos. Le bloc Conditions disparaît, le vent est déjà sur la carte.",
+        "Séances d'une appli montre au sport générique (Windsports…) : le premier sport choisi s'applique aux suivantes."
+      ]
+    },
+    {
       "id": 114,
       "date": "2026-12-20",
       "titre": "Rivages hors relevé",

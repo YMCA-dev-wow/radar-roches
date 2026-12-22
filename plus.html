@@ -145,8 +145,8 @@ function ouvrirReglagesGeneraux() {
     '<div class="ligne"><span>Distance</span><span class="selU" data-k="d"></span></div>' +
     '<div class="ligne"><span>Vitesse de déplacement<div class="sub" style="margin-top:2px">En dessous : à l’arrêt, au départ, après une chute, en attente de vent. Sert aux chiffres « en déplacement » et « sous le seuil » des séances (tous sports).</div></span>' +
     '<span style="display:flex;align-items:center;gap:6px;white-space:nowrap"><button class="btn" id="seuilM" style="width:34px;height:34px;padding:0;justify-content:center">−</button><b id="seuilV" style="min-width:58px;text-align:center"></b><button class="btn" id="seuilP" style="width:34px;height:34px;padding:0;justify-content:center">+</button></span></div>' +
-    '<h2>Sports</h2><div class="sub">Touche la pastille pour changer la couleur (calendrier, carte des séances).</div><div id="listeSports" style="margin-top:6px"></div>' +
-    '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="ajSport" style="flex:1">＋ Ajouter un sport</button><button class="btn" id="razSports">Liste d’origine</button></div>' +
+    '<h2>Sports</h2><div class="sub">Touche la pastille pour changer la couleur (calendrier, carte des séances). <b>À vent</b> : les jibes et les tacks sont comptés, réussis si la vitesse ne descend jamais sous le seuil du sport.</div><div id="listeSports" style="margin-top:6px"></div>' +
+    '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="ajSport" style="flex:1">＋ Ajouter un sport</button><button class="btn" id="razSports">Liste d’origine</button></div><div id="nouvSport"></div>' +
     '<button class="btn prim" style="width:100%;margin-top:16px" id="fermerReg">Fermer</button></div>';
   document.body.append(f);
   const fermer = () => { f.remove(); if (location.hash === '#reglages') history.replaceState(null, '', 'plus.html'); };
@@ -162,11 +162,37 @@ function ouvrirReglagesGeneraux() {
       el.append(b);
     }
   });
+  // « À vent » et seuil de réussite des jibes et tacks (réglé en nœuds, affiché dans l'unité choisie)
+  const reglageVent = (el, sp, garder) => {
+    const rendre = () => {
+      const s = Seances.vit(sp.seuilMan / 1.94384), pm = 'style="width:32px;height:32px;padding:0;justify-content:center"';
+      el.innerHTML = '<label style="flex:1;display:flex;align-items:center;gap:7px;font-size:13px"><input type="checkbox"' + (sp.vent ? ' checked' : '') + '> À vent</label>' +
+        (sp.vent ? '<span class="sub">seuil jibe / tack</span><button class="btn" ' + pm + '>−</button><b style="min-width:52px;text-align:center;font-size:13px">' + s.n.replace(/,0$/, '') + ' ' + s.u + '</b><button class="btn" ' + pm + '>+</button>' : '');
+      el.querySelector('input').onchange = e => { sp.vent = e.target.checked; garder(); rendre(); };
+      const b = el.querySelectorAll('button'), pas = d => { sp.seuilMan = Seances.bornerSeuilMan(sp.seuilMan + d); garder(); rendre(); };
+      if (b[0]) { b[0].onclick = () => pas(-0.5); b[1].onclick = () => pas(0.5); }
+    };
+    rendre();
+  };
+  // nouveau sport : nom, puis « À vent » proposé d'après le nom (modifiable avant et après l'ajout)
+  const nouveauSport = () => {
+    const z = f.querySelector('#nouvSport'); if (z.firstChild) { z.innerHTML = ''; return; }
+    const sp = { vent: false, seuilMan: 3 }; let touche = false;
+    z.innerHTML = '<div style="border:1px solid var(--ln2);border-radius:12px;padding:10px;margin-top:10px"><input placeholder="Nom du sport" style="width:100%"><div class="v" style="display:flex;align-items:center;gap:8px;min-height:40px;margin-top:4px"></div>' +
+      '<div class="sub">À vent : compte les jibes et les tacks. Seuil bas sans foil ou en dériveur, plus haut en foil.</div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1">Annuler</button><button class="btn prim" style="flex:1">Ajouter</button></div></div>';
+    const nom = z.querySelector('input'), v = z.querySelector('.v'), b = z.querySelectorAll('.btn'), an = b[b.length - 2], ok = b[b.length - 1], maj = () => reglageVent(v, sp, () => { touche = true; });
+    nom.oninput = () => { if (touche) return; const p = Seances.proposerVent(nom.value); sp.vent = p != null; if (p) sp.seuilMan = p; maj(); };
+    an.onclick = () => { z.innerHTML = ''; };
+    ok.onclick = () => { const n = nom.value.trim(); if (!n) { nom.focus(); return; } const l = Seances.sports(); l.push({ id: 's' + Date.now().toString(36), nom: n, c: Seances.PALETTE[l.length % Seances.PALETTE.length], ...sp }); Seances.setSports(l); z.innerHTML = ''; sports(); };
+    maj(); nom.focus();
+  };
   const sports = () => {
     const box = f.querySelector('#listeSports'), l = Seances.sports(); box.innerHTML = '';
     l.forEach((sp, i) => {
       const r = document.createElement('div'); r.className = 'ligne';
+      r.style.flexWrap = 'wrap';
       r.innerHTML = '<button title="Couleur" style="width:30px;height:30px;padding:0;border-radius:50%;flex:none"></button><input style="flex:1"><button title="Supprimer" style="padding:6px 10px">✕</button>';
+      const v = document.createElement('div'); v.style.cssText = 'flex:0 0 100%;display:flex;align-items:center;gap:8px;padding:2px 0 2px 38px;min-height:36px'; reglageVent(v, sp, () => Seances.setSports(l)); r.append(v);
       const [bc, inp, bx] = r.children;
       bc.style.background = sp.c; inp.value = sp.nom;
       bc.onclick = () => { const P = Seances.PALETTE; sp.c = P[(P.indexOf(sp.c) + 1) % P.length]; Seances.setSports(l); sports(); };
@@ -175,7 +201,7 @@ function ouvrirReglagesGeneraux() {
       box.append(r);
     });
   };
-  f.querySelector('#ajSport').onclick = () => { const n = prompt('Nom du sport'); if (!n) return; const l = Seances.sports(); l.push({ id: 's' + Date.now().toString(36), nom: n.trim(), c: Seances.PALETTE[l.length % Seances.PALETTE.length] }); Seances.setSports(l); sports(); };
+  f.querySelector('#ajSport').onclick = nouveauSport;
   f.querySelector('#razSports').onclick = () => { if (confirm('Revenir à la liste de sports d’origine ?')) { Seances.setSports(Seances.SPORTS_DEFAUT.map(s => ({ ...s }))); sports(); } };
   // seuil réglé en nœuds (pas de 0,5), affiché dans l'unité de vitesse choisie
   const seuil = () => { const v = Seances.vit(Seances.seuilDepl()); f.querySelector('#seuilV').textContent = v.n.replace(/,0$/, '') + ' ' + v.u; };

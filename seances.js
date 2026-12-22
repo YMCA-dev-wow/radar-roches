@@ -38,22 +38,43 @@ const Seances = (() => {
     { id: 'foil', nom: 'Surf foil, downwind', c: '#1e88e5' }, { id: 'voile', nom: 'Voile', c: '#b9702a' }, { id: 'windfoil', nom: 'Windfoil', c: '#0aa3bd' },
     { id: 'windsurf', nom: 'Windsurf', c: '#5b6cff' }, { id: 'wing', nom: 'Wingfoil', c: '#1aad54' },
   ];
+  // sports à vent : jibes et tacks comptés (manoeuvres.js), réussis si la vitesse reste au-dessus de « seuilMan » (nd). Le seuil
+  // dépend de l'engin : en foil on veut rester en vol (5 nd) ; planche ou twin-tip sans foil, dériveur : bien plus bas
+  const VENT_DEFAUT = { kitefoil: 5, parawing: 5, wing: 5, windfoil: 5, kite: 3, windsurf: 3, voile: 1.5 };
+  // proposition d'après le nom, pour un sport ajouté à la main (modifiable) ; null : pas un sport à vent
+  const proposerVent = nom => { const n = String(nom || '').toLowerCase(); if (/pump|downwind|tract|wake/.test(n)) return null;
+    if (/wing|windfoil|kitefoil|\bpw\b/.test(n) || (/foil/.test(n) && /kite|wind|vent|planche|pav/.test(n))) return 5;
+    if (/kite|wind|planche|\bpav\b/.test(n)) return 3;
+    return /d[ée]riveur|voil|catamaran|\bcata|laser|optimist|bateau|char/.test(n) ? 1.5 : null; };
   const PALETTE = ['#1aad54', '#5b6cff', '#e8389a', '#0aa3bd', '#a855f7', '#c08a0c', '#0fa596', '#1e88e5', '#b9702a', '#9a9a10', '#8a8a8a'];
   // anciennes couleurs pastel (avant le 16/11) : remplacées par les nouvelles dans une liste déjà enregistrée
   const PASTEL = ['#5ee6d6', '#6c8cff', '#a9b8ff', '#f2a3d3', '#d9b8f0', '#b8c97a', '#7fd1a8', '#d9c58f', '#9fb7c4', '#8a9aa0', '#e7b38a'];
   // liste triée par ordre alphabétique, « Autre » à la fin
   const trier = l => l.slice().sort((a, b) => (a.id === 'autre') - (b.id === 'autre') || a.nom.localeCompare(b.nom, 'fr'));
+  // champs « vent » et « seuilMan » complétés pour une liste enregistrée avant leur arrivée (22/12/2026)
+  const avecVent = s => { if (s.vent !== undefined && s.seuilMan) return { ...s };
+    const d = SPORTS_DEFAUT.some(x => x.id === s.id) ? VENT_DEFAUT[s.id] || null : proposerVent(s.nom); return { ...s, vent: s.vent ?? d != null, seuilMan: s.seuilMan || d || 3 }; };
   function sports() {
     const l = lireLS('sports', null);
-    if (!l) return trier(SPORTS_DEFAUT.map(s => ({ ...s })));
+    if (!l) return trier(SPORTS_DEFAUT.map(avecVent));
     for (const s of l) if (PASTEL.includes(s.c)) { const d = SPORTS_DEFAUT.find(x => x.id === s.id); s.c = d ? d.c : PALETTE[l.indexOf(s) % PALETTE.length]; }
-    return trier(l);
+    return trier(l.map(avecVent));
   }
   const setSports = l => ecrireLS('sports', trier(l));
   const sport = id => sports().find(s => s.id === id) || null;
+  const aVent = id => !!(sport(id) || {}).vent;
+  const seuilMan = id => ((sport(id) || {}).seuilMan || 3) / 1.94384;   // m/s
+  const bornerSeuilMan = v => Math.max(0.5, Math.min(12, Math.round(v * 2) / 2));
+  const setSeuilManNd = (id, nd) => { const l = sports(), s = l.find(x => x.id === id); if (s) { s.seuilMan = bornerSeuilMan(nd); setSports(l); } };
   // sport proposé d'après le profil du radar ou le sport du fichier FIT (43 planche à voile, 44 kitesurf, 37 paddle, 38 surf)
   const PROFIL_SPORT = { Foil: 'wing', Planche: 'windsurf', Kite: 'kite' };
   const FIT_SPORT = { 43: 'windsurf', 44: 'kite', 37: 'sup', 38: 'surf', 32: 'voile' };
+
+  // Sport générique d'une appli montre (« Windsports »…) : son nom s'il est parlant, sinon le premier sport choisi à la main
+  // pour ce nom (fiche Modifier), appliqué à toutes ses séances sans sport saisi ; se corrige en modifiant la même séance.
+  const NOM_SPORT = [[/wing/i, 'wing'], [/kite/i, 'kite'], [/windsurf|planche/i, 'windsurf'], [/paddle|\bsup\b/i, 'sup'], [/sail|voile/i, 'voile'], [/\bsurf/i, 'surf']];
+  const sportDuNom = nom => { if (!nom) return null; const r = NOM_SPORT.find(x => x[0].test(nom)), c = lireLS('sportsMontre', {})[nom.toLowerCase()]; return c ? c.sport : r ? r[1] : null; };
+  const retenirSport = (s, sport) => { if (!s.sportNom || !sport) return; const l = lireLS('sportsMontre', {}), k = s.sportNom.toLowerCase(); if (!l[k] || l[k].id === s.id) { l[k] = { sport, id: s.id }; ecrireLS('sportsMontre', l); } };
 
   // ---------- quiver (Plus → Mon matos) ----------
   // { v: 2, categories: [{ id, nom, sports: [id…] | '*', items: [{ id, nom, archive, achat, vente, reparations: [{ id, desc, montant }] }] }] }
@@ -136,6 +157,64 @@ const Seances = (() => {
     await idbPut('fichiers', id, { nom: file.name, type: fit ? 'fit' : /\.jsonl$/i.test(file.name) ? 'journal' : 'gpx', data, taille: file.size, ajoute: Date.now() });
     return 'f:' + id;
   }
+  // ---------- import de plusieurs fichiers ----------
+  // contenu d'un .zip (export Garmin Connect) : fichiers FIT / GPX, sans bibliothèque (répertoire central + deflate du navigateur)
+  const TRACE_EXT = /\.(fit|gpx|jsonl)$/i;
+  async function dezipper(file) {
+    const b = await file.arrayBuffer(), v = new DataView(b), out = [];
+    let e = b.byteLength - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('archive illisible');
+    let p = v.getUint32(e + 16, true);
+    for (let i = v.getUint16(e + 10, true); i > 0 && v.getUint32(p, true) === 0x02014b50; i--) {
+      const meth = v.getUint16(p + 10, true), nc = v.getUint32(p + 20, true), ln = v.getUint16(p + 28, true), loc = v.getUint32(p + 42, true);
+      const nom = new TextDecoder().decode(new Uint8Array(b, p + 46, ln)).split('/').pop();
+      p += 46 + ln + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+      if (!TRACE_EXT.test(nom) || (meth !== 0 && meth !== 8)) continue;
+      const deb = loc + 30 + v.getUint16(loc + 26, true) + v.getUint16(loc + 28, true);
+      let bl = new Blob([b.slice(deb, deb + nc)]);
+      if (meth === 8) bl = await new Response(bl.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+      out.push(new File([bl], nom));
+    }
+    return out;
+  }
+  // importer(fichiers, progres) → { ajoutes: [src…], doublons: [src déjà là…], erreurs: [nom…] }
+  // doublon : fichier déjà importé dont le départ est à moins de 2 min (journal du radar et fichier de montre : pas un doublon, regroupés)
+  async function importer(fichiers, progres) {
+    const R = { ajoutes: [], doublons: [], erreurs: [] }, aLire = [];
+    for (const f of fichiers) {
+      if (/\.zip$/i.test(f.name)) { try { const l = await dezipper(f); if (l.length) aLire.push(...l); else R.erreurs.push(f.name); } catch { R.erreurs.push(f.name); } }
+      else if (TRACE_EXT.test(f.name)) aLire.push(f); else R.erreurs.push(f.name);
+    }
+    const sups = new Set(meta().supprimes), departs = [];
+    for (const s of await sources()) if (s.src.startsWith('f:') && s.type !== 'manuel' && !sups.has(s.src)) { try { const r = await resume(s); if (r && r.t0) departs.push([r.t0, s.src, r.type === 'journal']); } catch {} }
+    let n = 0;
+    for (const f of aLire) {
+      try {
+        const T = Traces.lire(/\.fit$/i.test(f.name) ? await f.arrayBuffer() : await f.text(), f.name), t = T.pts.length ? T.pts[0].t : null;
+        const d = t && departs.find(x => x[2] === (T.type === 'journal') && Math.abs(x[0] - t) < 120000);
+        if (!t) R.erreurs.push(f.name);
+        else if (d) R.doublons.push(d[1]);
+        else { const src = await ajouterFichier(f); departs.push([t, src, T.type === 'journal']); R.ajoutes.push(src); }
+      } catch { R.erreurs.push(f.name); }
+      if (progres) progres(++n, aLire.length);
+      await new Promise(ok => setTimeout(ok));   // laisse l'écran se mettre à jour
+    }
+    // même sortie déjà enregistrée par le radar du téléphone : regroupée d'office (menu ⋮ du détail → Séparer pour revenir en arrière)
+    R.regroupees = 0;
+    if (R.ajoutes.length) {
+      const L = (await liste()).filter(s => !s.manuel), neuf = new Set(R.ajoutes), radar = s => s.type === 'journal' || s.sources.some(x => x.startsWith('j:')), pris = new Set();
+      for (const s of L) {
+        if (pris.has(s.id) || !s.sources.some(x => neuf.has(x))) continue;
+        const l = L.filter(x => x !== s && !pris.has(x.id) && radar(x) !== radar(s) && Math.min(x.t1, s.t1) - Math.max(x.t0, s.t0) >= 0.5 * Math.min(x.t1 - x.t0, s.t1 - s.t0));
+        // et au même endroit : écart médian de moins de 100 m aux mêmes heures (deux personnes sur l'eau en même temps : non)
+        const ptsDe = async x => { const P = []; for (const c of x.sources) P.push(...Traces.lire(await contenu(c), await nomSource(c)).pts); return P.sort((a, b) => a.t - b.t); };
+        if (l.length) { const A = await ptsDe(s); for (const x of l.slice()) if (Traces.ecart(A, await ptsDe(x)) > 100) l.splice(l.indexOf(x), 1); }
+        if (!l.length) continue;
+        regrouper([s, ...l]); [s, ...l].forEach(x => pris.add(x.id)); R.regroupees++;
+      }
+    }
+    return R;
+  }
   // séances manuelles : { t0, t1, trace: [[lat, lon]…], rep, dist (m, sans tracé) } gardées comme un fichier « manuel »
   const donneesManuelle = M => JSON.stringify({ manuel: 1, t0: M.t0, t1: M.t1, trace: M.trace || [], rep: M.rep || 1, dist: M.dist || null });
   async function ajouterManuelle(M) {
@@ -169,7 +248,7 @@ const Seances = (() => {
   async function calculerResume(s) {
     const R = Traces.lire(await contenu(s.src), s.nom), c = Traces.chiffres(R.pts);
     const r = { v: VERSION_RESUME, taille: s.taille, nom: s.nom, type: R.type, nPos: R.pts.length, nSauts: R.sauts.length,
-      hMax: R.sauts.reduce((m, x) => Math.max(m, x.hInt ?? x.h ?? 0), 0) /* hauteur intégrée (celle du rejeu), pas la chute libre */, profil: R.profil, sportAuto: PROFIL_SPORT[R.profil] || FIT_SPORT[R.sportFIT] || null, description: R.description || '' };
+      hMax: R.sauts.reduce((m, x) => Math.max(m, x.hInt ?? x.h ?? 0), 0) /* hauteur intégrée (celle du rejeu), pas la chute libre */, profil: R.profil, sportAuto: PROFIL_SPORT[R.profil] || FIT_SPORT[R.sportFIT] || null, sportNom: R.sportNom || '', description: R.description || '' };
     if (R.type === 'manuel') { // vitesse constante : pas de vitesses max (records), de sauts ni de temps en déplacement
       const M = R.manuel, duree = M.t1 - M.t0, dist = c ? c.dist : (+M.dist || 0);
       return Object.assign(r, { manuel: true, t0: M.t0, t1: M.t1, duree, dist, vmoy: duree > 0 ? dist / (duree / 1000) : 0, vInst: 0, v2s: 0, v100: 0, v250: 0, v500: 0, v1852: 0,
@@ -179,12 +258,37 @@ const Seances = (() => {
     return r;
   }
   async function resume(s) {
-    try { const r = await idbGet('resumes', s.src); if (r && r.v === VERSION_RESUME && r.taille === s.taille) return r; } catch {}
+    try { const r = await idbGet('resumes', s.src); if (r && r.v === VERSION_RESUME && r.taille === s.taille && !(r.type === 'fit' && !r.sportAuto && r.sportNom === undefined)) return r; } catch {}
     const r = await calculerResume(s);
     try { await idbPut('resumes', s.src, r); } catch {}
     return r;
   }
   // une séance trop courte (radar ouvert sans naviguer) n'apparaît pas dans la liste
+  // Séance dont des enregistrements se chevauchent (radar du téléphone + montre) : chiffres de la trace fusionnée, en cache.
+  // null si les fichiers se suivent (chiffres additionnés, voir construire).
+  async function resumeFusion(g, membres) {
+    if (typeof Traces === 'undefined' || membres.length < 2) return null;
+    const P = Traces.prioriser(membres.map(x => x.r)); if (!P.doubles.length) return null;
+    const cle = membres.map(x => x.src + ':' + x.r.taille).sort().join('|');
+    try { const c = await idbGet('resumes', 'fusion:' + g); if (c && c.v === VERSION_RESUME && c.cle === cle) return c; } catch {}
+    const R = []; for (const x of membres) R.push(Traces.lire(await contenu(x.src), x.r.nom || ''));
+    const M = Traces.fusionner(R), f = Traces.chiffres(M.pts); if (!f) return null;
+    // durée : temps couvert par au moins un enregistrement (sans la pause entre deux journaux)
+    let duree = 0, fin = -Infinity; for (const x of membres.slice().sort((a, b) => a.r.t0 - b.r.t0)) { duree += Math.max(0, x.r.t1 - Math.max(fin, x.r.t0)); fin = Math.max(fin, x.r.t1); }
+    const princ = P.principales.map(i => membres[i]);
+    const c = { v: VERSION_RESUME, cle, ...f, duree, trace: Traces.alleger(M.pts), nSauts: M.sauts.length, hMax: M.sauts.reduce((m, x) => Math.max(m, x.hInt ?? x.h ?? 0), 0),
+      ordre: P.ordre.map(i => membres[i].src), principales: princ.map(x => x.src), couvert: P.couvert, sautsPrinc: princ.reduce((a, x) => a + (x.r.nSauts || 0), 0) };
+    try { await idbPut('resumes', 'fusion:' + g, c); } catch {}
+    return c;
+  }
+  // un saut (saut = true), un caillou ou un contact vu par la source src à l'heure t compte-t-il ? (rien n'est compté deux fois)
+  function compte(s, src, t, saut) {
+    const f = s.fusion; if (!f || f.principales.includes(src)) return true;
+    return !!(saut && !f.sautsPrinc) || (t != null && !f.couvert.some(([a, b]) => t >= a && t <= b));
+  }
+  // bilan d'une source, réduit à ce qui compte dans sa séance
+  const bilanDe = (s, src, b) => !s.fusion || s.fusion.principales.includes(src) ? b : { ...b, tDepl: 0, dDepl: 0,
+    sauts: (b.sauts || []).filter(x => compte(s, src, x.t, true)), evites: (b.evites || []).filter(x => compte(s, src, x.t)), contacts: (b.contacts || []).filter(x => compte(s, src, x.t)) };
   const vide = r => !r || !r.t0 || (!r.manuel && (r.nPos < 30 || r.duree < 120000 || r.dist < 200));
 
   // ---------- trait de côte (donnees/cote.json, tiré du relief : outils/trait_cote.py) ----------
@@ -283,7 +387,9 @@ const Seances = (() => {
         if (vus.has(g)) continue; vus.add(g);
         const membres = m.groupes[g].filter(x => res.get(x) && !vide(res.get(x)));
         if (!membres.length) continue;
-        out.push(construire(g, membres.map(x => ({ src: x, r: res.get(x) })), m));
+        const mb = membres.map(x => ({ src: x, r: res.get(x) }));
+        let f = null; try { f = await resumeFusion(g, mb); } catch (e) { console.warn('fusion', g, e); }
+        out.push(construire(g, mb, m, f));
       } else if (!vide(res.get(s.src))) out.push(construire(s.src, [{ src: s.src, r: res.get(s.src) }], m));
     }
     await nommer(out);
@@ -316,25 +422,41 @@ const Seances = (() => {
       if (n) s.lieu = s.lieuAuto = n;
     }
   }
-  function construire(id, membres, m) {
-    membres.sort((a, b) => a.r.t0 - b.r.t0);
+  function construire(id, membres, m, f) {
+    membres.sort((a, b) => f ? f.ordre.indexOf(a.src) - f.ordre.indexOf(b.src) : a.r.t0 - b.r.t0);   // même sortie : téléphone d'abord
     const R = membres.map(x => x.r), mx = k => Math.max(...R.map(r => r[k] || 0)), sm = k => R.reduce((s, r) => s + (r[k] || 0), 0);
     const e = m.seances[id] || {};
-    return { id, sources: membres.map(x => x.src), groupe: membres.length > 1, t0: R[0].t0, t1: R[R.length - 1].t1, duree: sm('duree'), dist: sm('dist'),
+    const s = { id, sources: membres.map(x => x.src), groupe: membres.length > 1, t0: R[0].t0, t1: R[R.length - 1].t1, duree: sm('duree'), dist: sm('dist'),
       vInst: mx('vInst'), v2s: mx('v2s'), v100: mx('v100'), v250: mx('v250'), v500: mx('v500'), v1852: mx('v1852'), nSauts: sm('nSauts'), hMax: mx('hMax'),
       trace: R.flatMap(r => r.trace || []), traces: R.map(r => r.trace || []), type: R[0].type, profil: R[0].profil, manuel: R.every(r => r.manuel),
-      sport: e.sport !== undefined ? e.sport : R[0].sportAuto, commentaire: e.commentaire || R.map(r => r.description).filter(Boolean).join(' / '), lieu: e.lieu || R[0].lieu || '',
+      sport: e.sport !== undefined ? e.sport : R[0].sportAuto || sportDuNom(R[0].sportNom), sportNom: R[0].sportAuto ? '' : R[0].sportNom || '', commentaire: e.commentaire || R.map(r => r.description).filter(Boolean).join(' / '), lieu: e.lieu || R[0].lieu || '',
       // nom saisi : seulement s'il diffère du port proposé avant le 16/12/2026 (la fiche Modifier enregistrait le nom affiché)
       lieuSaisi: e.lieu && e.lieu !== R[0].lieu ? e.lieu : null, lieuAuto: R[0].lieu || '', matos: e.matos || null };
+    if (f) {
+      for (const k of ['t0', 't1', 'duree', 'dist', 'vInst', 'v2s', 'v100', 'v250', 'v500', 'v1852', 'nSauts', 'hMax', 'trace']) s[k] = f[k];
+      s.traces = [f.trace]; s.fusion = { principales: f.principales, couvert: f.couvert, sautsPrinc: f.sautsPrinc };
+      if (e.sport === undefined) s.sport = (R.find(r => r.sportAuto) || {}).sportAuto || R.map(r => sportDuNom(r.sportNom)).find(Boolean) || null;
+    }
+    return s;
   }
   async function seance(id) { return (await liste()).find(s => s.id === id) || null; }
   function modifier(id, champs) { const m = meta(); m.seances[id] = Object.assign(m.seances[id] || {}, champs); setMeta(m); }
   // regrouper : les sources des séances choisies forment une seule séance (sport et commentaire de la plus ancienne)
   function regrouper(seancesChoisies) {
-    const m = meta(), l = seancesChoisies.slice().sort((a, b) => a.t0 - b.t0), srcs = l.flatMap(s => s.sources);
+    const tel = s => s.sources.some(x => x.startsWith('j:')) || s.type === 'journal' ? 0 : 1;
+    const l = seancesChoisies.slice().sort((a, b) => a.t0 - b.t0), m = meta();
+    if (l.some((s, i) => i && s.t0 < l[i - 1].t1 - 60000)) l.sort((a, b) => tel(a) - tel(b) || a.t0 - b.t0);   // même sortie : saisies du téléphone d'abord
+    const srcs = l.flatMap(s => s.sources);
     for (const s of l) if (m.groupes[s.id]) delete m.groupes[s.id];
     const g = 'g:' + srcs[0];
-    m.groupes[g] = srcs; m.seances[g] = Object.assign({}, m.seances[l[0].id] || {}, m.seances[g] || {});
+    m.groupes[g] = srcs;
+    // saisies (sport, commentaire, lieu, matos, vent) : celles de la première séance, complétées par les suivantes
+    const e = Object.assign({}, m.seances[g] || {});
+    for (const s of l) for (const [k, v] of Object.entries(m.seances[s.id] || {})) {
+      if (k === 'matos') e.matos = Object.assign({}, v || {}, e.matos || {}); else if (e[k] === undefined || e[k] === '') e[k] = v;
+    }
+    m.seances[g] = e;
+    try { const v = l.map(s => localStorage.getItem('radar.vent.' + s.id)).find(Boolean); if (v && !localStorage.getItem('radar.vent.' + g)) localStorage.setItem('radar.vent.' + g, v); } catch {}
     setMeta(m); return g;
   }
   function separer(id) { const m = meta(); delete m.groupes[id]; setMeta(m); }
@@ -347,6 +469,7 @@ const Seances = (() => {
       try { await idbDel('resumes', src); await idbDel('resumes', 'bilan:' + src); } catch {}
     }
     delete m.groupes[s.id]; delete m.seances[s.id];
+    try { await idbDel('resumes', 'fusion:' + s.id); await idbDel('resumes', 'man:' + s.id); } catch {}
     m.supprimes = [...new Set(m.supprimes)].slice(-500);
     setMeta(m);
   }
@@ -372,7 +495,7 @@ const Seances = (() => {
   const titre = s => (sport(s.sport) || {}).nom || 'Séance';
   const couleur = s => (sport(s.sport) || {}).c || '#8a9aa0';
 
-  return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, vit, dist, duree, fr, sports, setSports, sport, SPORTS_DEFAUT, PALETTE,
+  return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, vit, dist, duree, fr, sports, setSports, sport, aVent, seuilMan, setSeuilManNd, bornerSeuilMan, proposerVent, SPORTS_DEFAUT, PALETTE,
     nid, quiver, setQuiver, categories, pourSport, coutMatos, fusionnerMatos, matosDe, matosTexte,
-    liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
+    liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, importer, compte, bilanDe, retenirSport, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
 })();

@@ -66,7 +66,7 @@ const Traces = (() => {
       } else local = h & 0x0f;
       const d = defs[local];
       if (!d) throw new Error('FIT : message sans définition');
-      const rec = {};
+      const rec = {}; let nomSport = '';
       for (const f of d.fields) {
         if (d.glob === 206) { // field_description : 0 index du développeur, 1 numéro du champ, 3 nom
           if (f.num === 0 || f.num === 1) rec[f.num] = dv.getUint8(pos);
@@ -77,6 +77,7 @@ const Traces = (() => {
           else if (f.size === 2) rec[f.num] = dv.getUint16(pos, d.le);
           else if (f.size === 1) rec[f.num] = dv.getUint8(pos);
         }
+        if ((d.glob === 12 && f.num === 3) || (d.glob === 18 && f.num === 110)) { const o = new Uint8Array(buf, pos, f.size), z = o.indexOf(0); nomSport = new TextDecoder().decode(z < 0 ? o : o.subarray(0, z)).trim(); }
         if (d.glob === 285) { // jump : 0 distance, 1 hauteur, 3 temps de vol (flottants), 2 rotations, 5-6 position, 7/8 vitesse
           if (f.size === 4 && f.num <= 4) rec[f.num] = dv.getFloat32(pos, d.le);
           else if (f.num === 5 || f.num === 6) rec[f.num] = dv.getInt32(pos, d.le);
@@ -97,6 +98,7 @@ const Traces = (() => {
       if (d.glob === 206 && rec[3]) champsDev[rec[0] + '/' + rec[1]] = rec[3];
       if (rec[253] != null) lastTs = rec[253];
       else if (compTs != null) lastTs = (compTs >= (lastTs & 0x1f) ? lastTs - (lastTs & 0x1f) + compTs : lastTs - (lastTs & 0x1f) + 32 + compTs);
+      if (nomSport && (d.glob === 12 || !R.sportNom)) R.sportNom = nomSport; // nom du sport choisi sur la montre (« Windsports »…)
       if (d.glob === 18 && rec[5] != null && rec[5] !== 0xff) R.sportFIT = rec[5]; // session : sport FIT (5 = planche à voile…)
       if (devVal.description) R.description = devVal.description;
       if (d.glob === 20 && devVal.acc_x && devVal.acc_y && devVal.acc_z && devVal.acc_x[0] !== 32767) R.brut.push({ t: EPOCH + lastTs * 1000, x: devVal.acc_x, y: devVal.acc_y, z: devVal.acc_z }); // 32767 : seconde sans mesure
@@ -108,7 +110,9 @@ const Traces = (() => {
       }
       if (d.glob !== 20 || rec[0] == null || rec[1] == null || rec[0] === 0x7fffffff || rec[1] === 0x7fffffff) continue;
       const v = rec[73] != null && rec[73] !== 0xffffffff ? rec[73] / 1000 : rec[6] != null && rec[6] !== 0xffff ? rec[6] / 1000 : null;
-      out.push({ t: EPOCH + lastTs * 1000, lat: rec[0] * SEMI, lon: rec[1] * SEMI, vDev: v });
+      const pt = { t: EPOCH + lastTs * 1000, lat: rec[0] * SEMI, lon: rec[1] * SEMI, vDev: v };
+      if (rec[3] > 0 && rec[3] < 255) pt.fc = rec[3]; // fréquence cardiaque (battements par minute)
+      out.push(pt);
       if (devVal.saut > 0) R.sauts.push({ t: EPOCH + lastTs * 1000, h: Math.round(devVal.saut * 10) / 10, vol: Math.round((devVal.saut_vol || 0) * 100) / 100, moy: devVal.saut_moy > 0 ? devVal.saut_moy : null, montre: true }); // sauts de l'appli montre
     }
     return completer(out);
@@ -182,12 +186,53 @@ const Traces = (() => {
     return completer(out);
   }
   function lire(contenu, nom = '', opts = {}) {
-    const R = { pts: [], sauts: [], chocs: [], brut: [], reglages: null, exemple: null, profil: null, zone: null, sansHeure: false, sportFIT: null, type: '' };
+    const R = { pts: [], sauts: [], chocs: [], brut: [], reglages: null, exemple: null, profil: null, zone: null, sansHeure: false, sportFIT: null, sportNom: '', type: '' };
     if (typeof contenu === 'string' && /^\s*\{\s*"manuel"/.test(contenu)) { R.type = 'manuel'; R.pts = lireManuel(contenu, R); }
     else if (typeof contenu !== 'string') { R.type = 'fit'; R.pts = lireFIT(contenu, R); }
     else if (/\.jsonl$/i.test(nom) || contenu.trimStart().startsWith('{')) { R.type = 'journal'; R.pts = lireJournal(contenu, R); }
     else { R.type = 'gpx'; R.pts = lireGPX(contenu, nom, R, opts.vSupp); }
     return R;
+  }
+
+  // ---------- même sortie enregistrée plusieurs fois (radar du téléphone + montre) ----------
+  // Le téléphone fait foi ; les autres enregistrements ne complètent que ce qu'il n'a pas (décision du 22/12/2026).
+  const RANG = { journal: 0, fit: 1, gpx: 2, manuel: 3 };
+  // l : [{ type, t0, t1 }] ; principales : indices qui font foi ; doubles : indices qui chevauchent une principale de plus d'1 min
+  function prioriser(l) {
+    const ordre = l.map((x, i) => i).sort((a, b) => (RANG[l[a].type] ?? 2) - (RANG[l[b].type] ?? 2) || l[a].t0 - l[b].t0), principales = [], doubles = [];
+    for (const i of ordre) (principales.some(j => Math.min(l[i].t1, l[j].t1) - Math.max(l[i].t0, l[j].t0) > 60000) ? doubles : principales).push(i);
+    return { ordre, principales, doubles, couvert: principales.map(i => [l[i].t0, l[i].t1]) };
+  }
+  // point de l (trié par heure) le plus proche de t
+  function proche(l, t) { let a = 0, b = l.length - 1; if (b < 0) return null; while (a < b) { const m = (a + b) >> 1; if (l[m].t < t) a = m + 1; else b = m; } return a > 0 && t - l[a - 1].t < l[a].t - t ? l[a - 1] : l[a]; }
+  // écart médian (m) entre deux traces aux mêmes heures ; Infinity sans moment commun
+  function ecart(a, b) {
+    const l = [], pas = Math.max(1, Math.floor(a.length / 400));
+    for (let i = 0; i < a.length; i += pas) { const q = proche(b, a[i].t); if (q && Math.abs(q.t - a[i].t) <= 3000) l.push(distM(a[i], q)); }
+    return l.length < 10 ? Infinity : l.sort((x, y) => x - y)[l.length >> 1];
+  }
+  // fusionner(R) : résultats de lire() → { pts, sauts, chocs, brut, R (par priorité) }. Sans chevauchement : mis bout à bout.
+  function fusionner(R) {
+    const v = R.filter(r => r.pts.length), P = prioriser(v.map(r => ({ type: r.type, t0: r.pts[0].t, t1: r.pts[r.pts.length - 1].t })));
+    const tri = l => l.sort((a, b) => a.t - b.t);
+    if (!P.doubles.length) return { pts: completer(tri(R.flatMap(r => r.pts))), sauts: R.flatMap(r => r.sauts), chocs: R.flatMap(r => r.chocs), brut: R.flatMap(r => r.brut), R };
+    const de = k => P.principales.flatMap(i => v[i][k]), hors = x => !P.couvert.some(([a, b]) => x.t >= a && x.t <= b);
+    let pts = tri(de('pts').map(p => ({ ...p }))), sauts = de('sauts'), chocs = de('chocs');
+    const sautsPrinc = sauts.length;
+    for (const i of P.doubles) {
+      const d = v[i], base = pts;
+      const ajout = d.pts.filter(p => Math.abs(proche(base, p.t).t - p.t) > 5000).map(p => ({ ...p }));   // trous du téléphone : départ, fin, coupures
+      const coeur = d.pts.filter(p => p.fc != null);
+      if (coeur.length) for (const p of base) if (p.fc == null) { const q = proche(coeur, p.t); if (Math.abs(q.t - p.t) <= 10000) p.fc = q.fc; }
+      pts = tri(base.concat(ajout));
+      sauts = sauts.concat(sautsPrinc ? d.sauts.filter(hors) : d.sauts); chocs = chocs.concat(d.chocs.filter(hors));
+    }
+    return { pts: completer(pts), sauts: tri(sauts), chocs: tri(chocs), brut: R.flatMap(r => r.brut), R: P.ordre.map(i => v[i]) };
+  }
+  // fréquence cardiaque : { moy, max } en battements par minute, ou null (moins d'un point sur dix)
+  function cardio(pts) {
+    const l = pts.filter(p => p.fc != null).map(p => p.fc); if (l.length < 10 || l.length < pts.length / 10) return null;
+    return { moy: Math.round(l.reduce((a, b) => a + b, 0) / l.length), max: l.reduce((a, b) => Math.max(a, b), 0) };
   }
 
   // Chiffres d'une trace : durée, distance, vitesses max (instantanée, sur 2 s, sur 100 / 250 / 500 m et 1 mille).
@@ -302,5 +347,5 @@ const Traces = (() => {
       + '\n</trkseg></trk>\n</gpx>\n';
   }
 
-  return { lire, completer, chiffres, alleger, gpx, pompage, distM, rognerKite, distVol, sautsVol };
+  return { prioriser, ecart, fusionner, cardio, lire, completer, chiffres, alleger, gpx, pompage, distM, rognerKite, distVol, sautsVol };
 })();

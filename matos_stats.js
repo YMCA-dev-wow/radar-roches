@@ -22,20 +22,20 @@ const MatosStats = (() => {
   const dateMs = d => d ? Date.parse(d + 'T12:00:00') : null;
 
   // ---------- sauts d'une séance : [{ h, vol }] ----------
-  const VERSION_SAUTS = 1;
+  const VERSION_SAUTS = 2; // 2 : heure du saut (séances enregistrées par le téléphone et la montre)
   async function sautsSeance(s, tailles) {
     const out = [];
     for (const src of s.sources) {
       const taille = tailles.get(src);
       const b = await S.cacheLire('bilan:' + src);
-      if (b && b.taille === taille && Array.isArray(b.sauts)) { out.push(...b.sauts); continue; }
+      if (b && b.taille === taille && Array.isArray(b.sauts)) { out.push(...b.sauts.filter(x => S.compte(s, src, x.t, true))); continue; }
       const c = await S.cacheLire('sauts:' + src);
-      if (c && c.v === VERSION_SAUTS && c.taille === taille) { out.push(...c.sauts); continue; }
+      if (c && c.v === VERSION_SAUTS && c.taille === taille) { out.push(...c.sauts.filter(x => S.compte(s, src, x.t, true))); continue; }
       try {
         const R = Traces.lire(await S.contenu(src), await S.nomSource(src));
         const pts = Traces.completer(R.pts.slice().sort((a, b) => a.t - b.t));
-        const l = R.type === 'manuel' ? [] : Traces.sautsVol(R.sauts || [], pts).map(x => ({ h: x.h, vol: Math.round(x.vol * 100) / 100 }));
-        await S.cacheEcrire('sauts:' + src, { v: VERSION_SAUTS, taille, sauts: l }); out.push(...l);
+        const l = R.type === 'manuel' ? [] : Traces.sautsVol(R.sauts || [], pts).map(x => ({ t: x.t, h: x.h, vol: Math.round(x.vol * 100) / 100 }));
+        await S.cacheEcrire('sauts:' + src, { v: VERSION_SAUTS, taille, sauts: l }); out.push(...l.filter(x => S.compte(s, src, x.t, true)));
       } catch (e) { console.warn('sauts', src, e); }
     }
     return out.filter(x => x.h > 0);

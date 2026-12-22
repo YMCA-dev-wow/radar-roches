@@ -132,7 +132,7 @@ const Annee = (() => {
     C.recPrec = prec.length ? Math.max(...prec.map(s => vOk(s, 'v2s'))) || null : null;
     C.parMois = Array.from({ length: 12 }, (_, m) => { const l = ss.filter(s => new Date(s.t0).getMonth() === m); return l.length ? Math.max(...l.map(s => vOk(s, 'v2s'))) || null : null; });
     // bilans (sauts, cailloux, contacts)
-    const B = s => s.sources.map(x => bilans.get(x)).filter(Boolean);
+    const B = s => s.sources.map(x => bilans.has(x) ? S.bilanDe(s, x, bilans.get(x)) : null).filter(Boolean);
     C.sauts = []; C.evites = []; C.contacts = [];
     for (const s of ss) for (const b of B(s)) {
       for (const x of b.sauts || []) C.sauts.push({ ...x, s });
@@ -147,7 +147,7 @@ const Annee = (() => {
       const bs = B(s); if (!bs.length || s.manuel) continue; // manuelle : pas de temps en déplacement
       const t = bs.reduce((a, b) => a + (b.tDepl || 0), 0), d = bs.reduce((a, b) => a + (b.dDepl || 0), 0), k = s.sport || null;
       if (!C.deplSport.has(k)) C.deplSport.set(k, dep0());
-      for (const o of [C.depl, C.deplSport.get(k)]) { o.t += t; o.d += d; o.duree += s.duree; }
+      for (const o of [C.depl, C.deplSport.get(k)]) { o.t += t; o.d += d; o.duree += s.fusion ? s.fusion.couvert.reduce((a, [x, y]) => a + y - x, 0) : s.duree; }
     }
     C.vDepl = o => o && o.t > 0 ? o.d / (o.t / 1000) : 0;
     C.nSauts = somme(ss, 'nSauts');
@@ -181,6 +181,25 @@ const Annee = (() => {
     const Z = await zones(), z = c0 ? zoneDe(Z, c0[0], c0[1]) : null;
     C.ref = REF[z && z.id] || REF.saint_malo;
     return C;
+  }
+
+  // jibes et tacks de l'année par sport à vent (10 manœuvres au moins) ; séances déjà lues : en cache (manoeuvres.js)
+  async function manoeuvresAn(ss, progres) {
+    const l = ss.filter(s => !s.manuel && S.aVent(s.sport)), M = new Map(); let f = 0;
+    const neuf = () => ({ n: 0, ok: 0, somme: 0, serie: 0, cours: 0, mois: Array.from({ length: 12 }, () => ({ n: 0, ok: 0 })) });
+    for (const s of l) {
+      if (progres) progres(f++, l.length); await new Promise(r => setTimeout(r, 0));
+      let ms = null; try { ms = await Manoeuvres.deSeance(s); } catch { continue; } if (!ms) continue;
+      const seuil = S.seuilMan(s.sport), B = Manoeuvres.bilan(ms, seuil); if (!M.has(s.sport)) M.set(s.sport, { sport: s.sport, seuil, jibe: neuf(), tack: neuf(), seances: [] });
+      const o = M.get(s.sport), m = new Date(s.t0).getMonth(); o.seances.push({ s, B });
+      for (const k of ['jibe', 'tack']) { const x = o[k]; for (const q of B[k].l) { const ok = q.vmin >= seuil; x.n++; x.mois[m].n++; if (ok) { x.ok++; x.mois[m].ok++; x.somme += q.vmin; x.serie = Math.max(x.serie, ++x.cours); } else x.cours = 0; } }
+    }
+    return [...M.values()].filter(o => o.jibe.n + o.tack.n >= 10).map(o => {
+      for (const k of ['jibe', 'tack']) o[k].garde = o[k].ok ? o[k].somme / o[k].ok : 0;
+      // meilleure séance : taux de réussite, parmi celles d'au moins 5 manœuvres
+      const k = o.jibe.n >= o.tack.n ? 'jibe' : 'tack', c = o.seances.filter(x => x.B[k].n >= 5 && x.B[k].ok).sort((a, b) => b.B[k].ok / b.B[k].n - a.B[k].ok / a.B[k].n || b.B[k].n - a.B[k].n)[0];
+      o.best = c ? { T: { ok: c.B[k].ok, n: c.B[k].n, s: c.s } } : null; return o;
+    }).sort((a, b) => b.jibe.n + b.tack.n - a.jibe.n - a.tack.n);
   }
 
   // ---------- carte d'un groupe de spots (traces, cailloux, contacts) ----------
@@ -298,6 +317,19 @@ const Annee = (() => {
         ${C.sautLong ? tuile(Math.round(C.sautLong.d), 'm', 'saut le plus long · ' + dateC(C.sautLong.t), 'anLien" data-s="' + esc(C.sautLong.s.id)) : ''}
         ${tuile(C.plusSautee.nSauts, '', 'sauts dans la séance du ' + dateC(C.plusSautee.t0), 'anLien" data-s="' + esc(C.plusSautee.id))}</div>` });
     }
+    // 5 bis. jibes et tacks : un écran par sport à vent, à partir de 10 manœuvres dans l'année
+    for (const m of C.man || []) {
+      const T = m.jibe.n >= m.tack.n ? m.jibe : m.tack, jib = T === m.jibe, U = jib ? m.tack : m.jibe, mot = jib ? 'jibe' : 'tack', autre = jib ? 'tacks' : 'jibes', [sn, su] = vU(m.seuil);
+      const b = m.best && m.best.T;
+      E.push({ k: (jib ? 'Tes jibes' : 'Tes tacks') + ' · ' + esc(nomSport(m.sport)), h: `<p class="anTitre">Réussis sur l'année :</p><div class="anGeant">${T.ok}<small>sur ${T.n} ${mot}s, soit ${Math.round(100 * T.ok / T.n)} %</small></div>
+        <div class="anNote">Réussite par mois (%)</div>
+        <svg viewBox="0 0 300 112" class="anSvg"><line x1="0" y1="96" x2="300" y2="96" stroke="#14403f"/>${T.mois.map((x, i) => { if (!x.n) return ''; const p = Math.round(100 * x.ok / x.n), h = Math.max(2, p * .8); return `<rect x="${3 + i * 25}" y="${(96 - h).toFixed(1)}" width="18" height="${h.toFixed(1)}" rx="3" fill="#5ee6d6"/><text x="${12 + i * 25}" y="${(92 - h).toFixed(1)}" fill="#d6f3f1" font-size="9" text-anchor="middle">${p}</text>`; }).join('')}
+        <g fill="#7fb8b2" font-size="9" text-anchor="middle">${'JFMAMJJASOND'.split('').map((l, i) => `<text x="${12 + i * 25}" y="109">${l}</text>`).join('')}</g></svg>
+        <div class="anGrille">${T.ok ? tuile(vU(T.garde)[0], vU(T.garde)[1], 'gardés en moyenne') : ''}${T.serie > 1 ? tuile(T.serie, '', 'réussis d\'affilée, record') : ''}
+        ${U.n ? tuile(U.ok + ' / ' + U.n, '', autre + ' réussis') : ''}
+        ${b ? tuile(b.ok + ' / ' + b.n, '', 'meilleure séance · ' + dateC(b.s.t0), 'anLien" data-s="' + esc(b.s.id)) : ''}</div>
+        <div class="anNote">Réussi : la vitesse ne descend jamais sous ${sn.replace(/,0$/, '')} ${su} (réglable par sport dans Plus → Réglages généraux). Les chutes en ligne droite ne comptent pas.</div>` });
+    }
     // 6. lieux
     {
       const f = C.lieux[0], part = f.duree / (C.duree || 1);
@@ -391,6 +423,7 @@ const Annee = (() => {
         meteo = await Promise.race([B.meteo(l), new Promise(ok => setTimeout(() => ok(null), 10000))]) || await B.meteoLue(l);
       } catch {}
       const C = await chiffres(toutes, an);
+      if (C) { att.textContent = 'Jibes et tacks…'; try { C.man = await manoeuvresAn(C.ss, (f, n) => { att.innerHTML = 'Jibes et tacks : ' + f + ' / ' + n + ' séances'; }); } catch (e) { console.warn('manœuvres', e); } }
       if (!ov) return;
       if (!C) { att.textContent = 'Aucune séance cette année.'; return; }
       montrer(C, ecrans(C, meteo), ouvrirSeance);

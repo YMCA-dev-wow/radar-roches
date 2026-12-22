@@ -1,0 +1,86 @@
+// Jibes et tacks d'une séance de sport à vent, d'après la trace et le vent (vent.js).
+// Une manœuvre se lit entre deux bords stables. Son type vient de la trajectoire AU DÉBUT, tant que le rider avance encore :
+//   il abat (s'éloigne du vent) → jibe ; il lofe (vient vers le vent) → tack ;
+//   il s'arrête sans avoir tourné, puis repart de l'autre côté → « droit » : chute en ligne droite, comptée ni l'un ni l'autre.
+// Réussie : la vitesse ne descend jamais sous le seuil du sport (Plus → Sports), appliqué à l'affichage, pas ici.
+'use strict';
+const Manoeuvres = (() => {
+  const VERSION = 1;            // à augmenter quand la détection change (résultats en cache recalculés)
+  const ROT_MIN = 30;           // virage (°) à partir duquel la manœuvre est engagée
+  const TROU_MAX = 120;         // s entre les deux bords ; au-delà c'est une pause
+  const AXE = 25;               // ° : bord presque face au vent ou plein vent arrière, amure incertaine
+  const rad = Math.PI / 180, d180 = x => ((x % 360) + 540) % 360 - 180;
+  const cap = (a, b) => (Math.atan2((b.lon - a.lon) * Math.cos(a.lat * rad), b.lat - a.lat) / rad + 360) % 360;
+  const dist = (a, b) => Math.hypot((b.lon - a.lon) * Math.cos(a.lat * rad), b.lat - a.lat) * 111195;
+
+  // pts : [{ t (ms), lat, lon, v (m/s) }] ; W : vent. → [{ t, type: 'jibe'|'tack'|'droit', ve, vmin, vs (m/s), rot (°), amure: 'babord'|'tribord', lat, lon, t0, t1 }]
+  function detecter(pts, W) {
+    if (!W || !pts || pts.length < 30) return [];
+    // trace à 1 point par seconde (positions interpolées) ; coupures de plus de 15 s : pas de bord à cheval dessus
+    const T0 = pts[0].t, n = Math.floor((pts[pts.length - 1].t - T0) / 1000), at = new Array(n + 1);
+    for (let s = 0, i = 0; s <= n; s++) {
+      const t = T0 + s * 1000; while (i < pts.length - 2 && pts[i + 1].t <= t) i++;
+      const a = pts[i], b = pts[i + 1], f = Math.max(0, Math.min(1, (t - a.t) / Math.max(1, b.t - a.t)));
+      at[s] = { t, lat: a.lat + f * (b.lat - a.lat), lon: a.lon + f * (b.lon - a.lon), v: a.v + f * (b.v - a.v), trou: b.t - a.t > 15000 };
+    }
+    // vitesse minimale d'un bord : moitié de la vitesse habituelle, entre 3 et 5 nd (dériveur ou planche lente ≠ foil)
+    const vs = pts.map(p => p.v).filter(v => v > 1.5).sort((a, b) => a - b); if (vs.length < 30) return [];
+    const vB = Math.max(1.5, Math.min(2.5, vs[vs.length >> 1] / 2));
+    // bords : cap constant sur 10 s, prolongé tant qu'il ne s'écarte pas de plus de 45° du cap du bord ; 15 s au moins
+    const L = [];
+    for (let s = 0; s + 10 <= n; s++) {
+      const a = at[s], m = at[s + 5], b = at[s + 10];
+      if (a.trou || m.trou || b.trou || dist(a, b) < 10 * vB || dist(a, b) > 300 || dist(a, m) < 3.5 * vB || dist(m, b) < 3.5 * vB || Math.abs(d180(cap(m, b) - cap(a, m))) > 30) continue;
+      const c = cap(a, b), l = L[L.length - 1];
+      if (l && s - l.b <= 2 && Math.abs(d180(c - l.c)) < 45) { l.b = s; l.c = (l.c + d180(c - l.c) * .3 + 360) % 360; l.h.push(l.c); } else L.push({ a: s, b: s, c0: c, c, h: [c] });
+    }
+    const G = L.filter(l => l.b - l.a >= 5), R = [];
+    for (const l of G) l.c = l.h[Math.max(0, l.h.length - 5)];   // cap du bord 4 s avant sa fin : le début du virage n'y est pas
+    for (let k = 1; k < G.length; k++) {
+      const x = G[k - 1], y = G[k]; if (y.a - (x.b + 10) > TROU_MAX) continue;
+      const dir = Vent.a(W, at[x.b].t).dir, rx = d180(dir - x.c), ry = d180(dir - y.c0), ch = Math.abs(d180(y.c0 - x.c)); // > 0 : vent par tribord
+      const flou = r => Math.abs(r) < AXE || Math.abs(r) > 180 - AXE;
+      const autreAmure = ch >= 60 && (rx > 0 !== ry > 0) || ch >= 100 && (flou(rx) || flou(ry));
+      const fin = Math.min(n, y.a + 10);
+      let ve = 0; for (let s = x.b; s < x.b + 10; s++) ve += at[s].v / 10;
+      // virage suivi depuis la fin du bord ; arrêté dès que le rider n'avance plus (le cap du GPS ne veut plus rien dire)
+      const stop = Math.max(0.8, ve * 0.2); let rot = 0, c = x.c, arret = false;
+      for (let s = x.b; s + 2 <= fin; s++) {
+        const d = dist(at[s], at[s + 2]);
+        if (at[s + 2].trou || at[s].trou) continue;
+        if (d < 2 * stop || (at[s].v + at[s + 1].v + at[s + 2].v) / 3 < stop) { if (s > x.b + 2) { arret = true; break; } continue; }
+        const q = cap(at[s], at[s + 2]); rot += d180(q - c); c = q;
+      }
+      const versVent = rot > 0 === rx > 0, r = Math.abs(rot);
+      if (!autreAmure) {
+        // reparti sur le même bord : ratée seulement si le virage avait déjà passé l'axe du vent (tack) ou du vent arrière (jibe)
+        if (!arret || r < (versVent ? Math.abs(rx) : 180 - Math.abs(rx)) + 10 || flou(rx)) continue;
+      }
+      const type = r < ROT_MIN ? 'droit' : versVent ? 'tack' : 'jibe';
+      let e = x.b, vmin = Infinity; for (let s = x.b; s <= fin; s++) if (at[s].v < vmin) { vmin = at[s].v; e = s; }
+      let vsr = 0; for (let s = y.a; s < y.a + 10; s++) vsr += at[Math.min(n, s)].v / 10;
+      R.push({ t: at[e].t, type, ve, vmin, vs: vsr, rot: Math.round(rot), amure: rx > 0 ? 'tribord' : 'babord', arret, lat: at[e].lat, lon: at[e].lon, t0: at[x.b].t, t1: at[fin].t });
+    }
+    return R;
+  }
+
+  // manœuvres d'une séance, gardées en cache tant que les fichiers et le vent ne changent pas.
+  // P : trace déjà lue (facultatif). null : sport sans vent, séance manuelle ou vent inconnu.
+  const empreinte = W => { let h = 0; const t = JSON.stringify([W.source, W.pts, W.tr ? W.tr.locs : 0]); for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return h; };
+  async function deSeance(s, P) {
+    const S = Seances; if (!s || s.manuel || !S.aVent(s.sport)) return null;
+    const lire = async () => { if (P) return P; const R = []; for (const x of s.sources) R.push(Traces.lire(await S.contenu(x), await S.nomSource(x))); return P = Traces.fusionner(R).pts; };
+    let W = Vent.courant(s.id);
+    if (!W) { const p = await lire(); if (p.length < 30) return null; try { await Vent.arome(s.id, p.map(q => ({ lat: q.lat, lon: q.lon, t: q.t })), p[0].t, p[p.length - 1].t); } catch { return null; } W = Vent.courant(s.id); if (!W) return null; }
+    const k = 'man:' + s.id, cle = [VERSION, s.sources.join('|'), s.t0, s.t1, Math.round(s.dist), empreinte(W)].join(';');
+    const c = await S.cacheLire(k); if (c && c.cle === cle) return c.l;
+    const l = detecter(await lire(), W); await S.cacheEcrire(k, { cle, l }); return l;
+  }
+  // l : manœuvres, seuil (m/s) → jibes, tacks { l, n, ok, garde (vitesse mini moyenne des réussis) }, droits (chutes en ligne droite)
+  function bilan(l, seuil) {
+    const un = type => { const x = l.filter(m => m.type === type), ok = x.filter(m => m.vmin >= seuil); return { l: x, n: x.length, ok: ok.length, garde: ok.length ? ok.reduce((a, m) => a + m.vmin, 0) / ok.length : 0 }; };
+    return { jibe: un('jibe'), tack: un('tack'), droits: l.filter(m => m.type === 'droit') };
+  }
+
+  return { VERSION, detecter, deSeance, bilan };
+})();

@@ -319,7 +319,7 @@ ou en grand (touche la barrette ou le titre « Mes roches »). Sur ordinateur, l
 <h3>Les quatre vues</h3>
 <ul>
   <li><b>Liste</b> : une carte par séance (vignette de la trace sur le trait de côte, sport, date, commentaire, lieu, durée, distance, vitesse max sur 2 s, sauts). Les lancements du radar
-    sans navigation (moins de 2 min ou de 200 m) sont masqués. <b>＋ Ouvrir un fichier</b> ajoute un FIT, un GPX ou un journal aux séances. En bas, deux <b>exemples</b>
+    sans navigation (moins de 2 min ou de 200 m) sont masqués. <b>＋ Importer des fichiers</b> ajoute un ou plusieurs fichiers aux séances : FIT, GPX, journaux, ou .zip exporté de Garmin Connect (les fichiers déjà importés sont ignorés). En bas, deux <b>exemples</b>
     commentés (séances réelles au Sillon : roche évitée après une alerte, collision sans radar).</li>
   <li><b>Calendrier</b> : semaine, mois ou année, une pastille par séance à la couleur de son sport ; glisse à gauche ou à droite pour changer de période ; touche un jour pour ouvrir le volet de ses séances, un mois de la vue année pour l'ouvrir ; touche de nouveau le mode en cours (semaine, mois, année) pour revenir à aujourd'hui. Sous le calendrier : durée, distance et nombre de séances de la période (tous sports), puis par sport.</li>
   <li><b>Carte</b> : toutes les traces d'une semaine, d'un mois, d'une année, de toujours ou entre deux dates, filtrées par sport ; fond de carte au choix (🗺).
@@ -376,9 +376,15 @@ menus, titres et publicités sont ignorés. L'appli reconnaît d'elle-même le v
 pendant la séance (une demi-heure de marge) et affiche ce qu'elle a compris : nombre de relevés, rôle de chaque colonne, unité
 (à corriger d'un toucher si besoin). Vérifie le tableau puis <b>Enregistrer</b>. Holfuy ne montre que les 8 dernières heures : copie-les le jour même.</p>
 <p>Avec le vent, la fiche calcule la <b>VMG</b> (vitesse utile vers le vent ou sous le vent) : meilleure VMG au près et au portant sur 10 s, VMG moyenne au près,
-angle au vent au près pour chaque amure, virements et empannages, et la part du temps à chaque <b>allure</b> (près sous 70° du vent, travers de 70 à 110°,
+angle au vent au près pour chaque amure, jibes et tacks réussis, et la part du temps à chaque <b>allure</b> (près sous 70° du vent, travers de 70 à 110°,
 portant au-delà) ; la trace peut se colorer par allure (bouton <b>Allure</b> de la légende) et la frise montrer la courbe du vent (case <b>Vent</b>).
 Avec la prévision, la VMG n'est qu'indicative. La liste des séances affiche le vent moyen sous le titre.</p>
+<h3>Jibes et tacks</h3>
+<p>Pour les sports à vent, le résumé de séance compte les jibes et les tacks ; <b>Détail ›</b> les liste (vitesse d'entrée, la plus basse, de sortie, amure de départ) et
+montre la trajectoire de chacun. Le type vient du <b>début de la manœuvre</b> : en t'éloignant du vent c'est un jibe, en allant vers le vent un tack, même si tu tombes avant la fin.
+Une chute en ligne droite suivie d'un départ de l'autre côté ne compte ni comme l'un ni comme l'autre ; elle apparaît dans <b>Non comptés</b>.</p>
+<p>Une manœuvre est <b>réussie</b> si la vitesse ne descend jamais sous le seuil du sport. Au départ : 5 nd en foil, 3 nd en kitesurf et windsurf, 1,5 nd en voile ; à régler dans le détail
+des manœuvres ou dans Plus → Réglages généraux → Sports, où se choisissent aussi les sports <b>à vent</b>. Tout dépend de la direction du vent : si une séance semble mal classée, corrige le vent.</p>
 <p><b>Health Connect (essai)</b> — Plus → Avancé : regarde ce que Garmin Connect (ou une autre appli) dépose dans le carnet de santé d'Android
 (Android 14 ou plus) : séances, fréquence cardiaque, vitesse, distance, trace. <b>Autoriser l'accès</b>, puis <b>Analyser</b> ; <b>Envoyer le rapport</b> partage
 un résumé sans positions. Côté Garmin, le partage vers Health Connect s'active dans l'appli Garmin Connect. Rien n'est encore affiché dans les séances :

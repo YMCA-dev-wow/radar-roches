@@ -109,7 +109,7 @@ const ModifSeance = (() => {
       // lieu : enregistré seulement s'il diffère du nom proposé (sinon il reste automatique) ; vide = retour au nom proposé
       const li = lieu.value.trim(), saisi = li && li !== s.lieuAuto ? li : null;
       const matos = Object.keys(matosChoisi).length ? matosChoisi : null, c = comm.value.trim();
-      S.modifier(s.id, { sport: sportChoisi, commentaire: c, lieu: saisi, matos });
+      S.modifier(s.id, { sport: sportChoisi, commentaire: c, lieu: saisi, matos }); S.retenirSport(s, sportChoisi);
       Object.assign(s, { sport: sportChoisi, commentaire: c, lieu: saisi || s.lieuAuto || '', lieuSaisi: saisi, matos });
       fermer(); if (opts.apres) opts.apres(s);
     };
