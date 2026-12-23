@@ -40,16 +40,17 @@
   .barresH { display: flex; align-items: flex-end; gap: 3px; height: 38px; margin-top: 8px; }
   .barresH i { flex: 1; background: var(--ac); border-radius: 2px 2px 0 0; opacity: .85; min-height: 2px; }
   .btnL { display: flex; justify-content: center; width: 100%; background: var(--p2); border: 1px solid var(--ln2); color: var(--ac); border-radius: 12px; padding: 11px; font-size: 14px; font-weight: 600; margin: 2px 0 10px; text-decoration: none; }
-  .btnP { display: block; text-align: center; color: var(--ac); border: 1px dashed var(--ln2); border-radius: 12px; padding: 11px; font-size: 13.5px; margin-top: 12px; text-decoration: none; }
   .derou { position: relative; height: 14px; border-radius: 7px; overflow: hidden; background: var(--ac); margin: 8px 0 6px; } .derou i { position: absolute; top: 0; bottom: 0; }
   .derouL { display: flex; gap: 14px; font-size: 12px; color: var(--mu); } .derouL i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; }
   .piedV { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--mu); margin-top: 6px; } .piedV a { text-decoration: none; padding: 4px 0; }
   .pied { text-align: center; color: var(--mu); font-size: 12px; }
   #charge { color: var(--mu); font-size: 13px; padding: 20px 4px; }
   .menuS { position: fixed; inset: 0; z-index: 3100; background: rgba(0,0,0,.5); display: flex; align-items: flex-end; justify-content: center; }
-  .menuS > .in { background: var(--p1); border: 1px solid var(--ln2); border-radius: 20px 20px 0 0; width: 100%; max-width: 560px; padding: 10px 12px 24px; }
+  .menuS > .in { background: var(--p1); border: 1px solid var(--ln2); border-radius: 20px 20px 0 0; width: 100%; max-width: 560px; max-height: 88vh; overflow: auto; padding: 10px 12px 24px; overscroll-behavior: contain; }
   html.appli .menuS > .in { padding-bottom: 80px; }
   .menuS button { text-align: left; width: 100%; justify-content: flex-start; margin-bottom: 6px; background: var(--bg); }
+  .menuS h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--mu); margin: 10px 4px 6px; font-weight: 600; }
+  .menuS button.danger { color: var(--a2, #f0808f); }
   .menuS button small { display: block; color: var(--mu); font-size: 12px; }
   .osmC { position: absolute; right: 8px; bottom: 2px; font-size: 9px; color: var(--mu); opacity: .8; pointer-events: none; }
 </style>
@@ -201,7 +202,7 @@ function rendre() {
     (cats.length ? chipsM : '<div class="vide"><a href="matos.html">Plus → Mon matos</a> pour ajouter du matos à ce sport.</div>') + '</div>';
   h += S.blocsResume().filter(b => b.on).map(b => X[b.id] || '').join('');
   h += `<a class="btnL" href="${detail()}">▶ Détail de la séance</a>`;
-  h += `<div class="pied">${s.fusion ? 'Radar du téléphone, complété par la montre' : s.sources.length > 1 ? s.sources.length + ' fichiers regroupés' : esc(s.sources[0].startsWith('j:') ? 'Journal du radar' : s.sources[0].startsWith('f:') ? 'Fichier importé' : 'Séance')}${manu ? ' · séance manuelle' : ''}${corr.a != null || corr.b != null ? ' · séance rognée' : ''}${!manu && !s.trie && s.sources.some(x => (S.terreDe(x) || {}).ko === 'zone') ? '<br>Pas de relief du fond ici : à terre et en mer non triés' : ''}</div><a class="btnP" href="resume_perso.html">⇅ Personnaliser ce résumé</a>`;
+  h += `<div class="pied">${s.fusion ? 'Radar du téléphone, complété par la montre' : s.sources.length > 1 ? s.sources.length + ' fichiers regroupés' : esc(s.sources[0].startsWith('j:') ? 'Journal du radar' : s.sources[0].startsWith('f:') ? 'Fichier importé' : 'Séance')}${manu ? ' · séance manuelle' : ''}${corr.a != null || corr.b != null ? ' · séance rognée' : ''}${!manu && !s.trie && s.sources.some(x => (S.terreDe(x) || {}).ko === 'zone') ? '<br>Pas de relief du fond ici : à terre et en mer non triés' : ''}</div>`;
   $('page').innerHTML = h;
   $('page').querySelectorAll('[data-m]').forEach(e => e.onclick = () => { const non = e.dataset.m === '1'; S.modifier(s.id, { sansMarche: non }); s.sansMarche = non; s.marches = non ? [] : S.marchesDe(s.sources); rendre(); });
   $('carte').onclick = () => { location.href = detail(); };
@@ -212,23 +213,54 @@ function rendre() {
 async function majMan() { try { const m = pts ? await Manoeuvres.deSeance(s, pts) : null; if (m || man) { man = m; rendre(); } } catch (e) { console.warn('manœuvres', e); } }
 const apresModif = () => { rendre(); majMan(); };
 
-$('bMenu').onclick = () => {
-  if (!s) return;
-  const f = document.createElement('div'); f.className = 'menuS';
-  f.innerHTML = '<div class="in"></div>';
-  const ajout = (ic, t, st, fn) => { const b = document.createElement('button'); b.innerHTML = `<span style="font-size:18px;width:24px">${ic}</span><span>${esc(t)}<small>${esc(st)}</small></span>`; b.onclick = () => { f.remove(); fn(); }; f.firstChild.append(b); };
-  ajout('✎', 'Modifier', 'sport, matos, commentaire, lieu', () => ModifSeance.ouvrir(s, { apres: apresModif }));
-  if (!s.manuel) {
-    const c = S.corrDe(s.sources), n = c.faux.length, rogne = c.a != null || c.b != null;
-    ajout('✂', 'Rogner la séance', 'retirer le trajet en voiture, l\'attente à terre…', () => { location.href = corrige('rogner'); });
-    ajout('⚡', 'Corriger une vitesse', 'retirer une pointe fausse du GPS', () => { location.href = corrige('vitesse'); });
-    if (n || rogne || c.v2s != null) ajout('↺', 'Rétablir l\'original', 'annuler : ' + [rogne && 'rognage', n && n + ' passage' + (n > 1 ? 's' : '') + ' retiré' + (n > 1 ? 's' : ''), c.v2s != null && 'vitesse max saisie'].filter(Boolean).join(', '),
-      async () => { if (confirm('Annuler les corrections de cette séance ?')) { await S.setCorr(s, {}); location.reload(); } });
+// feuille du bas : L = [icône, titre, sous-titre, action, classe] ou 'titre de groupe'
+function feuilleS(L) {
+  const f = document.createElement('div'); f.className = 'menuS'; f.innerHTML = '<div class="in"></div>';
+  for (const x of L) {
+    if (typeof x === 'string') { const h = document.createElement('h2'); h.textContent = x; f.firstChild.append(h); continue; }
+    const [ic, t, st, fn, cl] = x, b = document.createElement('button'); if (cl) b.className = cl;
+    b.innerHTML = `<span style="font-size:18px;width:24px">${ic}</span><span>${esc(t)}<small>${esc(st)}</small></span>`;
+    b.onclick = () => { f.remove(); fn(); }; f.firstChild.append(b);
   }
-  ajout('▶', 'Détail de la séance', 'carte, curseur, radar, vent, export', () => { location.href = detail(); });
-  ajout('⇅', 'Personnaliser ce résumé', 'blocs affichés et leur ordre', () => { location.href = 'resume_perso.html'; });
   f.onclick = e => { if (e.target === f) f.remove(); };
   document.body.append(f);
+}
+// Exporter : trace GPX (corrigée), fichiers d'origine, journaux du radar ; seulement ce qui existe pour cette séance
+async function exporterS() {
+  try {
+    const C = []; for (const src of s.sources) C.push({ src, nom: await S.nomSource(src), contenu: await S.contenu(src) });
+    const P = Traces.fusionner(C.map(c => S.corriger(c.src, Traces.lire(c.contenu, c.nom)))).pts, L = [];
+    const d = new Date(P.length ? P[0].t : s.t0), p = n => String(n).padStart(2, '0');
+    const nom = ext => `radar_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}h${p(d.getMinutes())}.${ext}`;
+    const envoi = (...a) => () => Promise.resolve(S.exporter(...a)).catch(e => alert(e.message)), json = c => typeof c.contenu === 'string' && /^\s*\{/.test(c.contenu);
+    if (P.length) L.push(['⇩', 'Trace GPX', 'pour Strava, Garmin Connect, Suunto…', envoi(nom('gpx'), Traces.gpx(P, S.titre(s) + ' · ' + d.toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' })), 'application/gpx+xml')]);
+    for (const c of C) if (c.src.startsWith('f:') && !json(c)) L.push(['⇩', 'Fichier d’origine', c.nom, envoi(c.nom, c.contenu)]);
+    const J = C.filter(json);
+    if (J.length) L.push(['⇩', 'Logs pour débug (.jsonl)', 'à joindre à un retour sur l’appli : positions, sons, sauts, état du téléphone', envoi(nom('jsonl'), J.map(c => c.contenu).join('\n'))]);
+    if (L.length === 1) L[0][3](); else if (L.length) feuilleS(['Exporter', ...L]); else alert('Rien à exporter pour cette séance.');
+  } catch (e) { alert('Export impossible : ' + e.message); }
+}
+// Menu ⋮ : tout ce qui concerne la séance elle-même (ce qui sert à l'analyser est dans le détail, rejeu.html)
+$('bMenu').onclick = () => {
+  if (!s) return;
+  const L = [['✎', 'Modifier', 'sport, matos, commentaire, lieu', () => ModifSeance.ouvrir(s, { apres: apresModif })]];
+  if (s.manuel) L.push(['✎', 'Modifier la séance manuelle', 'heures, parcours dessiné, distance', () => { location.href = 'manuelle.html?seance=' + encodeURIComponent(s.id); }]);
+  else {
+    const c = S.corrDe(s.sources), n = c.faux.length, rogne = c.a != null || c.b != null;
+    L.push('Corriger la trace',
+      ['✂', 'Rogner la séance', 'retirer le trajet en voiture, l\'attente à terre…', () => { location.href = corrige('rogner'); }],
+      ['⚡', 'Corriger une vitesse', 'retirer une pointe fausse du GPS', () => { location.href = corrige('vitesse'); }]);
+    if (n || rogne || c.v2s != null) L.push(['↺', 'Rétablir l\'original', 'annuler : ' + [rogne && 'rognage', n && n + ' passage' + (n > 1 ? 's' : '') + ' retiré' + (n > 1 ? 's' : ''), c.v2s != null && 'vitesse max saisie'].filter(Boolean).join(', '),
+      async () => { if (confirm('Annuler les corrections de cette séance ?')) { await S.setCorr(s, {}); location.reload(); } }]);
+  }
+  L.push('Affichage', ['⇅', 'Personnaliser ce résumé', 'blocs affichés et leur ordre', () => { location.href = 'resume_perso.html'; }], s.manuel ? 'Séance' : 'Fichiers');
+  if (!s.manuel) L.push(['⇩', 'Exporter…', 'trace GPX, fichier d’origine, logs', exporterS]);
+  if (s.groupe) L.push(['⇹', 'Séparer', `${s.sources.length} enregistrements regroupés`, () => { S.separer(s.id); location.replace('seances.html'); }]);
+  L.push(['🗑', 'Supprimer la séance', 'définitif : journal ou fichier effacé', async () => {
+    if (!confirm('Supprimer cette séance ? Le journal est effacé du téléphone (ou le fichier importé de l’appli). C’est définitif.')) return;
+    await S.supprimer(s); location.replace('seances.html');
+  }, 'danger']);
+  feuilleS(L);
 };
 
 (async () => {

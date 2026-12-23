@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 125,
+      "date": "2026-12-23",
+      "titre": "Menus ⋮ de la séance réorganisés",
+      "points": [
+        "Le menu ⋮ du résumé regroupe tout ce qui concerne la séance : modifier, corriger la trace, personnaliser le résumé, exporter, séparer, supprimer.",
+        "Le menu ⋮ du détail garde l'analyse : corriger une vitesse, rogner, réglages du rejeu. Le bilan des sauts reste sur le bouton ⤴ et le vent sur sa pastille.",
+        "Sans prévision de vent, la pastille de la carte devient « Saisir le vent »."
+      ]
+    },
+    {
       "id": 124,
       "date": "2026-12-22",
       "titre": "Annoter les vagues (essai)",

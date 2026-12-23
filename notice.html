@@ -332,11 +332,11 @@ ou en grand (touche la barrette ou le titre « Mes roches »). Sur ordinateur, l
 ne comptent que la partie en mer ; la durée totale compte tout. Sans relief (Rance, lacs…), rien n'est trié. Le calcul se fait une fois par séance, en tâche de fond, à l'ouverture de l'onglet Séances.</p>
 <p><b>Walk of shame</b> : retour à pied le long de l'eau quand tu ressors à plus de 200 m de ta mise à l'eau, si la marche t'en rapproche d'au moins 150 m. Distance et durée dans la fiche,
 total dans le récap. « Ce n'en est pas une » l'écarte.</p>
-<p><b>Corriger une séance</b> (fiche → menu ⋮) : <b>Rogner la séance</b> retire le début ou la fin (trajet en voiture, montre oubliée) ; un trajet en voiture en fin de séance est repéré
+<p><b>Corriger une séance</b> (menu ⋮ du résumé ou du détail) : <b>Rogner la séance</b> retire le début ou la fin (trajet en voiture, montre oubliée) ; un trajet en voiture en fin de séance est repéré
 et la coupure proposée. <b>Corriger une vitesse</b> montre le maximum et retire le passage faux du calcul des vitesses max ; durée et distance ne changent pas.
 Le fichier d'origine n'est jamais modifié : <b>Rétablir l'original</b> annule tout.</p>
 <p><b>Regrouper ou supprimer</b> : appui long sur une séance (ou bouton ☑ en haut), puis touche les autres séances concernées, puis <b>Regrouper</b> (plusieurs journaux d'une même sortie, par exemple après un
-redémarrage du radar) ou <b>Supprimer</b> (définitif : le journal est effacé du téléphone, le fichier importé de l'appli). Une séance regroupée se sépare depuis sa fiche
+redémarrage du radar) ou <b>Supprimer</b> (définitif : le journal est effacé du téléphone, le fichier importé de l'appli). Une séance regroupée se sépare depuis son résumé
 (menu ⋮ → Séparer).</p>
 <h3>Récupérer un fichier de montre</h3>
 <ul>
@@ -363,9 +363,10 @@ redémarrage du radar) ou <b>Supprimer</b> (définitif : le journal est effacé 
     instantanée, sur 2 s, 100 m, 250 m, 500 m et 1 mille, le temps et la moyenne <b>en déplacement</b>, le temps sous la vitesse de déplacement (5 nd par défaut,
     réglable dans Plus → Réglages généraux) et le plus haut saut ; balaie la feuille vers le bas pour la fermer. Quand la frise est <b>zoomée</b>, les chiffres
     portent sur la portion affichée (en turquoise, « portion ») et la trace hors de cette portion est grisée sur la carte.</li>
-  <li>Menu <b>⋮</b> : <b>Modifier</b> (sport, commentaire, lieu), <b>Exporter</b> la trace en GPX, les <b>logs pour débug</b> (.jsonl, à joindre à un retour sur l'appli) ou le fichier d'origine, <b>Bilan des sauts</b>,
-    <b>Réglages du rejeu</b> (marée mesurée, prédite ou forcée, eau minimale, anticipation, angles, sons, montre : tout est recalculé ; les réglages de la séance
-    sont repris d'un journal), <b>Ouvrir un fichier</b>, <b>Séparer</b>, <b>Supprimer</b>.</li>
+  <li>Menu <b>⋮</b> du détail : <b>Corriger une vitesse</b>, <b>Rogner la séance</b> et <b>Réglages du rejeu</b> (marée mesurée, prédite ou forcée, eau minimale,
+    anticipation, angles, sons, montre : tout est recalculé ; les réglages de la séance sont repris d'un journal).</li>
+  <li>Menu <b>⋮</b> du résumé, pour la séance elle-même : <b>Modifier</b> (sport, matos, commentaire, lieu), <b>Corriger la trace</b>, <b>Personnaliser ce résumé</b>, <b>Exporter…</b>
+    (trace GPX, fichier d'origine, ou logs .jsonl à joindre à un retour sur l'appli), <b>Séparer</b>, <b>Supprimer</b>.</li>
 </ol>
 <p>Le <b>sport</b> d'une nouvelle séance vient du profil du radar (Foil → Wingfoil, Planche → Windsurf, Kite → Kitesurf) ou du fichier FIT ; la liste des sports, leurs
 couleurs (triés par ordre alphabétique, Parawing compris) les unités (nœuds, km/h ou m/s ; km ou milles nautiques) et la vitesse de déplacement se règlent dans <b>Plus → Réglages généraux</b>. Après une séance de plus de 3 minutes, le radar propose
@@ -376,7 +377,7 @@ de la revoir ; <b>Plus → Journaux de session</b> garde l'envoi des journaux po
 direction (d'où il vient), rafales. Par défaut c'est la <b>prévision AROME HD</b> de Météo-France (via Open-Meteo, au quart d'heure, au milieu de la trace ;
 sur une traversée, dont la trace s'éloigne de plus de 5 km de son milieu, le vent est pris le long de la trace, à la position du rider à chaque instant ;
 réseau nécessaire une fois) : vent moyen à 2–3 nd près, direction à une trentaine de degrés près. Pour des valeurs justes, touche la pastille puis
-<b>✎ Modifier le vent</b> (ou menu ⋮ → Vent) et saisis tes relevés (Holfuy, WindsUp, anémo perso…) : valeur unique ou heure par heure ; la pastille affiche alors
+<b>✎ Modifier le vent</b> (sans prévision, la pastille devient <b>Saisir le vent</b>) et saisis tes relevés (Holfuy, WindsUp, anémo perso…) : valeur unique ou heure par heure ; la pastille affiche alors
 <b>Saisi</b>. <b>Revenir à AROME</b> reprend la prévision.</p>
 <p>Le mode <b>Relevés</b> accepte autant de lignes que tu veux, chacune à son heure (<b>+ Ligne</b>, ✕ pour en retirer une), et se remplit
 sans recopier : sur la page de l'anémomètre (Holfuy, WindsUp…), sélectionne le tableau des relevés et copie-le, puis <b>📋 Coller des relevés</b> ;
@@ -397,7 +398,7 @@ des manœuvres ou dans Plus → Réglages généraux → Sports, où se choisiss
 <h3>Comprendre un chiffre</h3>
 <p>Dans le résumé, le détail d'une séance et la page des jibes et tacks, <b>touche un chiffre</b> : une bulle dit ce qu'il veut dire et comment il est calculé, avec tes réglages (seuils de vitesse). Touche n'importe où pour la fermer.</p>
 <h3>Personnaliser le résumé</h3>
-<p><b>⇅ Personnaliser ce résumé</b>, en bas du résumé d'une séance ou dans son menu ⋮ : glisse ☰ pour changer l'ordre des blocs, l'interrupteur les affiche ou les masque.
+<p><b>⇅ Personnaliser ce résumé</b>, dans le menu ⋮ du résumé d'une séance : glisse ☰ pour changer l'ordre des blocs, l'interrupteur les affiche ou les masque.
 Le réglage vaut pour toutes les séances. La météo (vent, rafales, température de l'air) est masquée au départ.</p>
 <h3>Séances Garmin (appli Android)</h3>
 <p>Plus → <b>Séances Garmin</b> récupère les séances de la montre depuis Garmin Connect, sans câble ni ordinateur, avec une clé personnelle créée sur le site de Garmin (un an au plus).
@@ -411,7 +412,7 @@ un résumé sans positions. Côté Garmin, le partage vers Health Connect s'acti
 cet essai sert à savoir ce qui est disponible.</p>
 <h3>Bilan des sauts</h3>
 <p>Si la séance contient des sauts (journal du téléphone avec « Sauts (essai) », appli montre Radar roches, ou sauts enregistrés nativement par une montre Garmin),
-le bouton <b>⤴</b> apparaît en haut de la fiche (aussi dans le menu ⋮). Le bilan montre :</p>
+le bouton <b>⤴</b> apparaît en haut du détail de la séance. Le bilan montre :</p>
 <ul>
   <li>le nombre de sauts (et par heure), le plus haut, le plus long vol, le plus loin, le temps total en l'air et la meilleure série (le plus de sauts en 10 minutes) ;</li>
   <li>les <b>trajectoires superposées</b> : chaque saut dessiné depuis le même point de décollage, le saut choisi en blanc, avec une silhouette de 1,80 m pour l'échelle. Touche une trajectoire pour la choisir ;</li>

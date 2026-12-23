@@ -41,7 +41,7 @@
 'use strict';
 const $ = id => document.getElementById(id), S = Seances, Q = new URLSearchParams(location.search), ID = Q.get('id'), MODE = Q.get('mode') === 'rogner' ? 'rogner' : 'vitesse';
 const fiche = 'seance.html?id=' + encodeURIComponent(ID);
-const quitter = () => { try { if (history.length > 1 && document.referrer && new URL(document.referrer).pathname.endsWith('/seance.html')) return history.back(); } catch {} location.replace(fiche); };
+const quitter = () => { try { if (history.length > 1 && document.referrer && new URL(document.referrer).pathname.match(/\/(seance|rejeu)\.html$/)) return history.back(); } catch {} location.replace(fiche); };
 $('retour').href = fiche; $('retour').onclick = e => { e.preventDefault(); quitter(); };
 const hms = t => new Date(t).toLocaleTimeString('fr-FR'), V = ms => { const v = S.vit(ms || 0); return `${v.n}<u>${v.u}</u>`; };
 const cel = (n, a, l) => `<div><b>${n}</b><s>${a && a !== n ? a : ''}</s><small>${l}</small></div>`;

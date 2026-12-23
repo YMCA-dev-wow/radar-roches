@@ -1,4 +1,4 @@
-// Feuille « Modifier la séance » (sport, matos, commentaire, lieu), commune au résumé (seance.html) et au détail (rejeu.html).
+// Feuille « Modifier la séance » (sport, matos, commentaire, lieu), ouverte depuis le résumé (seance.html).
 // ModifSeance.ouvrir(s, { focus: 'sport' | 'matos' | 'commentaire' | 'lieu', apres: s => … }) ; nécessite seances.js
 // (et regles_matos.js pour proposer les règles d'affectation qui correspondent à la séance).
 // Matos (Plus → Mon matos) : une entrée par catégorie du sport, aucune par défaut (pas de donnée plutôt qu'une fausse) ;

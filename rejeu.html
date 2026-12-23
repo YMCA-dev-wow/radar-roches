@@ -315,7 +315,6 @@
     <div class="legend"><span><i class="dot" style="background:#bf5af2"></i>montre</span><span><i class="dot" style="background:#5ac8fa"></i>veille</span><span><i class="dot" style="background:#ffd60a"></i>pré-alerte</span><span><i class="dot" style="background:var(--a1)"></i>bips</span><span><i class="dot" style="background:var(--a2)"></i>&lt; 10 m</span><span><i class="dot" style="background:var(--a3)"></i>contact</span><span><i class="dot" style="background:#fff"></i>saut</span><span>fond : <i class="dot" style="background:#6e6a66"></i>roche <i class="dot" style="background:#c2a46b"></i>sable, vase</span><span><i class="dot" style="background:#ff3b30"></i>eau mini</span></div>
   </div>
 </div></div>
-<input type="file" id="gpxFile" accept=".gpx,.fit,.jsonl,application/gpx+xml" hidden>
 <div id="busy" hidden></div>
 <div id="sautsPan" hidden>
   <div class="fTete"><h2>Sauts</h2><span class="sub" id="sautsSous"></span><button class="x" id="sautsX" title="Fermer">✕</button></div>
@@ -343,8 +342,6 @@
 <script src="vent.js"></script>
 <script src="manoeuvres.js"></script>
 <script src="aide.js"></script>
-<script src="regles_matos.js"></script>
-<script src="modif_seance.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -1291,11 +1288,6 @@ $('forceH').onchange = recalc;
 let manuelCourant = null;    // séance manuelle ({ t0, t1, trace, rep, dist }) : trace dessinée, ni roches ni vitesses max
 let seanceCourante = null;   // séance de Seances.liste() (titre, sport, commentaire), ou null (fichier ouvert directement)
 let contenusCourants = [];   // [{ contenu, nom, src }] pour l'export
-$('gpxFile').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { const src = await Seances.ajouterFichier(f); history.replaceState(null, '', 'rejeu.html?seance=' + encodeURIComponent(src)); await ouvrirSeance(src); }
-  catch (err) { alert('Trace illisible : ' + err.message); }
-};
 // contenus : [{ contenu (texte ou ArrayBuffer), nom, src }] mis bout à bout (séance regroupée)
 async function ouvrirContenus(contenus, nom) {
   togglePlay(false);
@@ -1334,7 +1326,7 @@ function afficherManuelSeul(nom) {
   const d = Seances.dist(M.dist || 0), v = M.dist && dur > 0 ? Seances.vit(M.dist / (dur / 1000)) : null;
   $('resume').style.gridTemplateColumns = 'repeat(3, 1fr)';
   $('resume').innerHTML = `<span><b>${Seances.duree(dur)}</b><small>durée</small></span><span><b>${M.dist ? d.n : '–'}</b><small>${d.u}</small></span><span><b>${v ? v.n : '–'}</b><small>${v ? v.u : ''} moy.</small></span>`;
-  $('info').textContent = 'Séance manuelle sans tracé · menu ⋮ → Modifier la séance manuelle pour dessiner le parcours';
+  $('info').textContent = 'Séance manuelle sans tracé · résumé → ⋮ → Modifier la séance manuelle pour dessiner le parcours';
 }
 $('vSupp').onchange = () => dernierGPX && ouvrirContenus(...dernierGPX);
 async function ouvrirSeance(id) {
@@ -1590,12 +1582,8 @@ document.querySelectorAll('.feuilleR').forEach(f => {
 });
 
 // =====================================================================
-// Menu ⋮ : modifier, exporter, bilan des sauts, réglages, séparer, supprimer, ouvrir un fichier
+// Menu ⋮ : corriger la trace, réglages du rejeu (modifier, exporter, séparer, supprimer : résumé, seance.html)
 // =====================================================================
-const nomFichier = ext => {
-  const d = pts.length ? new Date(pts[0].t) : new Date(), p = n => String(n).padStart(2, '0');
-  return `radar_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}h${p(d.getMinutes())}.${ext}`;
-};
 function menuAction(ic, titre, sous, f, cls = '') {
   const b = document.createElement('button'); if (cls) b.className = cls;
   b.innerHTML = `<span class="ic">${ic}</span><span><span></span><small></small></span>`;
@@ -1606,39 +1594,30 @@ function menuAction(ic, titre, sous, f, cls = '') {
 $('bMenu').onclick = () => {
   const l = $('menuListe'); l.innerHTML = '';
   const s = seanceCourante;
-  if (s) l.append(menuAction('✎', 'Modifier', 'sport, matos, commentaire, lieu', ouvrirModif));
-  if (s && manuelCourant) l.append(menuAction('✎', 'Modifier la séance manuelle', 'heures, parcours dessiné, distance', () => { location.href = 'manuelle.html?seance=' + encodeURIComponent(s.id); }));
-  if (pts.length && !manuelCourant) l.append(menuAction('⇩', 'Exporter la trace (GPX)', 'pour Strava, Garmin Connect, Suunto…', () => Seances.exporter(nomFichier('gpx'), Traces.gpx(pts, $('titre').textContent), 'application/gpx+xml').catch(e => alert(e.message))));
-  const journaux = contenusCourants.filter(c => typeof c.contenu === 'string' && c.src && !c.src.startsWith('ex:') && /^\s*\{/.test(c.contenu) && !/^\s*\{\s*"manuel"/.test(c.contenu));
-  if (journaux.length) l.append(menuAction('⇩', 'Logs pour débug (.jsonl)', 'à envoyer avec tes retours sur l’appli : positions, sons, sauts, état du téléphone', () => Seances.exporter(nomFichier('jsonl'), journaux.map(c => c.contenu).join('\n'), 'application/octet-stream').catch(e => alert(e.message))));
-  const fichiers = contenusCourants.filter(c => c.src && c.src.startsWith('f:') && !/^\s*\{/.test(typeof c.contenu === 'string' ? c.contenu : ''));
-  for (const c of fichiers) l.append(menuAction('⇩', "Exporter le fichier d'origine", c.nom, () => Seances.exporter(c.nom, c.contenu).catch(e => alert(e.message))));
-  if (sauts.length) l.append(menuAction('⤴', 'Bilan des sauts', `${sauts.length} saut${sauts.length > 1 ? 's' : ''}`, () => ouvrirSauts()));
-  if (pts.length) l.append(menuAction('🌬', 'Vent', ventCourant ? (ventCourant.source === 'saisi' ? 'valeurs saisies : modifier' : 'prévision AROME : détail, saisir des relevés') : 'saisir des relevés (prévision indisponible)', () => ventCourant ? ouvrirVent() : ouvrirVentModif()));
+  if (s && pts.length && !manuelCourant) {
+    const corrige = mode => () => { location.href = 'corriger.html?id=' + encodeURIComponent(s.id) + '&mode=' + mode; };
+    l.append(menuAction('⚡', 'Corriger une vitesse', 'retirer une pointe fausse du GPS', corrige('vitesse')), menuAction('✂', 'Rogner la séance', "retirer le trajet en voiture, l'attente à terre…", corrige('rogner')));
+  }
   l.append(menuAction('⚙', 'Réglages du rejeu', 'marée, eau minimale, angles, sons, montre', () => { $('fReglages').hidden = false; }));
-  l.append(menuAction('📂', 'Ouvrir un fichier', 'FIT, GPX ou journal : ajouté aux séances', () => $('gpxFile').click()));
-  if (s && s.groupe) l.append(menuAction('⇹', 'Séparer', `${s.sources.length} enregistrements regroupés`, async () => { Seances.separer(s.id); location.href = 'seances.html'; }));
-  if (s) l.append(menuAction('🗑', 'Supprimer la séance', 'définitif : journal ou fichier effacé', async () => {
-    if (!confirm('Supprimer cette séance ? Le journal est effacé du téléphone (ou le fichier importé de l’appli). C’est définitif.')) return;
-    await Seances.supprimer(s); location.href = 'seances.html';
-  }, 'danger'));
   $('fMenu').hidden = false;
 };
-// Modifier : sport, matos, commentaire, lieu (feuille commune avec le résumé, modif_seance.js)
-const ouvrirModif = () => { if (seanceCourante) ModifSeance.ouvrir(seanceCourante, { apres: () => majTitre() }); };
+// corrections faites dans corriger.html : tout est relu au retour
+const CHARGE = Date.now();
+addEventListener('pageshow', e => { if (e.persisted && +sessionStorage.getItem('seances.corrige') > CHARGE) location.reload(); });
 // =====================================================================
 // Vent : prévision AROME HD (vent.js) ou valeurs saisies ; pastille, allures, VMG
 // =====================================================================
 Aide.sport = () => seanceCourante && seanceCourante.sport;   // bulles d'explication des chiffres (aide.js)
-let idVent = null, ventCourant = null, analyseVent = null, analyseCle = '', analyseCache = null, manVent = null;
+let idVent = null, ventCherche = false, ventCourant = null, analyseVent = null, analyseCle = '', analyseCache = null, manVent = null;
 const fmtVit = v => { const x = Seances.vit(v); return `${x.n} ${x.u}`; };
 async function chargerVent() {
   idVent = seanceCourante ? seanceCourante.id : (contenusCourants.length === 1 ? contenusCourants[0].src : null);
-  ventCourant = idVent ? Vent.courant(idVent) : null; majVent();
+  ventCourant = idVent ? Vent.courant(idVent) : null; ventCherche = true; majVent();
   if (!idVent || !pts.length) return;
   // au spot : milieu de la trace ; traversée : repères le long de la trace (vent à la position du rider) — vent.js
   try { await Vent.arome(idVent, pts.map(p => ({ lat: p.lat, lon: p.lon, t: p.t })), pts[0].t, pts[pts.length - 1].t); ventCourant = Vent.courant(idVent); majVent(); }
-  catch (e) { if (!ventCourant) $('ventP').hidden = true; }
+  catch (e) { /* hors réseau ou séance trop ancienne : pastille « Saisir le vent » */ }
+  ventCherche = false; majPastilleVent();
 }
 // après chaque changement de vent : allures de chaque point, pastille, trace, résumé
 function majVent() {
@@ -1653,7 +1632,8 @@ const roseSVG = (deg, taille = 38) => `<svg viewBox="0 0 38 38" width="${taille}
   <g transform="rotate(${deg} 19 19)"><line x1="19" y1="8" x2="19" y2="30" stroke="#5ee6d6" stroke-width="2.4"/><path d="M19 31 L14 23 L24 23Z" fill="#5ee6d6"/></g></svg>`; // flèche : où va le vent
 function majPastilleVent() {
   const el = $('ventP');
-  if (!ventCourant || !pts.length) { el.hidden = true; return; }
+  if (!pts.length || !idVent || (!ventCourant && ventCherche)) { el.hidden = true; return; }
+  if (!ventCourant) { el.hidden = false; el.innerHTML = '<span style="padding:5px 0 5px 6px">🌬 Saisir le vent</span>'; return; }
   const w = Vent.a(ventCourant, cur);
   el.hidden = false;
   el.innerHTML = roseSVG(w.dir) + `<div><b>${fmtVit(w.v)}</b><small>${Vent.cardinal(w.dir)} ${Math.round(w.dir)}° <span class="srcV${ventCourant.source === 'saisi' ? ' saisi' : ''}">${ventCourant.source === 'saisi' ? 'Saisi' : 'AROME'}</span></small>` +
@@ -1872,7 +1852,7 @@ majLegendeC();
   else if (APPLI && nj) await ouvrirSeance('j:' + nj);           // Plus → Journaux de session → Rejouer
   else if (APPLI && njs) await rejouerJournaux(njs.split(',').filter(Boolean));
   else if (q.get('exemple')) await ouvrirExemple(q.get('exemple'), false);
-  else { $('sousTitre').textContent = 'Choisis une séance dans l’onglet Séances, ou ouvre un fichier (menu ⋮).'; }
+  else { $('sousTitre').textContent = 'Choisis une séance dans l’onglet Séances.'; }
 })();
 
 </script>
