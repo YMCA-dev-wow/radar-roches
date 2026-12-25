@@ -5,9 +5,25 @@ const Traces = (() => {
   const EPOCH = 631065600000, SEMI = 180 / 2 ** 31;
   const distM = (a, b) => Math.hypot((b.lon - a.lon) * 111320 * Math.cos(a.lat * Math.PI / 180), (b.lat - a.lat) * 110540);
 
+  // Aller-retour impossible du GPS : 1 à 3 points à plus de 50 m, atteints ET quittés à plus de 30 m/s (58 nd), entre deux points
+  // reliés à une vitesse normale. Retirés de la trace (01/11/2026 : un point à 400 m entre deux trous de 5 s, max sur 100 m de 55 nd).
+  function sansBonds(out) {
+    const vit = (a, b) => distM(a, b) / Math.max(0.5, (b.t - a.t) / 1000), r = [];
+    for (let i = 0; i < out.length; i++) {
+      const p = r[r.length - 1];
+      if (p && distM(p, out[i]) > 50 && vit(p, out[i]) > 30) {
+        let k = 0; for (let j = 1; j <= 3 && i + j < out.length; j++) if (distM(out[i + j - 1], out[i + j]) > 50 && vit(out[i + j - 1], out[i + j]) > 30 && vit(p, out[i + j]) < 20) { k = j; break; }
+        if (k) { i += k - 1; continue; }
+      }
+      r.push(out[i]);
+    }
+    return r.length < out.length ? r : out;
+  }
+
   // Vitesse (mesurée par la montre si disponible) et cap sur une fenêtre de ±2 s (lisse le bruit GPS)
   function completer(out) {
     out = out.filter((p, i, a) => isFinite(p.t) && (i === 0 || p.t > a[i - 1].t));
+    out = sansBonds(out);
     for (let i = 0; i < out.length; i++) {
       let a = i, b = i;
       while (a > 0 && out[i].t - out[a - 1].t <= 2000) a--;
@@ -367,15 +383,24 @@ const Traces = (() => {
     for (let i = 1; i < n - 1; i++) { const a = [pts[i - 1].v, pts[i].v, pts[i + 1].v].sort((x, y) => x - y)[1], dt = (pts[i + 1].t - pts[i].t) / 1000, vc = dt > 0 ? (cum[i + 1] - cum[i]) / dt : 0; if (a < 30 && a <= vc * 1.5 + 3 && a > vInst && net(i - 1, i + 1)) vInst = a; }
     const surDuree = s => { let m = 0; for (let i = 0, j = 0; i < n; i++) { while (j < n && pts[j].t - pts[i].t < s * 1000) j++; if (j >= n) break; const dt = (pts[j].t - pts[i].t) / 1000; if (dt <= s * 2 && (cum[j] - cum[i]) / dt > m && net(i, j)) { m = (cum[j] - cum[i]) / dt; t2s = [pts[i].t, pts[j].t]; } } return m; };
     const surDist = D => { let m = 0; for (let i = 0, j = 0; i < n; i++) { while (j < n && cum[j] - cum[i] < D) j++; if (j >= n) break; const dt = (pts[j].t - pts[i].t) / 1000; if (dt > 0 && (cum[j] - cum[i]) / dt > m && net(i, j)) m = (cum[j] - cum[i]) / dt; } return m; };
-    const duree = pts[n - 1].t - pts[0].t;
+    const duree = pts[n - 1].t - pts[0].t, v2s = surDuree(2);
+    // un max sur une distance ne peut pas dépasser le max sur 2 s, qui ignore les trous du GPS (vrai si la trace a au moins un point toutes les 2 s)
+    const ecarts = pts.slice(1).map((p, i) => p.t - pts[i].t).sort((x, y) => x - y), dense = ecarts[ecarts.length >> 1] <= 2000;
+    const borne = v => dense && v2s > 0 ? Math.min(v, v2s) : v;
+    // temps (ms) à au moins 2, 2,5 … 10 nd : le seuil « en déplacement » est réglable, la part se lit sans relire la trace
+    const hist = new Array(17).fill(0);
+    for (let i = 1; i < n; i++) {
+      const dt = (pts[i].t - pts[i - 1].t) / 1000, v = dt > 0 && dt <= 10 ? (cum[i] - cum[i - 1]) / dt : 0;
+      for (let k = 0; k < 17 && v >= (2 + k / 2) / 1.94384; k++) hist[k] += dt * 1000;
+    }
     let tDepl = 0, dDepl = 0; const tMer = Math.max(0, duree - tTerre);
     if (seuil > 0) for (let i = 1; i < n; i++) {
       const dt = (pts[i].t - pts[i - 1].t) / 1000, dd = cum[i] - cum[i - 1];
       if (dt > 0 && dt <= 10 && dd / dt >= seuil) { tDepl += dt * 1000; dDepl += dd; }
     }
     return { t0: pts[0].t, t1: pts[n - 1].t, duree, dist: cum[n - 1], tTerre, tMer, vmoy: tMer > 0 ? cum[n - 1] / (tMer / 1000) : 0,
-      vInst, v2s: surDuree(2), v100: surDist(100), v250: surDist(250), v500: surDist(500), v1852: surDist(1852), t2s,
-      seuil: seuil || 0, tDepl, dDepl, vDepl: tDepl > 0 ? dDepl / (tDepl / 1000) : 0 };
+      vInst, v2s, v100: borne(surDist(100)), v250: borne(surDist(250)), v500: borne(surDist(500)), v1852: borne(surDist(1852)), t2s,
+      seuil: seuil || 0, hist, tDepl, dDepl, vDepl: tDepl > 0 ? dDepl / (tDepl / 1000) : 0 };
   }
 
   // Trace allégée pour les vignettes et la carte des séances : un point tous les « pas » mètres (au plus ~n points)

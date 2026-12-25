@@ -65,6 +65,7 @@ const Aide = (() => {
     [/^vmg moyenne/i, () => ({ t: 'VMG moyenne au près', q: 'VMG : la vitesse à laquelle tu gagnes vraiment contre le vent. Naviguer vite mais loin du vent, ou lentement mais très près, donne une VMG faible.', c: 'Vitesse × cosinus de l’angle au vent, en moyenne sur tout le temps passé au près (moins de 70° du vent), à plus de ' + V(2.5) + '.', r: 1, n: SOURCE })],
     [/^vmg pr[èe]s$/i, () => VMG('pres')],
     [/^cap \d+°/i, x => VMG(/portant/i.test(x.ligne) ? 'portant' : 'pres')],
+    [/^meilleur angle/i, () => ({ t: 'Meilleur angle au près', q: 'L’angle au vent le plus serré que tu as tenu 30 s. Plus il est petit, mieux tu remontes.', c: '30 s en ligne droite, à plus de ' + V(2.5) + '. Avec les deux amures : moyenne des deux, donc une direction du vent fausse ne change presque rien. Avec une seule amure (≈), il dépend de la direction du vent.', r: 1, n: SOURCE })],
     [/^angle au vent/i, () => ({ t: 'Angle au vent au près', q: 'L’angle moyen entre ta route et le vent quand tu remontes. Plus il est petit, plus tu montes près du vent.', c: 'Moyenne du temps passé à moins de 70° du vent, sur cette amure, à plus de ' + V(2.5) + ' ; il faut au moins 20 s. Un gros écart entre les deux amures vient souvent d’une direction du vent fausse.', r: 1, n: SOURCE })],
     [/^(pr[èe]s|travers|portant) \d+ %$/i, () => ({ t: 'Allures', q: 'Part du temps passé à chaque allure, selon l’angle entre ta route et le vent.', c: ALLURES + ' Seul compte le temps à plus de ' + V(2.5) + '.', r: 1, n: SOURCE })],
   ];

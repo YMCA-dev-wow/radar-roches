@@ -182,6 +182,32 @@ const Vent = (() => {
       angBabord: angP.babord[1] > 20 ? angP.babord[0] / angP.babord[1] : null,
       allures: tot ? temps.map(x => x / tot) : [0, 0, 0], twa, rel };
   }
+  // Meilleur angle au près : l'angle au vent le plus serré tenu 30 s en ligne droite (cap à moins de 20° de la moyenne), en mouvement.
+  // Avec les deux amures : moyenne des deux = moitié de l'écart entre les deux bords ; une erreur sur la direction du vent s'annule.
+  // Une seule amure : l'angle dépend de la direction prévue (approx). → { angle, approx, babord: {twa, t}, tribord } ou null
+  function anglePres(pts, W) {
+    const n = pts.length, R = { babord: null, tribord: null }; if (n < 10 || !W) return null;
+    const ec = (x, y) => Math.abs(((x - y + 540) % 360) - 180), bon = p => p.v >= MOUV && !p.terre;
+    for (let i = 0, j = 0; i < n; i++) {
+      if (j < i) j = i;
+      while (j + 1 < n && pts[j].t - pts[i].t < 30000 && pts[j + 1].t - pts[i].t <= 33000) j++;
+      if (pts[j].t - pts[i].t < 29000 || !bon(pts[i])) continue;
+      let x = 0, y = 0, ok = true;
+      for (let k = i; k < j; k++) {
+        const e = pts[k + 1].t - pts[k].t; if (!bon(pts[k]) || e > 5000) { ok = false; i = k; break; }   // aucune fenêtre contenant k ne convient
+        const c = rad(pts[k].cap), m = pts[k].v * e / 1000; x += m * Math.sin(c); y += m * Math.cos(c);
+      }
+      if (!ok) continue;
+      const cap = (Math.atan2(x, y) * 180 / Math.PI + 360) % 360;
+      for (let k = i; k <= j; k++) if (ec(pts[k].cap, cap) > 20) { ok = false; break; }
+      if (!ok) continue;
+      const r = ((a(W, (pts[i].t + pts[j].t) / 2).dir - cap + 540) % 360) - 180, am = r > 0 ? 'tribord' : 'babord', twa = Math.abs(r);
+      if (twa < 90 && (!R[am] || twa < R[am].twa)) R[am] = { twa, t: pts[i].t };
+    }
+    if (!R.babord && !R.tribord) return null;
+    const deux = !!(R.babord && R.tribord);
+    return { angle: deux ? (R.babord.twa + R.tribord.twa) / 2 : (R.babord || R.tribord).twa, approx: !deux, ...R };
+  }
   // ---------- relevés collés (page Holfuy, WindsUp…) ou fichier CSV ----------
   // Le texte est découpé en mots ; seuls comptent les relevés rattachés à une heure (14:15, 14h15), le reste (menus, titres,
   // publicités, code de page) est ignoré. Les relevés retenus ont tous la même forme (mêmes valeurs dans le même ordre),
@@ -346,5 +372,5 @@ const Vent = (() => {
     }
     return res;
   }
-  return { lire, cardinal, lireDir, arome, courant, saisir, revenirArome, a, resume, analyse, allure, NOMS, lireReleves, UNITES };
+  return { lire, cardinal, lireDir, arome, courant, saisir, revenirArome, a, resume, analyse, anglePres, allure, NOMS, lireReleves, UNITES };
 })();

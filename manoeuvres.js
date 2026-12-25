@@ -67,14 +67,17 @@ const Manoeuvres = (() => {
   // manœuvres d'une séance, gardées en cache tant que les fichiers et le vent ne changent pas.
   // P : trace déjà lue (facultatif). null : sport sans vent, séance manuelle ou vent inconnu.
   const empreinte = W => { let h = 0; const t = JSON.stringify([W.source, W.pts, W.tr ? W.tr.locs : 0]); for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return h; };
-  async function deSeance(s, P) {
+  async function deSeance(s, P) { const c = await complet(s, P, { angle: false }); return c && c.l; }
+  // { l : manœuvres, ang : Vent.anglePres } ; angle: false : pas de relecture de la trace pour le seul angle ; reseau: false : vent déjà connu seulement
+  async function complet(s, P, { angle = true, reseau = true } = {}) {
     const S = Seances; if (!s || s.manuel || !S.aVent(s.sport)) return null;
     const lire = async () => { if (P) return P; const R = []; for (const x of s.sources) R.push(S.corriger(x, Traces.lire(await S.contenu(x), await S.nomSource(x)))); return P = Traces.fusionner(R).pts; };
     let W = Vent.courant(s.id);
+    if (!W && !reseau) return null;
     if (!W) { const p = await lire(); if (p.length < 30) return null; try { await Vent.arome(s.id, p.map(q => ({ lat: q.lat, lon: q.lon, t: q.t })), p[0].t, p[p.length - 1].t); } catch { return null; } W = Vent.courant(s.id); if (!W) return null; }
     const k = 'man:' + s.id, cle = [VERSION, s.sources.join('|'), s.t0, s.t1, Math.round(s.dist), empreinte(W)].join(';');
-    const c = await S.cacheLire(k); if (c && c.cle === cle) return c.l;
-    const Q = await lire(), sec = t => Q.some(p => p.terre && Math.abs(p.t - t) < 5000), l = detecter(Q, W).filter(m => !sec(m.t)); await S.cacheEcrire(k, { cle, l }); return l;
+    const c = await S.cacheLire(k); if (c && c.cle === cle && (!angle || c.ang !== undefined)) return c;
+    const Q = await lire(), sec = t => Q.some(p => p.terre && Math.abs(p.t - t) < 5000), l = detecter(Q, W).filter(m => !sec(m.t)); const r = { cle, l, ang: Vent.anglePres(Q, W) }; await S.cacheEcrire(k, r); return r;
   }
   // l : manœuvres, seuil (m/s) → jibes, tacks { l, n, ok, garde (vitesse mini moyenne des réussis) }, droits (chutes en ligne droite)
   function bilan(l, seuil) {
@@ -89,5 +92,5 @@ const Manoeuvres = (() => {
     return `<svg style="display:block;width:100%;height:52px;margin:8px 0 4px" viewBox="0 0 300 52" preserveAspectRatio="none">${l.map((m, i) => `<rect x="${(i * w + w * .12).toFixed(1)}" width="${(w * .76).toFixed(1)}" y="${Math.min(47, y(m.vmin)).toFixed(1)}" height="${Math.max(3, 50 - y(m.vmin)).toFixed(1)}" fill="${m.vmin >= seuil ? 'var(--ac, #5ee6d6)' : 'var(--warn, #ff9f0a)'}"/>`).join('')}<line x1="0" x2="300" y1="${s}" y2="${s}" stroke="var(--mu, #7fa7ae)" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/></svg>`;
   }
 
-  return { VERSION, detecter, deSeance, bilan, barres };
+  return { VERSION, detecter, deSeance, complet, bilan, barres };
 })();

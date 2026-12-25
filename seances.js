@@ -8,7 +8,7 @@ const Seances = (() => {
   const APPLI_S = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   let nj = null;
   const NJ = () => nj || (nj = (typeof Natif !== 'undefined' && Natif && Natif.journal) || window.Capacitor.registerPlugin('Journal'));
-  const VERSION_RESUME = 7; // à augmenter quand le calcul des chiffres change (résumés recalculés)
+  const VERSION_RESUME = 8; // à augmenter quand le calcul des chiffres change (résumés recalculés)
 
   // ---------- préférences et réglages (localStorage) ----------
   const lireLS = (k, d) => { try { const v = localStorage.getItem('radar.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
@@ -491,13 +491,14 @@ const Seances = (() => {
     const sportDe = x => x.r.type === 'journal' && x.r.sportAuto || x.sT || x.r.sportAuto || null;
     const s = { id, t0Brut: Math.min(...R.map(r => r.t0Brut || r.t0)), sources: membres.map(x => x.src), groupe: membres.length > 1, t0: R[0].t0, t1: R[R.length - 1].t1, duree: sm('duree'), dist: sm('dist'),
       vInst: mx('vInst'), v2s: mx('v2s'), v100: mx('v100'), v250: mx('v250'), v500: mx('v500'), v1852: mx('v1852'), nSauts: sm('nSauts'), hMax: mx('hMax'), tTerre: sm('tTerre'),
+      hist: R.some(r => r.hist) ? Array.from({ length: 17 }, (_, k) => R.reduce((a, r) => a + (r.hist ? r.hist[k] : 0), 0)) : null,
       marches: e.sansMarche ? [] : marchesDe(membres.map(x => x.src)), sansMarche: !!e.sansMarche, trie: membres.some(x => (terreDe(x.src) || {}).l),
       trace: R.flatMap(r => r.trace || []), traces: R.map(r => r.trace || []), type: R[0].type, profil: R[0].profil, manuel: R.every(r => r.manuel),
       sport: e.sport !== undefined ? e.sport : sportDe(membres[0]) || sportDuNom(R[0].sportNom), sportNom: R[0].sportAuto ? '' : R[0].sportNom || '', commentaire: e.commentaire || R.map(r => r.description).filter(Boolean).join(' / '), lieu: e.lieu || R[0].lieu || '',
       // nom saisi : seulement s'il diffère du port proposé avant le 16/12/2026 (la fiche Modifier enregistrait le nom affiché)
       lieuSaisi: e.lieu && e.lieu !== R[0].lieu ? e.lieu : null, lieuAuto: R[0].lieu || '', matos: e.matos || null };
     if (f) {
-      for (const k of ['t0', 't1', 'duree', 'dist', 'vInst', 'v2s', 'v100', 'v250', 'v500', 'v1852', 'nSauts', 'hMax', 'trace']) s[k] = f[k];
+      for (const k of ['t0', 't1', 'duree', 'dist', 'vInst', 'v2s', 'v100', 'v250', 'v500', 'v1852', 'nSauts', 'hMax', 'trace', 'hist']) s[k] = f[k];
       s.tTerre = f.tTerre || 0;
       s.traces = [f.trace]; s.fusion = { principales: f.principales, couvert: f.couvert, sautsPrinc: f.sautsPrinc };
       if (e.sport === undefined) s.sport = membres.map(sportDe).find(Boolean) || R.map(r => sportDuNom(r.sportNom)).find(Boolean) || null;
@@ -572,11 +573,16 @@ const Seances = (() => {
   const cacheLire = k => idbGet('resumes', k).catch(() => null);
   const cacheEcrire = (k, v) => idbPut('resumes', k, v).catch(() => {});
 
+  // part du temps en mer passée en déplacement (0 à 1), vitesse moyenne en mer (m/s) ; null si inconnu
+  const tMerDe = s => Math.max(1, s.duree - (s.tTerre || 0));
+  const partDepl = s => s.manuel || !s.hist ? null : Math.min(1, s.hist[Math.round((seuilNd() - 2) * 2)] / tMerDe(s));
+  const vMoy = s => s.dist > 0 && s.duree > 0 ? s.dist / (tMerDe(s) / 1000) : null;
+
   // titre lisible d'une séance
   const titre = s => (sport(s.sport) || {}).nom || 'Séance';
   const couleur = s => (sport(s.sport) || {}).c || '#8a9aa0';
 
-  return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, vit, dist, duree, fr, sports, setSports, sport, aVent, seuilMan, setSeuilManNd, bornerSeuilMan, proposerVent, SPORTS_DEFAUT, PALETTE,
+  return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, partDepl, vMoy, vit, dist, duree, fr, sports, setSports, sport, aVent, seuilMan, setSeuilManNd, bornerSeuilMan, proposerVent, SPORTS_DEFAUT, PALETTE,
     nid, quiver, setQuiver, categories, pourSport, coutMatos, fusionnerMatos, matosDe, matosTexte,
     terreDe, sigTerre, terreAFaire, setTerre, marchesDe, corriger, corrDe, setCorr, vSaisie, liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, importer, dezipper, blocsResume, setBlocsResume, compte, bilanDe, retenirSport, sportDuTitre, sources, titrer, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
 })();

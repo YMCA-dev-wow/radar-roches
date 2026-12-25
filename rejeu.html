@@ -1667,8 +1667,10 @@ function remplirVent() {
   const lig = (x, nom) => C2(`${x.ok}<u>/ ${x.n}</u>`, nom + ' réussis') + (x.ok ? C2(V(x.garde), 'gardés en moyenne, ' + nom) : '') + cote(x, nom);
   $('vMan').innerHTML = !BM ? '' : `<h2 style="display:flex;align-items:center">Jibes et tacks${seanceCourante && manVent.length ? `<a href="manoeuvres.html?seance=${encodeURIComponent(seanceCourante.id)}" style="margin-left:auto;text-transform:none;letter-spacing:0;font-size:13px;font-weight:400;color:#5ee6d6">Voir la liste ›</a>` : ''}</h2>` +
     (BM.jibe.n || BM.tack.n || BM.droits.length ? `<div class="grilleR">${lig(BM.jibe, 'jibes')}${lig(BM.tack, 'tacks')}${BM.droits.length ? C2(BM.droits.length, BM.droits.length > 1 ? 'chutes non comptées' : 'chute non comptée') : ''}</div>${Manoeuvres.barres(manVent.filter(m => m.t >= a && m.t <= b), sM)}<div class="sub">Réussi : jamais sous ${fmtVit(sM).replace(',0', '')}.</div>` : '<div class="sub">Aucune manœuvre sur cette portion.</div>');
+  const P30 = Vent.anglePres(pts.filter(p => p.t >= a && p.t <= b), ventCourant);
   $('vVmg').innerHTML = [[A.vmgPres ? V(A.vmgPres) : '–', 'VMG moyenne au près'],
-    [ang(A.angTribord), 'angle au vent au près, tribord amures'], [ang(A.angBabord), 'angle au vent au près, bâbord amures']]
+    [ang(A.angTribord), 'angle au vent au près, tribord amures'], [ang(A.angBabord), 'angle au vent au près, bâbord amures'],
+    ...(P30 ? [[(P30.approx ? '≈ ' : '') + ang(P30.angle), 'meilleur angle au près, tenu 30 s'], [ang(P30.tribord && P30.tribord.twa), 'meilleur angle, tribord amures'], [ang(P30.babord && P30.babord.twa), 'meilleur angle, bâbord amures']] : [])]
     .map(([x, l]) => `<div><b>${x}</b><small>${l}</small></div>`).join('');
   const capC = c => c ? `<div><b>${V(c.vmg)}</b><small>cap ${Math.round(c.cap) % 360}° ${Vent.cardinal(c.cap)}<br>${Math.round(c.twa)}° du vent · ${heure(c.t).slice(0, 5)}</small></div>` : '<div><b>–</b></div>', K = A.caps || { pres: {}, portant: {} };
   $('vCaps').innerHTML = '<span></span><small>bâbord amures</small><small>tribord amures</small><span>Près</span>' + capC(K.pres.babord) + capC(K.pres.tribord) + '<span>Portant</span>' + capC(K.portant.babord) + capC(K.portant.tribord);

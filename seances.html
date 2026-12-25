@@ -34,7 +34,15 @@
   .barreSel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; background: var(--p1); border-top: 1px solid var(--ln2); padding: 10px 12px 14px; display: flex; gap: 8px; }
   html.appli .barreSel { bottom: 62px; }
   .barreSel button { flex: 1; justify-content: center; }
+  .barreSel button { font-size: 13px; padding: 10px 4px; white-space: nowrap; } #bComp { flex: 1.25; }
   .filtreListe { margin-bottom: 8px; }
+  .ligneTri { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: flex-start; }
+  .ligneTri details.filtres { margin: 0; flex: 1 1 auto; } .ligneTri details[open] { flex-basis: 100%; }
+  .btnTri { flex: 1 1 auto; background: var(--p1); padding: 8px 11px; font-size: 13px; min-height: 38px; } .btnTri.f { flex: none; } .btnTri.on { border-color: var(--ac); color: var(--ac); }
+  .carteS .rg { width: 20px; flex: none; text-align: center; color: var(--mu); font-size: 13px; }
+  .carteS .valT { text-align: right; flex: none; font-variant-numeric: tabular-nums; } .carteS .valT b { font-size: 20px; color: var(--ac); line-height: 1.15; } .carteS .valT u { text-decoration: none; font-size: 11px; color: var(--mu); font-weight: 400; margin-left: 2px; }
+  .carteS .valT small { display: block; font-size: 11px; color: var(--mu); } .carteS.triee .c { margin-bottom: 0; }
+  .feuilleT .in b.tt { font-size: 16px; } .feuilleT .chipsSport { margin: 0; } .feuilleT .chipsSport button { padding: 8px 12px; font-size: 13px; }
   .sel { display: inline-flex; background: var(--p1); border: 1px solid var(--ln); border-radius: 10px; padding: 2px; }
   .sel button { border: 0; background: none; padding: 5px 11px; font-size: 13px; color: var(--mu); border-radius: 8px; }
   .sel button.on { background: var(--p2); color: var(--ac); }
@@ -140,6 +148,7 @@
     <div id="garminZ"></div>
     <!-- pas de « accept » : Android ne connaît pas .fit et grisait ces fichiers dès qu'un type connu (.zip) était demandé ; tri fait par S.importer -->
     <input type="file" id="fichier" multiple hidden>
+    <div class="ligneTri"><button class="btnTri f" id="lFiltres">Filtres</button><button class="btnTri" data-tri></button></div>
     <div class="filtreListe" id="filtreListe" hidden></div>
     <div class="filtreListe" id="fmListe" hidden></div>
     <div id="liste"></div>
@@ -170,7 +179,7 @@
 
   <section id="vRecap" hidden>
     <div id="anBan"></div>
-    <details class="filtres" id="rFiltres"><summary id="rResume">Filtres</summary>
+    <div class="ligneTri"><details class="filtres" id="rFiltres"><summary id="rResume">Filtres</summary>
       <div class="chipsSport" id="rSports"></div>
       <div class="grilleF">
         <span>Dates</span><input type="date" id="rDu"><input type="date" id="rAu">
@@ -182,7 +191,8 @@
       <label class="sansM"><input type="checkbox" id="rSansM"> Séances sans aucun matos</label>
       <label class="sansM"><input type="checkbox" id="rIncomp"> Matos incomplet (une catégorie du sport au moins sans entrée)</label>
       <button id="rRaz" style="margin-top:8px;padding:6px 10px;font-size:13px">Réinitialiser</button>
-    </details>
+    </details><button class="btnTri" data-tri></button></div>
+    <div id="rClasse"></div>
     <div class="sel" id="rGroupe"><button data-v="seance">Séance</button><button data-v="semaine">Semaine</button><button data-v="mois">Mois</button><button data-v="annee">Année</button></div>
     <div id="rRec"></div>
     <div id="rMar"></div>
@@ -193,13 +203,14 @@
 </div>
 <div class="voileJ" id="voileJ" hidden></div>
 <div class="voletJ" id="voletJ" hidden><div class="poigneeJ"></div><div class="groupe" id="voletT"></div><div id="voletL"></div></div>
-<div class="barreSel" id="barreSel" hidden><button id="bRegr">Regrouper</button><button id="bSupp" class="danger">Supprimer</button><button id="bAnnul">Annuler</button></div>
+<div class="barreSel" id="barreSel" hidden><button id="bComp" class="prim">Comparer</button><button id="bRegr">Regrouper</button><button id="bSupp" class="danger">Supprimer</button><button id="bAnnul">Annuler</button></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="traces.js"></script>
 <script src="seances.js"></script>
 <script src="vent.js"></script>
 <script src="manoeuvres.js"></script>
+<script src="criteres.js"></script>
 <script src="garmin.js"></script>
 <script src="fonds.js"></script>
 <script src="annee.js"></script>
@@ -249,16 +260,20 @@ function vignette(s, taille = 76) {
   const d = (s.traces || [pts]).map(tr => tr.map((p, i) => (i ? 'L' : 'M') + X(p) + ' ' + Y(p)).join('')).join('');
   return `<svg class="vign" data-vign="${String(s.id).replace(/"/g, '&quot;')}" data-t="${taille}" style="width:${taille}px;height:${taille}px" viewBox="0 0 76 76">${dc ? `<path d="${dc}" fill="none" stroke="#7fa6b0" stroke-width="1" stroke-linejoin="round"/>` : ''}<path d="${d}" fill="none" stroke="var(--ac)" stroke-width="2" stroke-linejoin="round"/></svg>`;
 }
-function carteSeance(s, petite = false) {
+function carteSeance(s, petite = false, rang = 0) {
   const el = document.createElement('div'); el.className = 'carteS';
   const d = new Date(s.t0), v = S.vit(s.manuel ? (s.duree > 0 ? s.dist / (s.duree / 1000) : 0) : s.v2s), di = S.dist(s.dist);
   const quand = d.toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' · ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const c = [s.commentaire, s.lieu].filter(Boolean).join(' · ');
-  el.innerHTML = (selMode ? `<input type="checkbox" ${choisies.has(s.id) ? 'checked' : ''}>` : '') + vignette(s, petite ? 52 : 76) +
+  // liste triée : rang, séance et valeur du critère
+  if (rang) {
+    const cr = Criteres.de(tri.k); el.classList.add('triee');
+    el.innerHTML = (selMode ? `<input type="checkbox" ${choisies.has(s.id) ? 'checked' : ''}>` : `<span class="rg">${rang}</span>`) + `<div class="info"><div class="t"><span class="nomS"></span></div><div class="c"></div></div><div class="valT"><b>${Criteres.html(cr, s, manS.get(s.id))}</b><small>${cr.sous}</small></div>`;
+  } else el.innerHTML = (selMode ? `<input type="checkbox" ${choisies.has(s.id) ? 'checked' : ''}>` : '') + vignette(s, petite ? 52 : 76) +
     `<div class="info"><div class="t"><span class="nomS"></span><small>${quand}</small></div><div class="c"></div>
      <div class="chiffres"><span><b>${S.duree(s.duree)}</b><small>durée</small></span><span><b>${di.n}</b><small>${di.u}</small></span><span><b>${s.manuel && !s.dist ? '–' : v.n}</b><small>${v.u} ${s.manuel ? 'moy.' : 'max'}</small></span>${s.manuel ? '<span class="tagM">manuelle</span>' : ''}${s.nSauts ? `<span><b>${s.nSauts}</b><small>saut${s.nSauts > 1 ? 's' : ''}</small></span>` : ''}</div></div>`;
-  el.querySelector('.nomS').textContent = S.titre(s); el.querySelector('.c').textContent = c || ' ';
-  el.dataset.id = s.id; ventCarte(el, s);
+  el.querySelector('.nomS').textContent = S.titre(s); el.querySelector('.c').textContent = rang ? [d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }), s.lieu, tri.k !== 'duree' && S.duree(s.duree)].filter(Boolean).join(' · ') : c || ' ';
+  el.dataset.id = s.id; if (!rang) ventCarte(el, s);
   // appui long (0,5 s) : passe en sélection avec cette séance ; ensuite, un appui coche ou décoche
   let minuteur = null, long = false, x0 = 0, y0 = 0;
   el.addEventListener('pointerdown', e => { long = false; x0 = e.clientX; y0 = e.clientY; clearTimeout(minuteur);
@@ -294,24 +309,73 @@ async function ventsManquants() {
       if (Vent.courant(s.id) || !s.trace || !s.trace.length) continue;
       const la = s.trace.reduce((a, p) => a + p[0], 0) / s.trace.length, lo = s.trace.reduce((a, p) => a + p[1], 0) / s.trace.length;
       try { await Vent.arome(s.id, la, lo, s.t0, s.t1); } catch { continue; }
-      document.querySelectorAll(`.carteS[data-id="${CSS.escape(s.id)}"]`).forEach(el => ventCarte(el, s));
+      document.querySelectorAll(`.carteS:not(.triee)[data-id="${CSS.escape(s.id)}"]`).forEach(el => ventCarte(el, s));
       await new Promise(r => setTimeout(r, 300));
     }
   } finally { ventEnCours = false; }
 }
+
+// ---------- tri (liste et récap) ----------
+let tri = Object.assign({ k: 'date', inv: false }, S.pref('tri', {})), manS = new Map(), jetonTri = 0;   // manS : séance → Manoeuvres.complet (null : pas de vent)
+const fleche = () => (Criteres.de(tri.k).sens || 1) * (tri.inv ? -1 : 1) > 0 ? '↓' : '↑';
+function majBoutonsTri(txt) { document.querySelectorAll('[data-tri]').forEach(b => { b.textContent = '⇅ ' + Criteres.de(tri.k).nom + ' ' + fleche() + (txt || ''); b.classList.toggle('on', tri.k !== 'date' || tri.inv); }); }
+// jibes, tacks et angle au près : lus dans chaque trace (gardés ensuite) ; l'ordre se met à jour pendant le calcul
+async function calculerTri(ss) {
+  const moi = ++jetonTri; if (!Criteres.de(tri.k).calcul) return;
+  const l = ss.filter(s => !manS.has(s.id)); if (!l.length) return;
+  let vu = Date.now(), n = 0;
+  for (const s of l) {
+    if (moi !== jetonTri) return;
+    let M = null; try { M = await Manoeuvres.complet(s, null, { reseau: false }); } catch (e) { console.warn('tri', s.id, e); }
+    if (M || Vent.courant(s.id) || !S.aVent(s.sport)) manS.set(s.id, M);   // vent pas encore reçu : nouvel essai au prochain affichage
+    n++; if (moi !== jetonTri) return;
+    majBoutonsTri(` · ${n}/${l.length}`);
+    if (Date.now() - vu > 2500 && !selMode) { vu = Date.now(); const y = scrollY; retrier(); scrollTo(0, y); }
+    await new Promise(ok => setTimeout(ok));
+  }
+  const y = scrollY; retrier(); scrollTo(0, y); majBoutonsTri();
+}
+// réaffiche l'ordre sans relancer le calcul
+function retrier() {
+  const c = Criteres.de(tri.k), liste = vue === 'liste', z = liste ? $('liste') : $('rClasse');
+  if (liste) { const f = filtreListe ? filtrees().filter(filtreListe.f) : filtrees(); z.innerHTML = ''; Criteres.trier(f, c, tri.inv, manS).forEach((s, i) => z.append(carteSeance(s, false, i + 1))); }
+  else if (vue === 'recap') classement();
+}
+// récap : les dix premières séances du tri
+function classement() {
+  const z = $('rClasse'); z.innerHTML = ''; if (tri.k === 'date') return;
+  const ss = filtrees(); Criteres.trier(ss, Criteres.de(tri.k), tri.inv, manS).slice(0, 10).forEach((s, i) => z.append(carteSeance(s, false, i + 1)));
+  if (ss.length > 10) { const b = document.createElement('button'); b.className = 'ouvrir'; b.textContent = `Voir les ${ss.length} séances ›`; b.onclick = () => { filtreListe = null; changerVue('liste'); scrollTo(0, 0); }; z.append(b); }
+  return ss;
+}
+function choisirTri() {
+  const f = document.createElement('div'); f.className = 'feuille on feuilleT';
+  f.innerHTML = '<div class="in"><b class="tt">Trier par</b>' + [...new Set(Criteres.L.map(c => c.groupe))].map(g => `<div class="titreF">${g}</div><div class="chipsSport">${Criteres.L.filter(c => c.groupe === g).map(c => `<button data-k="${c.k}" class="${c.k === tri.k ? 'on' : ''}">${c.nom}${c.k === tri.k ? ' ' + fleche() : ''}</button>`).join('')}</div>`).join('') + '<p class="sub" style="margin:12px 0 0">Retoucher le tri choisi inverse l\'ordre.</p></div>';
+  f.onclick = e => {
+    if (e.target === f) return f.remove();
+    const b = e.target.closest('[data-k]'); if (!b) return;
+    tri = { k: b.dataset.k, inv: b.dataset.k === tri.k ? !tri.inv : false }; S.setPref('tri', tri); f.remove(); jetonTri++; changerVue(vue);
+  };
+  document.body.append(f);
+}
+document.querySelectorAll('[data-tri]').forEach(b => b.onclick = choisirTri);
+$('lFiltres').onclick = () => { changerVue('recap'); $('rFiltres').open = true; scrollTo(0, 0); };
 
 // ---------- liste ----------
 function rendreListe() {
   const l = $('liste'); l.innerHTML = '';
   let ss = filtrees();   // tous les filtres du récap
   if (filtreListe) ss = ss.filter(filtreListe.f);
-  puceFiltres('fmListe', rendreListe);
+  puceFiltres('fmListe', rendreListe); $('lFiltres').classList.toggle('on', !!libFiltres());
   $('filtreListe').hidden = !filtreListe;
   if (filtreListe) { $('filtreListe').innerHTML = '<span class="chip"></span>'; const c = $('filtreListe').firstChild; c.textContent = 'Filtre : ' + filtreListe.lib + '  ✕'; c.style.cursor = 'pointer'; c.onclick = () => { filtreListe = null; rendreListe(); }; }
   if (!ss.length && toutes.length) l.innerHTML = '<div class="sub" style="padding:8px 2px">Aucune séance avec ces filtres.</div>';
   else if (!ss.length) l.innerHTML = `<div class="sub" style="padding:8px 2px">${S.APPLI ? 'Pas encore de séance : chaque lancement du radar en crée une (les lancements sans navigation sont masqués).' : 'Ouvre une trace FIT ou GPX : elle sera gardée ici, dans ce navigateur.'}</div>`;
+  majBoutonsTri();
+  const trie = tri.k !== 'date'; if (trie || tri.inv) ss = Criteres.trier(ss, Criteres.de(tri.k), tri.inv, manS);
+  if (trie) { ss.forEach((s, i) => l.append(carteSeance(s, false, i + 1))); calculerTri(ss); }
   let mois = '';
-  for (const s of ss) {
+  if (!trie) for (const s of ss) {
     const d = new Date(s.t0), m = MOIS[d.getMonth()] + ' ' + d.getFullYear();
     if (m !== mois) { mois = m; l.insertAdjacentHTML('beforeend', `<div class="groupe">${m}</div>`); }
     l.append(carteSeance(s));
@@ -375,12 +439,17 @@ $('fichier').onchange = async e => {
 // sélection : regrouper ou supprimer
 function majBarreSel() {
   $('barreSel').hidden = !selMode;
-  $('bRegr').disabled = choisies.size < 2; $('bRegr').textContent = 'Regrouper' + (choisies.size > 1 ? ` (${choisies.size})` : '');
-  $('bSupp').disabled = !choisies.size; $('bSupp').textContent = 'Supprimer' + (choisies.size ? ` (${choisies.size})` : '');
+  $('bComp').disabled = choisies.size < 2; $('bComp').textContent = 'Comparer' + (choisies.size > 1 ? ` (${choisies.size})` : '');
+  $('bRegr').disabled = choisies.size < 2; $('bRegr').textContent = 'Regrouper';
+  $('bSupp').disabled = !choisies.size; $('bSupp').textContent = 'Supprimer';
 }
 function modeSel(on, premier) { selMode = on; choisies.clear(); if (on && premier) choisies.add(premier); $('bSel').classList.toggle('on', on); if (on && vue !== 'liste') changerVue('liste'); rendreListe(); majBarreSel(); }
 $('bSel').onclick = () => modeSel(!selMode);
 $('bAnnul').onclick = () => modeSel(false);
+$('bComp').onclick = () => {
+  const l = [...choisies]; try { sessionStorage.setItem('seances.sel', JSON.stringify(l)); } catch {}
+  location.href = 'comparer.html?' + l.map(id => 'id=' + encodeURIComponent(id)).join('&');
+};
 $('bRegr').onclick = async () => { const l = toutes.filter(s => choisies.has(s.id)); S.regrouper(l); modeSel(false); await charger(); };
 $('bSupp').onclick = async () => {
   const l = toutes.filter(s => choisies.has(s.id));
@@ -700,9 +769,10 @@ function rendreRecap() {
   }
   $('rSansM').checked = !!rf.sansMatos; $('rIncomp').checked = !!rf.incomplet;
   const nf = ['du', 'au', 'dmin', 'dmax', 'tmin', 'tmax'].filter(k => rf[k] !== '').length + (rf.sports.length ? 1 : 0) + Object.keys(mA).length + (rf.sansMatos ? 1 : 0) + (rf.incomplet ? 1 : 0);
-  $('rResume').textContent = 'Filtres' + (nf ? ` (${nf} actif${nf > 1 ? 's' : ''})` : ' : toutes les séances');
+  $('rResume').textContent = 'Filtres' + (nf ? ` (${nf})` : '');
   document.querySelectorAll('#rGroupe button').forEach(b => b.classList.toggle('on', b.dataset.v === rf.groupe));
-  const ss = filtrees(), grp = new Map(); rendreRecords(ss);
+  majBoutonsTri(); classement();
+  const ss = filtrees(), grp = new Map(); rendreRecords(ss); calculerTri(ss);
   for (const s of ss) { const c = cleGroupe(s, rf.groupe); if (!grp.has(c.k)) grp.set(c.k, Object.assign(c, { l: [] })); grp.get(c.k).l.push(s); }
   const G = [...grp.values()]; // du plus récent au plus ancien (séances déjà triées)
   // barres : heures par groupe et par sport, 12 derniers groupes, du plus ancien au plus récent
@@ -749,6 +819,11 @@ async function charger() {
     const el = vue === 'liste' && retourCal.haut != null && document.querySelector(`#liste .carteS[data-id="${CSS.escape(retourCal.id)}"]`);
     scrollTo(0, el ? el.getBoundingClientRect().top + scrollY - retourCal.haut : retourCal.y || 0);
   }
+  // retour de la comparaison : la sélection est encore là
+  if (!charger.fait) try {
+    const l = JSON.parse(sessionStorage.getItem('seances.sel')), nv = performance.getEntriesByType('navigation')[0]; sessionStorage.removeItem('seances.sel');
+    if (l && nv && nv.type === 'back_forward') { modeSel(true); toutes.forEach(s => { if (l.includes(s.id)) choisies.add(s.id); }); rendreListe(); majBarreSel(); }
+  } catch {}
   charger.fait = true;
   const vents = ventsManquants();
   // récap de l'année : chiffres des nouvelles séances calculés en tâche de fond (une fois par séance), météo après le vent

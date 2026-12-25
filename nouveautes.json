@@ -2,6 +2,17 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 127,
+      "date": "2026-12-25",
+      "titre": "Trier et comparer les séances",
+      "points": [
+        "Tri dans la liste et le récap : durée, distance, vitesses, % en déplacement, walk of shame, jibes, tacks, meilleur angle au près, sauts. Le chiffre trié s'affiche sur chaque séance.",
+        "Comparer : sélectionne plusieurs séances dans la liste (appui long ou ☑), puis « Comparer ». La meilleure valeur de chaque ligne est en couleur.",
+        "Meilleur angle au près, tenu 30 s : nouveau chiffre, aussi dans la page Vent du détail.",
+        "Correction : un point GPS isolé très loin de la trace ne fausse plus les vitesses max sur 100 m et 500 m, ni les records."
+      ]
+    },
+    {
       "id": 126,
       "date": "2026-12-25",
       "titre": "Démarrage sur Android 13 et moins",

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<script src="diagnostic.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Comparer des séances</title>
+<meta name="theme-color" content="#071318">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="theme.css">
+<script src="nav.js"></script>
+<style>
+  /* Séances choisies dans la liste, une colonne chacune ; la meilleure valeur de chaque ligne est en couleur */
+  #tete { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 10px 12px 8px; background: var(--bg); }
+  #tete b { font-size: 17px; }
+  .ico { width: 38px; height: 38px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: var(--p2); border: 1px solid var(--ln); color: var(--tx); font-size: 18px; flex: none; text-decoration: none; }
+  #page { padding: 0 12px 96px; max-width: 900px; margin: 0 auto; }
+  .def { overflow-x: auto; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; table-layout: fixed; width: 100%; }
+  th, td { padding: 7px 3px; border-bottom: 1px solid var(--ln); text-align: center; font-size: 15px; font-weight: 400; }
+  th:first-child, td:first-child { position: sticky; left: 0; z-index: 1; background: var(--bg); text-align: left; font-size: 12.5px; color: var(--mu); }
+  thead th { vertical-align: top; font-size: 13px; cursor: pointer; overflow-wrap: anywhere; } thead th b { color: var(--ac); }
+  thead small { display: block; color: var(--mu); font-size: 11px; line-height: 1.35; }
+  thead i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+  td u { text-decoration: none; font-size: 10.5px; color: var(--mu); margin-left: 2px; }
+  td.m { color: var(--ac); font-weight: 700; }
+  tr.g td { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; padding: 13px 3px 4px; white-space: nowrap; }
+  .note { color: var(--mu); font-size: 12px; line-height: 1.45; margin: 12px 2px; }
+</style>
+</head>
+<body data-onglet="seances">
+<div id="tete"><a class="ico" href="seances.html" id="retour" title="Retour">‹</a><b id="titre">Comparer</b></div>
+<div id="page"><div class="sub" id="charge" style="padding:20px 4px">Lecture des séances…</div></div>
+<script src="traces.js"></script>
+<script src="seances.js"></script>
+<script src="vent.js"></script>
+<script src="manoeuvres.js"></script>
+<script src="criteres.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), S = Seances, IDS = new URLSearchParams(location.search).getAll('id');
+const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+$('retour').onclick = e => { try { if (history.length > 1 && document.referrer && new URL(document.referrer).pathname.endsWith('/seances.html')) { e.preventDefault(); history.back(); } } catch {} };
+const vent = s => { const W = Vent.courant(s.id); return W ? Vent.resume(W, s.t0, s.t1).v : null; };
+const LIGNES = [['Séance'], ['Vent moyen', { val: vent, txt: s => { const v = S.vit(vent(s)); return [v.n, v.u]; } }, 1], ['Durée', 'duree'], ['Distance', 'dist'], ['En déplacement', 'depl'], ['Walk of shame', 'marche', 1],
+  ['Vitesse'], ['Moyenne', 'vmoy'], ['Max 2 s', 'v2s'], ['Max 100 m', 'v100'], ['Max 500 m', 'v500'], ['Vent et manœuvres'], ['Meilleur angle au près', 'angle'], ['Tacks réussis', 'tack'], ['Jibes réussis', 'jibe'],
+  ['Sauts'], ['Nombre', 'sauts'], ['Plus haut', 'hmax']];
+
+function rendre(L, MM) {
+  const an = new Set(L.map(s => new Date(s.t0).getFullYear())).size > 1;
+  let h = `<div class="def"><table style="min-width:${108 + 80 * L.length}px"><colgroup><col style="width:108px">${'<col>'.repeat(L.length)}</colgroup><thead><tr><th></th>${L.map(s => `<th data-id="${esc(s.id)}"><i style="background:${S.couleur(s)}"></i><b>${new Date(s.t0).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', ...(an ? { year: '2-digit' } : {}) })}</b><small>${[S.titre(s), s.lieu, S.matosTexte(s)].filter(Boolean).map(esc).join('<br>')}</small></th>`).join('')}</tr></thead><tbody>`;
+  let titre = '';
+  for (const [nom, k, neutre] of LIGNES) {
+    if (!k) { titre = `<tr class="g"><td>${nom}</td><td colspan="${L.length}"></td></tr>`; continue; }
+    const c = typeof k === 'string' ? Criteres.de(k) : k, M = s => MM.get(s.id), v = L.map(s => c.val(s, M(s))), ok = v.filter(x => x != null);
+    if (!L.some(s => Criteres.connu(c, s, M(s)))) continue;   // ligne vide pour toutes les séances
+    const T = L.map(s => Criteres.html(c, s, M(s))), mieux = ok.length > 1 ? (c.sens === -1 ? Math.min : Math.max)(...ok) : null, i0 = v.indexOf(mieux);
+    const m = L.map((s, i) => !neutre && mieux != null && v[i] != null && T[i] === T[i0]);   // même valeur affichée : ex æquo
+    const tous = m.every(Boolean);
+    h += titre + `<tr><td>${nom}</td>${T.map((t, i) => `<td class="${m[i] && !tous ? 'm' : ''}">${t}</td>`).join('')}</tr>`; titre = '';
+  }
+  const M = [...MM.values()].filter(Boolean), notes = [];
+  if (M.some(x => x.ang)) notes.push('Meilleur angle au près : l\'angle au vent le plus serré tenu 30 s. Plus il est petit, mieux tu remontes.' + (M.some(x => x.ang && x.ang.approx) ? ' ≈ : une seule amure, l\'angle dépend du vent prévu et n\'est pas classé.' : ''));
+  notes.push(`En déplacement : part du temps en mer à ${S.vit(S.seuilDepl()).n.replace(/,0$/, '')} ${S.vit(1).u} ou plus. Touche une date pour ouvrir la séance.`);
+  $('page').innerHTML = h + '</tbody></table></div>' + notes.map(n => `<p class="note">${n}</p>`).join('');
+  $('page').querySelectorAll('th[data-id]').forEach(t => t.onclick = () => { location.href = 'seance.html?id=' + encodeURIComponent(t.dataset.id); });
+}
+
+(async () => {
+  try {
+    const l = await S.liste(), L = IDS.map(id => l.find(s => s.id === id)).filter(Boolean).sort((a, b) => a.t0 - b.t0);
+    if (L.length < 2) { $('charge').textContent = 'Choisis au moins deux séances dans la liste (appui long ou ☑), puis « Comparer ».'; return; }
+    $('titre').textContent = `Comparer ${L.length} séances`;
+    const MM = new Map(); rendre(L, MM);   // tout de suite ce qui est connu ; manœuvres et angle ensuite
+    const av = document.createElement('div'); av.className = 'note';
+    for (const [i, s] of L.entries()) {
+      av.textContent = `Jibes, tacks et angle au près : ${i + 1} / ${L.length}…`; $('page').append(av);
+      let M = null; try { M = await Manoeuvres.complet(s); } catch (e) { console.warn(e); }
+      MM.set(s.id, M); await new Promise(ok => setTimeout(ok));
+    }
+    rendre(L, MM);
+  } catch (e) { $('page').innerHTML = '<div class="sub" style="padding:20px 4px"></div>'; $('page').firstChild.textContent = 'Lecture impossible : ' + e.message; }
+})();
+</script>
+</body>
+</html>
