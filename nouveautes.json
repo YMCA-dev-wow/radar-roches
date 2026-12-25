@@ -2,6 +2,14 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 126,
+      "date": "2026-12-25",
+      "titre": "Démarrage sur Android 13 et moins",
+      "points": [
+        "Correction : l'appli s'arrêtait dès l'ouverture sur les téléphones sous Android 13 ou moins."
+      ]
+    },
+    {
       "id": 125,
       "date": "2026-12-23",
       "titre": "Menus ⋮ de la séance réorganisés",
