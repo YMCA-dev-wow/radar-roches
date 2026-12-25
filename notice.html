@@ -328,7 +328,7 @@ ou en grand (touche la barrette ou le titre « Mes roches »). Sur ordinateur, l
     distance, vitesse max, sauts). Touche une ligne pour voir ses séances. Les <b>records</b> (vitesse max, sur 100 m, sur 500 m, plus haut saut) suivent les filtres :
     touche un record pour ouvrir sa séance, « Top 5 » pour voir les suivants.</li>
 </ul>
-<p><b>Trier</b> : le bouton <b>⇅</b> de la liste et du récap classe les séances par date, durée, distance, vitesse, % en déplacement, walk of shame, jibes ou tacks réussis, meilleur angle au près ou sauts. Le chiffre trié
+<p><b>Trier</b> : le bouton <b>⇅</b> de la liste et du récap classe les séances par date, durée, distance, vitesse, % en déplacement, walk of shame, jibes ou tacks réussis, meilleur angle au près, sauts, mer du vent ou houle. Le chiffre trié
 s'affiche sur chaque séance ; retoucher le même tri inverse l'ordre. Jibes, tacks et angle demandent un premier calcul, gardé ensuite. Les filtres du récap s'appliquent aussi.</p>
 <p><b>Comparer</b> : appui long sur une séance (ou bouton ☑ en haut), touche les autres, puis <b>Comparer</b>. Une colonne par séance, la meilleure valeur de chaque ligne en couleur ; au-delà de trois séances, fais glisser le tableau.</p>
 <p><b>En mer et à terre</b> : là où l'appli connaît le relief du fond, la hauteur d'eau sous toi dit si tu es sur l'eau ou à terre. Distance, vitesses, sauts et manœuvres
@@ -394,6 +394,11 @@ pendant la séance (une demi-heure de marge) et affiche ce qu'elle a compris : n
 VMG et angle moyens au près, <b>meilleur angle au près</b> (le plus serré tenu 30 s ; moyenne des deux amures, ce qui annule une erreur sur la direction du vent), jibes et tacks réussis, et la part du temps à chaque <b>allure</b> (près sous 70° du vent, travers de 70 à 110°,
 portant au-delà) ; la trace peut se colorer par allure (bouton <b>Allure</b> de la légende) et la frise montrer la courbe du vent (case <b>Vent</b>).
 Avec la prévision, la VMG n'est qu'indicative. La liste des séances affiche le vent moyen sous le titre.</p>
+<h3>Houle et mer du vent</h3>
+<p>Le bloc <b>Météo</b> du résumé donne la <b>mer du vent</b> (vagues levées par le vent du jour) et la <b>houle</b> (vagues venues du large) : hauteur, période, direction d'où elles viennent ; la plus haute est en couleur. C'est une prévision
+au large (modèle de vagues de Météo-France via Open-Meteo, un point tous les 8 km environ) : au bord, les vagues peuvent être différentes. Pas de valeur dans la Rance, sur les lacs, ni avant l'automne 2021. Les valeurs manquantes sont demandées à l'ouverture des Séances ; la liste se trie
+et le récap se filtre dessus.</p>
+<p><b>↻ Recharger</b> (bloc Météo, ou page <b>Vent et manœuvres</b> du détail) redemande le vent, la température et les vagues de la séance. Un vent saisi à la main reste affiché.</p>
 <h3>Jibes et tacks</h3>
 <p>Pour les sports à vent, le résumé de séance compte les jibes et les tacks ; <b>Détail ›</b> les liste (vitesse d'entrée, la plus basse, de sortie, amure de départ) et
 montre la trajectoire de chacun ; glisse le doigt sur la courbe de vitesse pour voir la position correspondante sur la trace. Dans le détail de la séance, le bouton <b>Jibes et tacks</b> de la légende les place sur la carte (point plein : réussi, cercle orange : sous le seuil) ; touche un point pour ses vitesses. Le type vient du <b>début de la manœuvre</b> : en t'éloignant du vent c'est un jibe, en allant vers le vent un tack, même si tu tombes avant la fin.
@@ -455,6 +460,9 @@ La distance est la vitesse au décollage multipliée par le temps de vol. Les an
   <li><b>Appli montre</b> : retélécharge son fichier (la date figure sous chaque appli dans la carte) et remplace l'ancien dans GARMIN → Apps.</li>
 </ul>
 
+<h3>Stockage</h3>
+<p><b>Plus → Stockage</b> montre la mémoire du téléphone utilisée par l'appli : relief des zones, séances, roches et réglages, fonctionnement. Une zone de relief se supprime d'ici. <b>Vider</b> les calculs gardés ou les fichiers temporaires
+ne touche ni aux séances ni aux réglages. Les sauvegardes et exports temporaires s'effacent seuls après 3 jours.</p>
 <h3>Sauvegarde et changement de téléphone</h3>
 <p><b>Plus → Sauvegarde</b> range tout dans un seul fichier .zip : séances, corrections, commentaires, matos, sports, profils, réglages, roches ajoutées. <b>Partager</b> l'envoie vers Drive, un e-mail
 ou un autre appareil ; <b>Enregistrer</b> le range dans un dossier du téléphone. Sur le nouveau téléphone : installe l'appli, puis Plus → Sauvegarde → <b>Choisir une sauvegarde</b>.

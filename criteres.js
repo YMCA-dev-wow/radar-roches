@@ -16,6 +16,8 @@ const Criteres = (() => {
     { k: 'marche', nom: 'Walk of shame', groupe: 'Séance', sous: 'walk of shame', val: marche, txt: s => [marche(s), 'm'] },
     { k: 'vmoy', nom: 'Moyenne en déplacement', groupe: 'Vitesse', sous: 'moyenne en déplacement', val: s => S.vMoy(s), txt: s => vit(S.vMoy(s)) },
     ...[['v2s', 'Vitesse max', 'max sur 2 s'], ['v100', 'Max 100 m', 'max sur 100 m'], ['v500', 'Max 500 m', 'max sur 500 m']].map(([k, nom, sous]) => ({ k, nom, groupe: 'Vitesse', sous, val: s => s.manuel ? null : pos(s[k]), txt: s => vit(s[k]) })),
+    ...[['mervent', 'Mer du vent', 'mv', 'h'], ['houle', 'Houle', 'ho', 'h'], ['houlep', 'Période de houle', 'ho', 'p']].map(([k, nom, x, y]) => { const v = s => s.houle && s.houle[x] && s.houle[x].h >= .05 ? s.houle[x] : null, o = y === 'h' ? ['p', 's'] : ['h', 'm'];
+      return { k, nom, groupe: 'État de la mer', sous: s => { const m = v(s); return m && m[o[0]] ? S.fr(m[o[0]], 1) + ' ' + o[1] : ''; }, val: s => { const m = v(s); return m ? m[y] : null; }, txt: s => [S.fr(v(s)[y], 1), y === 'h' ? 'm' : 's'] }; }),
     man('tack', 'Tacks réussis'), man('jibe', 'Jibes réussis'),
     // une seule amure : l'angle dépend du vent prévu, rangé après les autres
     { k: 'angle', nom: 'Meilleur angle au près', groupe: 'Manœuvres et sauts', calcul: true, sous: 'du vent, tenu 30 s', sens: -1, val: (s, M) => M && M.ang && !M.ang.approx ? M.ang.angle : null, val2: (s, M) => M && M.ang ? M.ang.angle : null, txt: (s, M) => [(M.ang.approx ? '≈ ' : '') + Math.round(M.ang.angle) + '°', ''] },

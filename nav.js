@@ -19,6 +19,7 @@
     guide: '<path d="M4 5 h6 a2 2 0 0 1 2 2 v13 a2 2 0 0 0-2-2 H4 z"/><path d="M20 5 h-6 a2 2 0 0 0-2 2 v13 a2 2 0 0 1 2-2 h6 z"/>',
     notice: '<path d="M5 4 h10 l4 4 v12 H5 z"/><path d="M14 4 v5 h5 M8 13 h8 M8 17 h6"/>',
     montre: '<rect x="7" y="6" width="10" height="12" rx="3"/><path d="M9 6 l1-3 h4 l1 3 M9 18 l1 3 h4 l1-3"/>',
+    stockage: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6 v12 c0 1.7 3.6 3 8 3 s8 -1.3 8 -3 V6 M4 12 c0 1.7 3.6 3 8 3 s8 -1.3 8 -3"/>',
     telecharger: '<path d="M12 4 v11 M7 10 l5 5 5-5 M5 20 h14"/>',
     ajouter: '<path d="M12 5 v14 M5 12 h14"/>',
     matos: '<path d="M12 2 C17.5 4.5 18.6 10.5 17.4 15.5 L16 21.8 L12 18.2 L8 21.8 L6.6 15.5 C5.4 10.5 6.5 4.5 12 2 Z"/><path d="M12 5 V15"/>',

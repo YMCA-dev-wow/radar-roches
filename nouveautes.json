@@ -2,6 +2,17 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 131,
+      "date": "2026-12-25",
+      "titre": "Houle, mer du vent et stockage",
+      "points": [
+        "Bloc Météo du résumé : mer du vent et houle au large, avec hauteur, période et direction. Bloc absent ? Séance → ⋮ → Personnaliser ce résumé.",
+        "Tri de la liste, filtres du récap et comparaison : mer du vent et houle.",
+        "↻ Recharger redemande la météo d'une séance, dans le bloc Météo et dans Vent et manœuvres.",
+        "Plus → Stockage : mémoire du téléphone utilisée par le relief, les séances et le fonctionnement, avec de quoi faire de la place."
+      ]
+    },
+    {
       "id": 130,
       "date": "2026-12-25",
       "titre": "Sauvegarde complète, achievements et polaires",

@@ -60,11 +60,11 @@ const Annee = (() => {
   // bilans des séances de l'année en cours et de la précédente, en tâche de fond (une seule à la fois)
   // apres : promesse à attendre avant la météo (vent des séances en cours de téléchargement : Open-Meteo refuse les requêtes simultanées)
   // change(n) : le tri à terre / en mer a modifié les chiffres de n sources (liste à relire)
-  function preparerFond(toutes, majEtat, apres, change) {
+  function preparerFond(toutes, majEtat, apres, change, ensuite) {
     if (prep) return prep;
     const an = new Date().getFullYear(), l = toutes.filter(s => new Date(s.t0).getFullYear() >= an - 1);
     const srcs = l.flatMap(s => s.sources).filter(x => !bilans.has(x)), tri = toutes.filter(s => !s.manuel).flatMap(s => s.sources).filter(S.terreAFaire);
-    const meteoFond = () => Promise.resolve(apres).catch(() => {}).then(() => navigator.onLine && moteur().then(B => B.meteo(l.map(pourMeteo)))).catch(() => {}); // une fois les bilans faits
+    const meteoFond = () => Promise.resolve(apres).catch(() => {}).then(() => navigator.onLine && moteur().then(B => B.meteo(l.map(pourMeteo)))).catch(() => {}).then(() => navigator.onLine && ensuite && ensuite()).catch(() => {}); // une fois les bilans faits
     if (!srcs.length && !tri.length) { meteoFond(); return Promise.resolve(); }
     let t0 = Date.now(); etat = { fait: 0, total: tri.length || srcs.length, t0 };
     let titre = tri.length ? 'Séances : tri à terre / en mer' : 'Récap de l\'année en préparation';

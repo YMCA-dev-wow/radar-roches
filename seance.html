@@ -39,6 +39,8 @@
   .courbe { display: block; width: 100%; height: 48px; margin-bottom: 4px; }
   .barresH { display: flex; align-items: flex-end; gap: 3px; height: 38px; margin-top: 8px; }
   .barresH i { flex: 1; background: var(--ac); border-radius: 2px 2px 0 0; opacity: .85; min-height: 2px; }
+  .mer { display: grid; grid-template-columns: 1fr 62px 54px 66px; align-items: center; border-top: 1px solid var(--ln); padding: 9px 5px; font-size: 14px; } .mer > *:not(:first-child) { text-align: right; } .mer b { font-size: 18px; } .mer u { text-decoration: none; font-size: 11px; color: var(--mu); font-weight: 400; margin-left: 2px; } .mer small { display: block; color: var(--mu); font-size: 11.5px; }
+  .mer.p b, .mer.p > span:first-child { color: var(--ac); } .mer0 { color: var(--mu); font-size: 12px; line-height: 1.4; margin: 6px 5px 0; }
   .btnL { display: flex; justify-content: center; width: 100%; background: var(--p2); border: 1px solid var(--ln2); color: var(--ac); border-radius: 12px; padding: 11px; font-size: 14px; font-weight: 600; margin: 2px 0 10px; text-decoration: none; }
   .ws { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--ln); padding: 7px 0 5px; font-size: 13.5px; } .ws div { flex: 1; min-width: 0; } .ws small { display: block; color: var(--mu); font-size: 12px; margin-top: 1px; }
   .ws button { background: none; border: 1px solid var(--ln2); border-radius: 14px; color: var(--ac); font-size: 13px; padding: 7px 12px; cursor: pointer; } .ws.non div { opacity: .5; } .ws.non b { text-decoration: line-through; }
@@ -91,7 +93,7 @@ const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const V = ms => { const v = S.vit(ms); return `${v.n}<u>${v.u}</u>`; };
 const cellule = (b, l) => `<div><b>${b}</b><small>${l}</small></div>`;
 const fr1 = x => (Math.round(x * 10) / 10).toString().replace('.', ',');
-let toutes = [], MM = new Map(), s = null, COTE = [], osm = false, pts = null, ch = null, bilans = [], meteo = null, man = null;
+let toutes = [], MM = new Map(), s = null, COTE = [], osm = false, pts = null, ch = null, bilans = [], meteo = null, houle = null, recharge = false, man = null;
 const CHARGE = Date.now();
 Aide.sport = () => s && s.sport;
 
@@ -216,7 +218,7 @@ function rendre() {
     if (s.sources.some(x => x.startsWith('j:')) && bilans.length) X.radar = `<div class="bloc"><div class="titreB">Radar <a href="${detail('radar')}">Détail ›</a></div>` +
       `<div class="grille">${cellule(evites, evites > 1 ? 'cailloux évités' : 'caillou évité')}${cellule(contacts, contacts > 1 ? 'contacts possibles' : 'contact possible')}${cellule(ch ? S.duree(ch.tDepl) : '–', 'en déplacement')}</div></div>`;
   }
-  if (ventM != null || (meteo && meteo.temp != null)) X.meteo = `<div class="bloc"><div class="titreB">Météo</div><div class="grille">${cellule(ventM != null ? V(ventM) : '–', 'vent moyen' + (vr ? ', ' + Vent.cardinal(vr.dir) : ''))}${cellule(rafM ? V(rafM) : '–', 'rafales')}${cellule(meteo && meteo.temp != null ? fr1(meteo.temp) + '<u>°C</u>' : '–', 'air')}</div></div>`;
+  if (ventM != null || (meteo && meteo.temp != null) || houle || (s.trace || []).length) X.meteo = `<div class="bloc"><div class="titreB">Météo${(s.trace || []).length ? `<button id="bMeteo"${recharge ? ' disabled' : ''}>${recharge ? 'Rechargement…' : '↻ Recharger'}</button>` : ''}</div><div class="grille">${cellule(ventM != null ? V(ventM) : '–', 'vent moyen' + (vr ? ', ' + Vent.cardinal(vr.dir) : ''))}${cellule(rafM ? V(rafM) : '–', 'rafales')}${cellule(meteo && meteo.temp != null ? fr1(meteo.temp) + '<u>°C</u>' : '–', 'air')}</div>${MeteoSeances.lignes(houle)}</div>`;
   X.matos = `<div class="bloc"><div class="titreB">Matos <button data-z="matos" title="Modifier">✎</button></div>` +
     (cats.length ? chipsM : '<div class="vide"><a href="matos.html">Plus → Mon matos</a> pour ajouter du matos à ce sport.</div>') + '</div>';
   h += S.blocsResume().filter(b => b.on).map(b => X[b.id] || '').join('');
@@ -225,9 +227,20 @@ function rendre() {
   $('page').innerHTML = h;
   $('page').querySelectorAll('[data-m]').forEach(e => e.onclick = () => { if (S.ecarterMarche(s, e.dataset.i ? S.marchesDe(s.sources, s.sport)[+e.dataset.i] : null, e.dataset.m === '1')) location.reload(); else rendre(); });
   $('page').querySelectorAll('[data-a]').forEach(e => { e.aide = badges[+e.dataset.a].aide; e.onclick = () => Aide.ouvrir(e); });
+  if ($('bMeteo')) $('bMeteo').onclick = rechargerMeteo;
   $('carte').onclick = () => { location.href = detail(); };
   $('page').querySelectorAll('[data-z]').forEach(e => e.onclick = () => ModifSeance.ouvrir(s, { focus: e.dataset.z, apres: apresModif }));
 }
+
+// vent, température et vagues redemandés à Open-Meteo ; un vent saisi à la main reste affiché
+async function rechargerMeteo() {
+  if (recharge) return; if (!navigator.onLine) return alert('Pas de réseau : la météo ne peut pas être rechargée.');
+  recharge = true; rendre(); let ok = false;
+  try { ok = await MeteoSeances.recharger(s, pts && pts.length ? pts.map(p => ({ lat: p.lat, lon: p.lon, t: p.t })) : s.trace.map(p => ({ lat: p[0], lon: p[1] }))); } catch (e) { console.warn('météo', e); }
+  recharge = false; await lireMeteo(); rendre(); if (!ok) return alert('Open-Meteo ne répond pas pour cette séance. Les valeurs déjà connues sont gardées.');
+  majMan().then(comparerAch);
+}
+async function lireMeteo() { try { meteo = await S.cacheLire('meteo:' + s.id); houle = (await MeteoSeances.attacher([s]))[0].houle; } catch {} }
 
 // recalculé si le sport ou le vent change ; sport sans vent : pas de bloc
 async function majMan() { try { const m = pts ? await Manoeuvres.deSeance(s, pts) : null; if (m || man) { man = m; rendre(); } } catch (e) { console.warn('manœuvres', e); } }
@@ -297,12 +310,16 @@ $('bMenu').onclick = () => {
     const l = toutes = await S.liste(); s = l.find(x => x.id === ID);
     if (!s) { $('page').innerHTML = '<div id="charge">Séance introuvable (supprimée ou regroupée). <a href="seances.html">Retour aux séances</a></div>'; return; }
   } catch (e) { $('charge').textContent = 'Lecture impossible : ' + e.message; return; }
-  try { meteo = await S.cacheLire('meteo:' + s.id); } catch {}
+  await lireMeteo();
   try { bilans = (await Promise.all(s.sources.map(x => S.cacheLire('bilan:' + x).then(b => b && S.bilanDe(s, x, b)).catch(() => null)))).filter(Boolean); } catch {}
   try { COTE = (await S.cote()).map(l => { const la = l.map(p => p[0]), lo = l.map(p => p[1]); return { l, b: [Math.min(...la), Math.min(...lo), Math.max(...la), Math.max(...lo)] }; }); } catch {}
   rendre();
   // météo affichée et pas encore connue : demandée une fois, puis gardée
-  const voirMeteo = () => { if ((!meteo || meteo.temp == null) && (s.trace || []).length && S.blocsResume().some(b => b.id === 'meteo' && b.on)) MeteoSeances.serie([s]).then(r => { const m = r.get(s.id); if (m) { meteo = m; rendre(); } }).catch(() => {}); };
+  const voirMeteo = async () => {
+    if (!(s.trace || []).length || !S.blocsResume().some(b => b.id === 'meteo' && b.on)) return;
+    try { if (!meteo || meteo.temp == null) { const m = (await MeteoSeances.serie([s])).get(s.id); if (m) { meteo = m; rendre(); } } } catch {}
+    try { if (!houle) { const m = (await MeteoSeances.houle([s])).get(s.id); if (m) { s.houle = houle = m; rendre(); } } } catch {}
+  };
   voirMeteo();
   addEventListener('pageshow', e => { if (e.persisted) { if (+sessionStorage.getItem('seances.corrige') > CHARGE) return location.reload(); rendre(); voirMeteo(); } });   // retour de la page de réglage
   // rivages OpenStreetMap là où il n'y a pas de relevé lidar (Rance en amont, lacs…) : une fois, puis en cache

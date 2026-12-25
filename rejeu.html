@@ -269,6 +269,7 @@
   <div class="barreAll" id="vBarre"></div><div class="ligneK" id="vK"></div>
   <div id="vMan"></div>
   <div style="display:flex;gap:8px;margin-top:14px"><button class="primary" id="vModif" style="flex:1">✎ Modifier le vent</button><button id="vArome">Revenir à AROME</button></div>
+  <button id="vRech" style="width:100%;margin-top:8px">↻ Recharger la météo</button>
   <div class="sub" id="vNote" style="margin-top:10px"></div>
 </section>
 <section class="page" id="pSauts" hidden><h2>Sauts</h2></section>
@@ -342,6 +343,7 @@
 <script src="vent.js"></script>
 <script src="manoeuvres.js"></script>
 <script src="aide.js"></script>
+<script src="meteo_seances.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -1685,6 +1687,15 @@ function remplirVent() {
     : 'Prévision du modèle AROME HD (Météo-France, via Open-Meteo) ' + (ventCourant.tr ? `le long de la trace (${ventCourant.tr.locs.length} positions) : vent à la position du rider à chaque instant, ` : 'au milieu de la trace : ') + 'vent moyen à 2–3 nd près, direction à une trentaine de degrés près. Pour une VMG fiable, saisis les relevés d’un anémomètre (Holfuy, WindsUp…). Allures : près sous 70° du vent, travers de 70 à 110°, portant au-delà.';
 }
 $('vModif').onclick = () => { $('fResume').hidden = true; ouvrirVentModif(); };
+// vent (et température, vagues du résumé) redemandés à Open-Meteo ; un vent saisi reste affiché
+$('vRech').onclick = async () => {
+  const b = $('vRech'); if (!navigator.onLine) return alert('Pas de réseau : la météo ne peut pas être rechargée.');
+  b.disabled = true; b.textContent = 'Rechargement…'; let ok = false; const P = pts.map(p => ({ lat: p.lat, lon: p.lon, t: p.t })), id = idVent;
+  try { if (seanceCourante) ok = await MeteoSeances.recharger(seanceCourante, P); else { await Vent.recharger(id, P, pts[0].t, pts[pts.length - 1].t); ok = true; } } catch (e) { console.warn('météo', e); }
+  b.disabled = false; b.textContent = '↻ Recharger la météo'; if (id !== idVent) return;
+  if (!ok) return alert('Open-Meteo ne répond pas pour cette séance. Les valeurs déjà connues sont gardées.');
+  ventCourant = Vent.courant(idVent); majVent(); remplirVent(); b.textContent = '✓ Météo rechargée'; setTimeout(() => { b.textContent = '↻ Recharger la météo'; }, 2500);
+};
 $('vArome').onclick = () => { Vent.revenirArome(idVent); ventCourant = Vent.courant(idVent); majVent(); remplirVent(); };
 // Saisie : valeur unique, heure par heure (heures locales couvrant la séance) ou relevés (heure de chaque ligne au choix :
 // à la main, collés depuis une page Holfuy, WindsUp… ou lus dans un fichier CSV), pré-remplie avec le vent actuel

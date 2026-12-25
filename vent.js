@@ -77,10 +77,13 @@ const Vent = (() => {
   // Prévision de la séance (gardée ; retéléchargée seulement si la séance ou sa position changent).
   // arome(id, lat, lon, t0, t1) : un point ; arome(id, trace [{ lat, lon, t }], t0, t1) : un point ou des repères selon
   // l'étendue de la trace.
-  async function arome(id, a1, a2, a3, a4) {
+  const arome = (id, ...a) => aromeP(false, id, ...a);
+  // nouvelle demande à Open-Meteo, même si la prévision est connue (gardée en cas d'échec) ; le vent saisi n'est pas touché
+  const recharger = (id, ...a) => aromeP(true, id, ...a);
+  async function aromeP(force, id, a1, a2, a3, a4) {
     const [P, t0, t1] = typeof a1 === 'number' ? [[{ lat: a1, lon: a2 }], a3, a4] : [a1, a2, a3];
     const R = reperes(P), a = lire(id).arome;
-    const couvre = a && a.pts && a.pts.length && a.t0 <= t0 + 60e3 && a.t1 >= t1 - 60e3;
+    const couvre = !force && a && a.pts && a.pts.length && a.t0 <= t0 + 60e3 && a.t1 >= t1 - 60e3;
     let n;
     if (!R.ancres) {
       if (couvre && !a.tr && Math.abs(a.lat - R.c.lat) < 0.02 && Math.abs(a.lon - R.c.lon) < 0.02) return a;
@@ -372,5 +375,5 @@ const Vent = (() => {
     }
     return res;
   }
-  return { lire, cardinal, lireDir, arome, courant, saisir, revenirArome, a, resume, analyse, anglePres, allure, NOMS, lireReleves, UNITES };
+  return { lire, cardinal, lireDir, arome, recharger, courant, saisir, revenirArome, a, resume, analyse, anglePres, allure, NOMS, lireReleves, UNITES };
 })();

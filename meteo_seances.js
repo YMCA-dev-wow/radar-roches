@@ -12,10 +12,10 @@ const MeteoSeances = (() => {
   let enCours = null;
   // progres(fait, total) : séances à récupérer traitées
   function serie(seances, progres) { return enCours || (enCours = serieP(seances.map(pour), progres).finally(() => { enCours = null; })); }
-  async function serieP(seances, progres) {
+  async function serieP(seances, progres, force) {
     const res = new Map(), manquantes = [];
     for (const s of seances) {
-      const c = await Seances.cacheLire('meteo:' + s.id);
+      const c = !force && await Seances.cacheLire('meteo:' + s.id);
       if (c && c.t0 === s.t0 && c.t1 === s.t1) res.set(s.id, c); else if (s.trace && s.trace.length) manquantes.push(s);
     }
     const lots = [];
@@ -62,5 +62,66 @@ const MeteoSeances = (() => {
     for (const s of seances) { const c = await Seances.cacheLire('meteo:' + s.id); if (c && c.t0 === s.t0 && c.t1 === s.t1) res.set(s.id, c); }
     return res;
   }
-  return { serie, lue, pour };
+
+  // ---------- état de la mer : mer du vent (levée par le vent du jour) et houle (venue du large) ----------
+  // Open-Meteo Marine, modèle de vagues de Météo-France : grille de 8 km environ, au large, depuis l'automne 2021. Clé
+  // « houle:<séance> » : { id, t0, t1, mv: { h, p, d }, ho: { h, p, d } } (hauteur m, période s, d'où viennent les vagues en °),
+  // ou rien: true là où le modèle ne donne rien (Rance, lacs, séance trop ancienne) : plus redemandé.
+  const VARS = ['wind_wave', 'swell_wave'].flatMap(x => ['height', 'period', 'direction'].map(y => x + '_' + y));
+  const memeH = (c, s) => c && c.t0 === s.t0 && c.t1 === s.t1;
+  let suite = Promise.resolve();
+  // une série à la fois ; progres(fait, total) ; force : redemande même si la valeur est connue
+  function houle(seances, progres, force) { const l = seances.map(pour), r = suite.then(() => houleP(l, progres, force)); suite = r.catch(() => {}); return r; }
+  async function houleP(seances, progres, force) {
+    const C = new Map(force ? [] : (await Seances.cachePrefixe('houle:')).map(c => [c.id, c])), res = new Map(), lots = []; let n = 0, fait = 0;
+    for (const s of [...seances].sort((a, b) => a.t0 - b.t0)) {
+      if (memeH(C.get(s.id), s)) { res.set(s.id, C.get(s.id)); continue; }
+      if (!s.trace.length) continue; n++;
+      const k = r2(s.trace[0][0]) + ',' + r2(s.trace[0][1]), l = lots.find(l => l.k === k && s.t0 - l.a < 12 * 864e5);
+      if (l) { l.ss.push(s); l.b = Math.max(l.b, s.t1); } else lots.push({ k, a: s.t0, b: s.t1, ss: [s] });
+    }
+    if (progres && n) progres(0, n);
+    for (const { k, a, b, ss } of lots.reverse()) {   // les plus récentes d'abord
+      const [la, lo] = k.split(',').map(Number); let r = null;
+      try {
+        r = await fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${la}&longitude=${lo}&start_date=${jour(a - 1800e3)}&end_date=${jour(b + 1800e3)}&hourly=${VARS}&models=meteofrance_wave&timezone=GMT`, { signal: AbortSignal.timeout(30000), cache: force ? 'reload' : 'default' });
+      } catch { break; }   // plus de réseau : reprise au prochain passage
+      if (r.status === 429) break;
+      let h = null; try { h = r.ok ? (await r.json()).hourly : null; } catch {}
+      if (h && h.time) for (const s of ss) {
+        const T = h.time.map(t => Date.parse(t + 'Z')), I = T.map((t, i) => i).filter(i => T[i] >= s.t0 - 1800e3 && T[i] <= s.t1 + 1800e3);
+        const moy = x => {   // période et direction pondérées par la hauteur
+          let q = 0, st = 0, sh = 0, sp = 0, sx = 0, sy = 0;
+          for (const i of I) { const H = h[x + '_height'][i], P = h[x + '_period'][i], D = h[x + '_direction'][i]; if (H == null) continue; q++; sh += H; if (P == null || D == null || !H) continue; st += H; sp += H * P; sx += H * Math.sin(D * Math.PI / 180); sy += H * Math.cos(D * Math.PI / 180); }
+          return q ? { h: Math.round(sh / q * 100) / 100, p: st ? Math.round(sp / st * 10) / 10 : null, d: st ? Math.round((Math.atan2(sx, sy) * 180 / Math.PI + 360) % 360) : null } : null;
+        };
+        const m = { id: s.id, t0: s.t0, t1: s.t1, mv: moy('wind_wave'), ho: moy('swell_wave') };
+        if (!m.mv && !m.ho) { if (Date.now() - s.t1 < 2 * 864e5) continue; m.rien = true; }   // séance du jour : le modèle peut arriver plus tard
+        res.set(s.id, m); await Seances.cacheEcrire('houle:' + s.id, m);
+      }
+      fait += ss.length; if (progres) progres(fait, n);
+      await new Promise(ok => setTimeout(ok, 300));
+    }
+    return res;
+  }
+  // s.houle : valeurs gardées, sans requête (tri, filtres, comparaison)
+  async function attacher(seances) { const C = new Map((await Seances.cachePrefixe('houle:')).map(c => [c.id, c])); for (const s of seances) s.houle = memeH(C.get(s.id), s) ? C.get(s.id) : null; return seances; }
+  // tout redemander pour une séance : P : trace [{ lat, lon, t }] ; faux si rien n'a pu être rechargé
+  async function recharger(s, P) {
+    let ok = false;
+    try { await Vent.recharger(s.id, P, s.t0, s.t1); ok = true; } catch (e) { console.warn('vent', e); }
+    if (enCours) await enCours.catch(() => {});
+    if ((await serieP([pour(s)], null, true)).size) ok = true;
+    if ((await houle([s], null, true)).size) ok = true;
+    return ok;
+  }
+  // lignes du bloc Météo : la plus haute d'abord, en couleur
+  function lignes(m) {
+    if (!m) return ''; if (m.rien) return '<div class="mer0">Pas de prévision de vagues pour ce lieu ou cette date.</div>';
+    const l = [['Mer du vent', 'levée par le vent du jour', m.mv], ['Houle', 'venue du large', m.ho]].filter(x => x[2] && x[2].h >= .05).sort((a, b) => b[2].h - a[2].h);
+    if (!l.length) return '<div class="mer0">Mer plate au large.</div>';
+    const f = x => Seances.fr(x, 1), fl = d => '↑↗→↘↓↙←↖'[Math.round(((d + 180) % 360) / 45) % 8];
+    return l.map(([n, t, x], i) => `<div class="mer${i ? '' : ' p'}"><span>${n}<small>${t}</small></span><b>${f(x.h)}<u>m</u></b><span>${x.p ? f(x.p) + '<u>s</u>' : ''}</span><span>${x.d != null ? fl(x.d) + ' ' + Vent.cardinal(x.d) : ''}</span></div>`).join('') + '<div class="mer0">Prévision au large : au bord, les vagues peuvent être différentes.</div>';
+  }
+  return { serie, lue, pour, houle, attacher, recharger, lignes };
 })();

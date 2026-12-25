@@ -115,7 +115,7 @@ const Sauvegarde = (() => {
       if (j.brut) await Z.ajouter('bruts/' + j.nom, await lireNatif(j.nom, true, j.brut));
     }
     await Z.ajouter('journaux.json', JSON.stringify(jo.map(j => ({ nom: j.nom, date: j.date }))));
-    const C = {}; for (const k of await lire(d, 'resumes', s => s.getAllKeys())) if (/^(osm1|meteo):/.test(k)) C[k] = await lire(d, 'resumes', s => s.get(k));
+    const C = {}; for (const k of await lire(d, 'resumes', s => s.getAllKeys())) if (/^(osm1|meteo|houle):/.test(k)) C[k] = await lire(d, 'resumes', s => s.get(k));
     await Z.ajouter('caches.json', JSON.stringify(C));
     try { const c = await lire(await bCaptures(), 'captures', s => s.getAll()); if (c.length) await Z.ajouter('captures.json', JSON.stringify(c)); } catch { /* éditeur jamais ouvert */ }
     const taille = await Z.finir(); await vider(); progres(total, total);
@@ -189,7 +189,7 @@ const Sauvegarde = (() => {
     }
     if (z.noms.includes('caches.json')) { const C = obj(await z.texte('caches.json')) || {}; await ecrire(d, 'resumes', s => { for (const [k, v] of Object.entries(C)) { const i = k.indexOf(':') + 1; s.put(v, k.slice(0, i) + id2(k.slice(i))); } }); }
     // chiffres calculés des séances ramenées : à refaire avec leurs corrections
-    const cl = await lire(d, 'resumes', s => s.getAllKeys()); await ecrire(d, 'resumes', s => { for (const k of cl) if (!/^(osm1|meteo):/.test(k)) s.delete(k); });
+    const cl = await lire(d, 'resumes', s => s.getAllKeys()); await ecrire(d, 'resumes', s => { for (const k of cl) if (!/^(osm1|meteo|houle):/.test(k)) s.delete(k); });
     if (z.noms.includes('captures.json')) try { const c = JSON.parse(await z.texte('captures.json')); await ecrire(await bCaptures(), 'captures', s => { for (const x of c) s.put(x); }); } catch (e) { out.erreurs.push('captures de carte : ' + e.message); }
     progres(total, total); try { sessionStorage.setItem('seances.corrige', Date.now()); } catch {}
     return out;

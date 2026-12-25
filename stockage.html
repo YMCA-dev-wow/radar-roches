@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<script src="diagnostic.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stockage</title>
+<meta name="theme-color" content="#071318">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="theme.css">
+<script src="nav.js"></script>
+<style>
+  /* Mémoire du téléphone utilisée par l'appli : une vue d'ensemble, puis #relief, #seances, #fonctionnement */
+  #tete { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 10px 12px 8px; background: var(--bg); }
+  #tete b { font-size: 17px; }
+  .ico { width: 38px; height: 38px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: var(--p2); border: 1px solid var(--ln); color: var(--tx); font-size: 18px; flex: none; text-decoration: none; }
+  #page { padding: 0 12px 96px; max-width: 640px; margin: 0 auto; }
+  .bloc { background: var(--p1); border: 1px solid var(--ln); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+  .tot { font-size: 28px; font-weight: 700; } .tot u { text-decoration: none; font-size: 14px; color: var(--mu); font-weight: 400; }
+  .libre { color: var(--mu); font-size: 13px; margin: 2px 0 10px; }
+  .parts { display: flex; gap: 2px; height: 14px; border-radius: 7px; overflow: hidden; } .parts i { display: block; min-width: 2px; }
+  .r { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--ln); padding: 11px 0; color: var(--tx); text-decoration: none; }
+  .r:first-child { border-top: 0; } .r > i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .r > span { flex: 1; min-width: 0; font-size: 14.5px; } .r small { display: block; color: var(--mu); font-size: 12.5px; } .r > b { font-size: 15px; white-space: nowrap; } .r > em { font-style: normal; color: var(--mu); width: 8px; }
+  .r .btn { flex: none; padding: 7px 12px; font-size: 13px; }
+  .note { color: var(--mu); font-size: 13px; line-height: 1.45; margin: 0 4px 12px; }
+</style>
+</head>
+<body data-onglet="plus">
+<div id="tete"><a class="ico" id="retour" href="plus.html" title="Retour">‹</a><b id="titre">Stockage</b></div>
+<div id="page"><p class="note">Mesure en cours…</p></div>
+<script src="traces.js"></script>
+<script src="seances.js"></script>
+<script src="zones.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), S = Seances, esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pl = (n, a, b = a + 's') => `${n} ${n > 1 ? b : a}`;
+const mo = o => o >= 1e9 ? S.fr(o / 1e9, 1) + ' Go' : o >= 1e7 ? Math.round(o / 1e6) + ' Mo' : o >= 1e5 ? S.fr(o / 1e6, 1) + ' Mo' : o > 0 ? Math.max(1, Math.round(o / 1e3)) + ' ko' : '0';
+const COUL = { relief: '#5ee6d6', seances: '#ffb454', reglages: '#b79bff', fonctionnement: '#7f9aa3' };
+const natif = S.APPLI && window.Capacitor && window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin('Stockage') : null;
+let M = null, zones = [];
+
+const poids = v => v == null ? 0 : typeof v === 'string' ? v.length : v instanceof ArrayBuffer || ArrayBuffer.isView(v) ? v.byteLength : v instanceof Blob ? v.size
+  : Array.isArray(v) ? v.reduce((a, x) => a + poids(x) + 1, 0) : typeof v === 'object' ? Object.entries(v).reduce((a, [k, x]) => a + k.length + 3 + poids(x), 0) : typeof v === 'number' ? 8 : 4;
+async function mesurer() {
+  const m = { fichiers: await S.poidsMagasin('fichiers', poids), calculs: await S.poidsMagasin('resumes', poids), seances: null };
+  m.reglages = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); m.reglages += k.length + (localStorage.getItem(k) || '').length; }
+  try { m.seances = (await S.liste()).length; } catch {}
+  zones = await (await fetch('donnees/zones.json')).json(); const etat = await ZonesLocales.lire(zones);
+  m.zones = zones.map(z => ({ z, t: (etat[z.dossier] || {}).taille || 0, st: ZonesLocales.statut(z) })).filter(x => x.t > 0);
+  const n = natif ? await natif.mesurer() : null;
+  if (n) Object.assign(m, { natif: true, appli: n.appli, relief: n.relief, journaux: n.journaux, bruts: n.bruts, temporaires: n.temporaires, libre: n.libre });
+  else {   // site : ce que le navigateur garde pour ces pages
+    let e = {}; try { e = await navigator.storage.estimate(); } catch {}
+    Object.assign(m, { natif: false, appli: 0, relief: 0, journaux: { n: 0, taille: 0 }, bruts: { n: 0, taille: 0 }, temporaires: 0, libre: null, usage: e.usage || 0 });
+  }
+  m.totS = m.fichiers.taille + m.journaux.taille + m.bruts.taille;
+  // le reste : fichiers propres au moteur d'affichage (Android) ou pages gardées hors ligne (site)
+  m.autres = Math.max(0, n ? n.donnees - n.relief - n.temporaires - n.journaux.taille - n.bruts.taille - m.fichiers.taille - m.calculs.taille - m.reglages : m.usage - m.fichiers.taille - m.calculs.taille);
+  m.fonct = m.appli + m.calculs.taille + m.temporaires + m.autres;
+  m.total = m.relief + m.totS + m.reglages + m.fonct;
+  M = m;
+}
+const lig = (nom, sous, t, o = {}) => `<${o.href ? `a href="${o.href}"` : 'div'} class="r">${o.c ? `<i style="background:${o.c}"></i>` : ''}<span>${nom}<small>${sous}</small></span><b>${mo(t)}</b>${o.b ? `<button class="btn" data-a="${esc(o.b[0])}">${o.b[1]}</button>` : o.href ? '<em>›</em>' : ''}</${o.href ? 'a' : 'div'}>`;
+const VUES = {
+  '': () => ['Stockage', `<div class="bloc"><div class="tot">${mo(M.total).replace(/ (\S+)$/, ' <u>$1 utilisés</u>')}</div><div class="libre">${M.libre != null ? mo(M.libre) + ' libres sur le téléphone' : 'Dans ce navigateur'}</div>
+    <div class="parts">${[['relief', M.relief], ['seances', M.totS], ['reglages', M.reglages], ['fonctionnement', M.fonct]].filter(x => x[1] > 0).map(([k, t]) => `<i style="flex:${t};background:${COUL[k]}"></i>`).join('')}</div></div><div class="bloc">` +
+    (M.natif ? lig('Relief des zones', M.zones.length ? pl(M.zones.length, 'zone téléchargée', 'zones téléchargées') : 'aucune zone téléchargée', M.relief, { c: COUL.relief, href: '#relief' }) : '') +
+    lig('Séances', M.seances != null ? pl(M.seances, 'séance') + ' et leurs traces' : 'traces', M.totS, { c: COUL.seances, href: '#seances' }) +
+    lig('Roches et réglages', 'roches ajoutées, matos, profils, vent', M.reglages, { c: COUL.reglages }) +
+    lig('Fonctionnement', M.natif ? 'appli, calculs gardés, fichiers temporaires' : 'calculs gardés, pages hors ligne', M.fonct, { c: COUL.fonctionnement, href: '#fonctionnement' }) + '</div>'],
+  relief: () => ['Relief des zones', (M.zones.length ? `<div class="bloc">${M.zones.map(x => lig(esc(x.z.nom), { ok: 'à jour', maj: 'mise à jour disponible', encours: 'téléchargement en cours' }[x.st] || 'incomplète', x.t, x.st === 'encours' ? {} : { b: ['zone:' + x.z.dossier, 'Suppr.'] })).join('')}</div>` : '') +
+    '<p class="note">Une zone supprimée se retélécharge dans <a href="carte.html">Carte et téléchargements</a>.</p>'],
+  seances: () => ['Séances', `<div class="bloc">${lig('Fichiers importés', pl(M.fichiers.n, 'fichier') + ' de montre ou GPX', M.fichiers.taille)}${M.natif ? lig('Journaux du radar', pl(M.journaux.n, 'enregistrement'), M.journaux.taille) + lig('Données brutes des capteurs', 'option des sauts, ' + pl(M.bruts.n, 'fichier'), M.bruts.taille) : ''}</div>
+    <p class="note">Une séance se supprime depuis la liste des séances, jamais d'ici.</p>`],
+  fonctionnement: () => ['Fonctionnement', `<div class="bloc">${M.natif ? lig('Appli', 'taille installée', M.appli) : ''}${lig('Calculs gardés', 'chiffres, météo, rivages : refaits au besoin', M.calculs.taille, M.calculs.n ? { b: ['calculs', 'Vider'] } : {})}${M.natif ? lig('Fichiers temporaires', 'dernière sauvegarde, exports, images', M.temporaires, { b: ['temporaires', 'Vider'] }) : ''}${lig(M.natif ? 'Moteur d\'affichage' : 'Pages hors ligne', M.natif ? 'fichiers internes d\'Android pour l\'appli' : 'pages et relief déjà consultés', M.autres)}</div>
+    <p class="note">« Vider » ne touche ni aux séances ni aux réglages. Après les calculs gardés, la première ouverture des séances est plus longue et la météo est redemandée.${M.natif ? ' Les sauvegardes et exports temporaires s\'effacent seuls après 3 jours.' : ''}</p>`],
+};
+function rendre() {
+  if (!M) return; const k = location.hash.slice(1), [t, h] = (VUES[k] || VUES[''])();
+  $('titre').textContent = t; $('retour').href = VUES[k] && k ? '#' : 'plus.html'; $('page').innerHTML = h;
+  $('page').querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
+    const a = b.dataset.a, z = a.startsWith('zone:') && zones.find(z => z.dossier === a.slice(5));
+    if (z && !confirm(`Supprimer le relief de ${z.nom} du téléphone ? Le radar ne verra plus les roches de cette zone sans réseau.`)) return;
+    if (a === 'calculs' && !confirm('Vider les calculs gardés ? Séances et réglages sont gardés. Tout sera recalculé, et la météo redemandée, à la prochaine ouverture des séances.')) return;
+    b.disabled = true; b.textContent = '…';
+    try { if (z) await ZonesLocales.supprimer(z); else if (a === 'calculs') await S.viderCalculs(); else await natif.viderTemporaires(); await mesurer(); }
+    catch (e) { alert('Impossible : ' + (e.message || e)); }
+    rendre();
+  });
+}
+addEventListener('hashchange', () => { rendre(); scrollTo(0, 0); });
+$('retour').onclick = e => { if ($('retour').getAttribute('href') === '#') { e.preventDefault(); if (history.length > 1) history.back(); else location.hash = ''; } };
+mesurer().then(rendre).catch(e => { $('page').innerHTML = `<p class="note">Mesure impossible : ${esc(e.message || e)}</p>`; });
+</script>
+</body>
+</html>

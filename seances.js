@@ -141,6 +141,12 @@ const Seances = (() => {
   const idbDel = (s, k) => idb(s, 'readwrite', st => st.delete(k));
   const idbTout = s => idb(s, 'readonly', st => st.getAll());
   const idbCles = s => idb(s, 'readonly', st => st.getAllKeys());
+  // stockage.html : place prise par un magasin (lu un par un, sans tout garder en mémoire), vidage des calculs refaits au besoin
+  async function poidsMagasin(nom, poids) {
+    const d = await db();
+    return new Promise((ok, ko) => { let n = 0, t = 0; const r = d.transaction(nom, 'readonly').objectStore(nom).openCursor(); r.onerror = () => ko(r.error); r.onsuccess = () => { const c = r.result; if (!c) return ok({ n, taille: t }); n++; t += String(c.key).length + poids(c.value); c.continue(); }; });
+  }
+  const viderCalculs = () => idb('resumes', 'readwrite', st => st.clear());
 
   // ---------- sources ----------
   async function sources() {
@@ -207,7 +213,7 @@ const Seances = (() => {
     const m = meta(), vide = c.a == null && c.b == null && c.v2s == null && !(c.faux || []).length;
     for (const src of s.sources) { if (vide) delete m.corr[src]; else m.corr[src] = c; }
     setMeta(m);
-    for (const k of [...s.sources.flatMap(x => [x, 'bilan:' + x, 'sauts:' + x]), 'fusion:' + s.id, 'man:' + s.id, 'pol:' + s.id]) try { await idbDel('resumes', k); } catch {}
+    for (const k of [...s.sources.flatMap(x => [x, 'bilan:' + x, 'sauts:' + x]), 'fusion:' + s.id, 'man:' + s.id, 'pol:' + s.id, 'meteo:' + s.id, 'houle:' + s.id]) try { await idbDel('resumes', k); } catch {}
     try { sessionStorage.setItem('seances.corrige', Date.now()); } catch {}
   }
   // vitesse max saisie à la main : remplace le max sur 2 s et borne les autres
@@ -587,11 +593,11 @@ const Seances = (() => {
 
   // blocs du résumé d'une séance (seance.html) : ordre et affichage choisis dans resume_perso.html, les mêmes pour tous les sports
   const BLOCS_RESUME = [['ach', 'Achievements', 'records, exploits, paliers'], ['cles', 'Chiffres clés', 'durée, distance, vitesse max…'], ['mer', 'En mer et à terre', 'là où le relief du fond est connu'], ['marche', 'Walk of shame', 'retour à pied vers la mise à l’eau'], ['com', 'Commentaire', ''], ['man', 'Jibes et tacks', 'sports à vent'], ['vit', 'Vitesses', 'courbe, 2 s, 100 m, 500 m'],
-    ['fc', 'Fréquence cardiaque', 'si la montre la donne'], ['sauts', 'Sauts', 'nombre, hauteur, plus long vol'], ['radar', 'Radar', 'cailloux évités, contacts possibles'], ['matos', 'Matos', ''], ['meteo', 'Météo', 'vent, rafales, température de l’air']];
+    ['fc', 'Fréquence cardiaque', 'si la montre la donne'], ['sauts', 'Sauts', 'nombre, hauteur, plus long vol'], ['radar', 'Radar', 'cailloux évités, contacts possibles'], ['matos', 'Matos', ''], ['meteo', 'Météo', 'vent, température de l’air, houle et mer du vent']];
   function blocsResume() {
     const g = pref('blocs', null), l = (Array.isArray(g) ? g : []).filter(x => BLOCS_RESUME.some(b => b[0] === x.id));
     if (!l.some(x => x.id === 'ach')) l.unshift({ id: 'ach', on: true });   // en tête, aussi pour un ordre déjà personnalisé
-    for (const b of BLOCS_RESUME) if (!l.some(x => x.id === b[0])) l.push({ id: b[0], on: b[0] !== 'meteo' });   // météo masquée au départ (déjà dans la bulle de la carte)
+    for (const b of BLOCS_RESUME) if (!l.some(x => x.id === b[0])) l.push({ id: b[0], on: true });
     return l.map(x => { const b = BLOCS_RESUME.find(b => b[0] === x.id); return { id: x.id, on: !!x.on, nom: b[1], info: b[2] }; });
   }
   const setBlocsResume = l => setPref('blocs', l);
@@ -599,6 +605,7 @@ const Seances = (() => {
   // cache des chiffres du récap de l'année (bilan.js) : clés « bilan:<source> » et « meteo:<séance> » du magasin des résumés
   const cacheLire = k => idbGet('resumes', k).catch(() => null);
   const cacheEcrire = (k, v) => idbPut('resumes', k, v).catch(() => {});
+  const cachePrefixe = p => idb('resumes', 'readonly', st => st.getAll(IDBKeyRange.bound(p, p + '\uffff'))).catch(() => []);
 
   // part du temps en mer passée en déplacement (0 à 1), vitesse moyenne en déplacement (m/s, comme la fiche) ; null si inconnu
   const tMerDe = s => Math.max(1, s.duree - (s.tTerre || 0));
@@ -612,5 +619,5 @@ const Seances = (() => {
 
   return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, partDepl, vMoy, vit, dist, duree, fr, sports, setSports, sport, aVent, seuilMan, setSeuilManNd, bornerSeuilMan, proposerVent, SPORTS_DEFAUT, PALETTE,
     nid, quiver, setQuiver, categories, pourSport, coutMatos, fusionnerMatos, matosDe, matosTexte,
-    terreDe, sigTerre, terreAFaire, setTerre, marchesDe, marcheEcartee, ecarterMarche, majMarches, corriger, corrDe, setCorr, vSaisie, liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, importer, dezipper, blocsResume, setBlocsResume, compte, bilanDe, retenirSport, sportDuTitre, sources, titrer, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
+    terreDe, sigTerre, terreAFaire, setTerre, marchesDe, marcheEcartee, ecarterMarche, majMarches, corriger, corrDe, setCorr, vSaisie, liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, importer, dezipper, blocsResume, setBlocsResume, compte, bilanDe, retenirSport, sportDuTitre, sources, titrer, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cachePrefixe, poidsMagasin, viderCalculs, cacheLire, cacheEcrire };
 })();

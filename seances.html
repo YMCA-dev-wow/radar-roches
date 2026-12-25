@@ -191,6 +191,12 @@
       <div class="grilleM" id="rMatos"></div>
       <label class="sansM"><input type="checkbox" id="rSansM"> Séances sans aucun matos</label>
       <label class="sansM"><input type="checkbox" id="rIncomp"> Matos incomplet (une catégorie du sport au moins sans entrée)</label>
+      <div class="titreF">État de la mer</div>
+      <div class="grilleF">
+        <span>Mer du vent (m)</span><input type="number" id="rMmin" placeholder="min" min="0" step="0.1"><input type="number" id="rMmax" placeholder="max" min="0" step="0.1">
+        <span>Houle (m)</span><input type="number" id="rHmin" placeholder="min" min="0" step="0.1"><input type="number" id="rHmax" placeholder="max" min="0" step="0.1">
+        <span>Période de houle (s)</span><input type="number" id="rPmin" placeholder="min" min="0" step="1"><input type="number" id="rPmax" placeholder="max" min="0" step="1">
+      </div>
       <div class="titreF">Walk of shame</div>
       <select id="rWos" style="width:100%;padding:6px 8px"><option value="">toutes les séances</option><option value="avec">avec walk of shame</option><option value="sug">suggérée, sans relief (à vérifier)</option><option value="non">retirée</option></select>
       <button id="rRaz" style="margin-top:8px;padding:6px 10px;font-size:13px">Réinitialiser</button>
@@ -216,6 +222,7 @@
 <script src="criteres.js"></script>
 <script src="garmin.js"></script>
 <script src="fonds.js"></script>
+<script src="meteo_seances.js"></script>
 <script src="annee.js"></script>
 <script>
 'use strict';
@@ -271,7 +278,7 @@ function carteSeance(s, petite = false, rang = 0) {
   // liste triée : rang, séance et valeur du critère
   if (rang) {
     const cr = Criteres.de(tri.k); el.classList.add('triee');
-    el.innerHTML = (selMode ? `<input type="checkbox" ${choisies.has(s.id) ? 'checked' : ''}>` : `<span class="rg">${rang}</span>`) + `<div class="info"><div class="t"><span class="nomS"></span></div><div class="c"></div></div><div class="valT"><b>${Criteres.html(cr, s, manS.get(s.id))}</b><small>${cr.sous}</small></div>`;
+    el.innerHTML = (selMode ? `<input type="checkbox" ${choisies.has(s.id) ? 'checked' : ''}>` : `<span class="rg">${rang}</span>`) + `<div class="info"><div class="t"><span class="nomS"></span></div><div class="c"></div></div><div class="valT"><b>${Criteres.html(cr, s, manS.get(s.id))}</b><small>${typeof cr.sous === 'function' ? cr.sous(s) : cr.sous}</small></div>`;
   } else el.innerHTML = (selMode ? `<input type="checkbox" ${choisies.has(s.id) ? 'checked' : ''}>` : '') + vignette(s, petite ? 52 : 76) +
     `<div class="info"><div class="t"><span class="nomS"></span><small>${quand}</small></div><div class="c"></div>
      <div class="chiffres"><span><b>${S.duree(s.duree)}</b><small>durée</small></span><span><b>${di.n}</b><small>${di.u}</small></span><span><b>${s.manuel && !s.dist ? '–' : v.n}</b><small>${v.u} ${s.manuel ? 'moy.' : 'max'}</small></span>${s.manuel ? '<span class="tagM">manuelle</span>' : ''}${s.nSauts ? `<span><b>${s.nSauts}</b><small>saut${s.nSauts > 1 ? 's' : ''}</small></span>` : ''}</div></div>`;
@@ -656,7 +663,12 @@ $('cDu').onchange = $('cAu').onchange = rendreCarte;
 $('cFonds').onclick = () => { $('fondsPan').hidden = !$('fondsPan').hidden; };
 
 // ---------- récapitulatif ----------
-const RF_DEF = { sports: [], du: '', au: '', dmin: '', dmax: '', tmin: '', tmax: '', groupe: 'mois', matos: {}, sansMatos: false, incomplet: false, wos: '' };
+const RF_DEF = { sports: [], du: '', au: '', dmin: '', dmax: '', tmin: '', tmax: '', groupe: 'mois', matos: {}, sansMatos: false, incomplet: false, wos: '', mvmin: '', mvmax: '', homin: '', homax: '', pemin: '', pemax: '' };
+// état de la mer : [clés du filtre, critère, nom, unité] ; une séance sans prévision ne passe pas le filtre
+const MER = [['mvmin', 'mvmax', 'mervent', 'mer du vent', 'm'], ['homin', 'homax', 'houle', 'houle', 'm'], ['pemin', 'pemax', 'houlep', 'période de houle', 's']];
+const CHAMPS = [['du', 'rDu'], ['au', 'rAu'], ['dmin', 'rDmin'], ['dmax', 'rDmax'], ['tmin', 'rTmin'], ['tmax', 'rTmax'], ['mvmin', 'rMmin'], ['mvmax', 'rMmax'], ['homin', 'rHmin'], ['homax', 'rHmax'], ['pemin', 'rPmin'], ['pemax', 'rPmax']];
+const merActif = () => MER.some(([a, b]) => rf[a] !== '' || rf[b] !== '');
+const okMer = s => MER.every(([a, b, k]) => { if (rf[a] === '' && rf[b] === '') return true; const v = Criteres.de(k).val(s); return v != null && (rf[a] === '' || v >= rf[a]) && (rf[b] === '' || v <= rf[b]); });
 const WOS = { avec: s => (s.marches || []).length > 0, sug: s => (s.marches || []).some(m => m.sug), non: s => s.marchesNon > 0 }, WOS_LIB = { avec: 'avec walk of shame', sug: 'walk of shame suggérée', non: 'walk of shame retirée' };
 let rf = Object.assign({}, RF_DEF, S.pref('recap', {}));
 // filtre matos (récap, liste et calendrier) : par catégorie, une entrée précise ou « sans » (catégorie du sport laissée vide) ;
@@ -693,6 +705,7 @@ function libFiltres() {
   if (rf.dmin !== '' || rf.dmax !== '') l.push((rf.dmin !== '' ? rf.dmin : '0') + '–' + (rf.dmax !== '' ? rf.dmax : '∞') + ' ' + uD);
   if (rf.tmin !== '' || rf.tmax !== '') l.push((rf.tmin !== '' ? rf.tmin : '0') + '–' + (rf.tmax !== '' ? rf.tmax : '∞') + ' min');
   if (filtreMatosActif()) l.push('matos : ' + libMatos());
+  for (const [a, b, , nom, u] of MER) if (rf[a] !== '' || rf[b] !== '') l.push(`${nom} ${rf[a] !== '' ? String(rf[a]).replace('.', ',') : '0'}–${rf[b] !== '' ? String(rf[b]).replace('.', ',') : '∞'} ${u}`);
   if (WOS[rf.wos]) l.push(WOS_LIB[rf.wos]);
   return l.join(' · ');
 }
@@ -714,7 +727,7 @@ function puceMatos(id, apres) {
 function filtrees() {
   const kD = S.unites().d === 'mi' ? 1852 : 1000;
   const m = matosActif();
-  return toutes.filter(s => okMatos(s, m) && (!WOS[rf.wos] || WOS[rf.wos](s)) && (!rf.sports.length || rf.sports.includes(s.sport)) && (!rf.du || s.t0 >= +new Date(rf.du)) && (!rf.au || s.t0 < +new Date(rf.au) + 864e5)
+  return toutes.filter(s => okMatos(s, m) && okMer(s) && (!WOS[rf.wos] || WOS[rf.wos](s)) && (!rf.sports.length || rf.sports.includes(s.sport)) && (!rf.du || s.t0 >= +new Date(rf.du)) && (!rf.au || s.t0 < +new Date(rf.au) + 864e5)
     && (rf.dmin === '' || s.dist >= rf.dmin * kD) && (rf.dmax === '' || s.dist <= rf.dmax * kD) && (rf.tmin === '' || s.duree >= rf.tmin * 60000) && (rf.tmax === '' || s.duree <= rf.tmax * 60000));
 }
 function cleGroupe(s, g) {
@@ -757,7 +770,7 @@ function rendreRecap() {
     b.onclick = () => { rf.sports = rf.sports.includes(sp.id) ? rf.sports.filter(x => x !== sp.id) : [...rf.sports, sp.id]; rendreRecap(); };
     $('rSports').append(b);
   }
-  for (const [k, id] of [['du', 'rDu'], ['au', 'rAu'], ['dmin', 'rDmin'], ['dmax', 'rDmax'], ['tmin', 'rTmin'], ['tmax', 'rTmax']]) $(id).value = rf[k];
+  for (const [k, id] of CHAMPS) $(id).value = rf[k];
   // matos : catégories des sports choisis (toutes si aucun sport choisi) ; entrées archivées en fin de liste
   const mA = matosActif(), Q = S.quiver();
   const cats = Q.categories.filter(c => !rf.sports.length || rf.sports.some(sp => S.categories(sp).some(x => x.id === c.id)) || mA[c.id]);
@@ -773,7 +786,7 @@ function rendreRecap() {
     $('rMatos').append(lab, sel);
   }
   $('rSansM').checked = !!rf.sansMatos; $('rIncomp').checked = !!rf.incomplet; $('rWos').value = rf.wos || '';
-  const nf = ['du', 'au', 'dmin', 'dmax', 'tmin', 'tmax'].filter(k => rf[k] !== '').length + (rf.sports.length ? 1 : 0) + Object.keys(mA).length + (rf.sansMatos ? 1 : 0) + (rf.incomplet ? 1 : 0) + (rf.wos ? 1 : 0);
+  const nf = CHAMPS.map(c => c[0]).filter(k => rf[k] !== '').length + (rf.sports.length ? 1 : 0) + Object.keys(mA).length + (rf.sansMatos ? 1 : 0) + (rf.incomplet ? 1 : 0) + (rf.wos ? 1 : 0);
   $('rResume').textContent = 'Filtres' + (nf ? ` (${nf})` : '');
   document.querySelectorAll('#rGroupe button').forEach(b => b.classList.toggle('on', b.dataset.v === rf.groupe));
   majBoutonsTri(); classement();
@@ -797,7 +810,7 @@ function rendreRecap() {
     filtreListe = { lib: g.lib, f: s => ids.has(s.id) }; changerVue('liste');
   });
 }
-for (const [k, id] of [['du', 'rDu'], ['au', 'rAu'], ['dmin', 'rDmin'], ['dmax', 'rDmax'], ['tmin', 'rTmin'], ['tmax', 'rTmax']]) $(id).onchange = () => { rf[k] = $(id).value === '' ? '' : $(id).type === 'number' ? +$(id).value : $(id).value; rendreRecap(); };
+for (const [k, id] of CHAMPS) $(id).onchange = () => { rf[k] = $(id).value === '' ? '' : $(id).type === 'number' ? +$(id).value : $(id).value; rendreRecap(); };
 document.querySelectorAll('#rGroupe button').forEach(b => b.onclick = () => { rf.groupe = b.dataset.v; rendreRecap(); });
 $('rSansM').onchange = () => { rf.sansMatos = $('rSansM').checked; rendreRecap(); };
 $('rIncomp').onchange = () => { rf.incomplet = $('rIncomp').checked; rendreRecap(); };
@@ -818,6 +831,7 @@ async function charger() {
   if (!COTE.length) COTE = (await S.cote()).map(l => { const la = l.map(p => p[0]), lo = l.map(p => p[1]); return { l, b: [Math.min(...la), Math.min(...lo), Math.max(...la), Math.max(...lo)] }; });
   try { toutes = await S.liste((f, n) => { $('chargement').textContent = `Lecture des séances… ${f} / ${n}`; }); }
   catch (e) { $('chargement').textContent = 'Lecture impossible : ' + e.message; return; }
+  await MeteoSeances.attacher(toutes);
   $('chargement').hidden = true;
   changerVue(vue);
   if (retourCal && retourCal.calJour && vue === 'cal' && !charger.fait) voletJour(retourCal.calJour); // jour qui était ouvert
@@ -834,9 +848,18 @@ async function charger() {
   const vents = ventsManquants();
   // récap de l'année : chiffres des nouvelles séances calculés en tâche de fond (une fois par séance), météo après le vent
   Annee.preparerFond(toutes, () => { if (vue === 'recap') Annee.banniere($('anBan'), toutes, ouvrirSeance); }, vents, async () => {
-    toutes = await S.liste(); if (selMode || document.querySelector('.anOv')) return;   // pas de réaffichage pendant une sélection ou sous le récap
+    toutes = await MeteoSeances.attacher(await S.liste()); if (selMode || document.querySelector('.anOv')) return;   // pas de réaffichage pendant une sélection ou sous le récap
     const y = scrollY; if (vue !== 'carte') changerVue(vue); scrollTo(0, y);
-  });
+  }, houleFond);
+}
+// houle et mer du vent de toutes les séances, après le reste ; l'ordre et les filtres se mettent à jour à la fin
+async function houleFond() {
+  const suivi = () => Criteres.de(tri.k).groupe === 'État de la mer'; let n = 0;
+  await MeteoSeances.houle(toutes, (f, t) => { n = t; if (suivi()) majBoutonsTri(f < t ? ` · ${f}/${t}` : ''); });
+  if (!n) return; await MeteoSeances.attacher(toutes); majBoutonsTri();
+  if (selMode || document.querySelector('.anOv') || !(suivi() || merActif())) return;
+  if (document.activeElement && /INPUT|SELECT/.test(document.activeElement.tagName)) return;
+  const y = scrollY; if (vue !== 'carte') changerVue(vue); scrollTo(0, y);
 }
 if ('serviceWorker' in navigator && !S.APPLI) navigator.serviceWorker.register('sw.js').catch(() => {});
 const CHARGE = Date.now();

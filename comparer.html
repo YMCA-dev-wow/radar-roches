@@ -36,13 +36,15 @@
 <script src="vent.js"></script>
 <script src="manoeuvres.js"></script>
 <script src="criteres.js"></script>
+<script src="meteo_seances.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), S = Seances, IDS = new URLSearchParams(location.search).getAll('id');
 const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 $('retour').onclick = e => { try { if (history.length > 1 && document.referrer && new URL(document.referrer).pathname.endsWith('/seances.html')) { e.preventDefault(); history.back(); } } catch {} };
 const vent = s => { const W = Vent.courant(s.id); return W ? Vent.resume(W, s.t0, s.t1).v : null; };
-const LIGNES = [['Séance'], ['Vent moyen', { val: vent, txt: s => { const v = S.vit(vent(s)); return [v.n, v.u]; } }, 1], ['Durée', 'duree'], ['Distance', 'dist'], ['En déplacement', 'depl'], ['Walk of shame', 'marche', 1],
+const mer = (k, x) => ({ val: s => Criteres.de(k).val(s), txt: s => [S.fr(s.houle[x].h, 1), 'm' + (s.houle[x].p ? ' · ' + S.fr(s.houle[x].p, 1) + ' s' : '')] });
+const LIGNES = [['Séance'], ['Vent moyen', { val: vent, txt: s => { const v = S.vit(vent(s)); return [v.n, v.u]; } }, 1], ['Mer du vent', mer('mervent', 'mv'), 1], ['Houle', mer('houle', 'ho'), 1], ['Durée', 'duree'], ['Distance', 'dist'], ['En déplacement', 'depl'], ['Walk of shame', 'marche', 1],
   ['Vitesse'], ['Moy. en déplacement', 'vmoy'], ['Max 2 s', 'v2s'], ['Max 100 m', 'v100'], ['Max 500 m', 'v500'], ['Vent et manœuvres'], ['Meilleur angle au près', 'angle'], ['Tacks réussis', 'tack'], ['Jibes réussis', 'jibe'],
   ['Sauts'], ['Nombre', 'sauts'], ['Plus haut', 'hmax']];
 
@@ -71,6 +73,7 @@ function rendre(L, MM) {
     const l = await S.liste(), L = IDS.map(id => l.find(s => s.id === id)).filter(Boolean).sort((a, b) => a.t0 - b.t0);
     if (L.length < 2) { $('charge').textContent = 'Choisis au moins deux séances dans la liste (appui long ou ☑), puis « Comparer ».'; return; }
     $('titre').textContent = `Comparer ${L.length} séances`;
+    await MeteoSeances.attacher(L);
     const MM = new Map(); rendre(L, MM);   // tout de suite ce qui est connu ; manœuvres et angle ensuite
     const av = document.createElement('div'); av.className = 'note';
     for (const [i, s] of L.entries()) {
