@@ -39,7 +39,7 @@ const S = Seances, z = document.getElementById('liste');
 document.getElementById('retour').onclick = e => { if (history.length > 1) { e.preventDefault(); history.back(); } };
 const garder = () => S.setBlocsResume([...z.children].map(e => ({ id: e.dataset.id, on: e.querySelector('input').checked })));
 function rendre() {
-  z.innerHTML = S.blocsResume().map(b => `<div class="m ${b.on ? '' : 'off'}" data-id="${b.id}"><button class="poig" aria-label="Déplacer ${b.nom} (flèches haut et bas)">☰</button><div class="n">${b.nom}<small>${b.info}</small></div><span class="sw"><input type="checkbox" aria-label="Afficher ${b.nom}" ${b.on ? 'checked' : ''}><i></i></span></div>`).join('');
+  z.innerHTML = S.blocsResume().map(b => `<div class="m ${b.on ? '' : 'off'}" data-id="${b.id}"><button class="poig" aria-label="Déplacer ${b.nom} (flèches haut et bas)">☰</button><div class="n">${b.nom}<small>${b.info}${b.id === 'ach' ? ' · <a href="achievements.html">choisir ›</a>' : ''}</small></div><span class="sw"><input type="checkbox" aria-label="Afficher ${b.nom}" ${b.on ? 'checked' : ''}><i></i></span></div>`).join('');
   for (const e of z.children) {
     const p = e.querySelector('.poig');
     e.querySelector('input').onchange = c => { e.classList.toggle('off', !c.target.checked); garder(); };

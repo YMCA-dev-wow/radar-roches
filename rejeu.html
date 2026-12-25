@@ -57,6 +57,7 @@
   #medaillon #msg, #medaillon #stats, #medaillon .legendeMontre, #medaillon #boxSauts .bas { display: none; }
   #medaillon .montre { transform: scale(.62); }
   #medaillon .leaflet-control-container { display: none; }
+  .leaflet-control-attribution { font-size: 9px; line-height: 1.35; background: rgba(7, 19, 24, .7) !important; color: var(--muted) !important; } .leaflet-control-attribution a { color: var(--muted) !important; }
   #medChoix { position: absolute; top: 140px; right: 10px; z-index: 900; display: flex; flex-direction: column; gap: 4px; width: 124px; }
   #medChoix button { font-size: 11px; padding: 3px 0; border-radius: 8px; background: rgba(7,19,24,.9); color: var(--muted); }
   #medChoix button.sel { color: var(--accent); border-color: var(--accent); }
@@ -344,6 +345,7 @@
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="fonds.js"></script>
 <script src="relief.js"></script>
 <script src="noyau.js"></script>
 <script src="traces.js"></script>
@@ -368,7 +370,7 @@ const mesRoches = store.get('roches', []); // partagées avec le radar (même si
 const map = L.map('map', { maxZoom: 20 }).setView([48.656, -2.02], 13);
 const geopf = (layer, fmt, maxNative) => L.tileLayer('https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=' + layer +
   '&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=' + fmt, { maxZoom: 20, maxNativeZoom: maxNative, attribution: '© IGN / SHOM' });
-geopf('ORTHOIMAGERY.ORTHOPHOTOS', 'image/jpeg', 19).addTo(map);
+photoAerienne(map); map.attributionControl.setPrefix(false);
 const shom = geopf('GEOGRAPHICALGRIDSYSTEMS.COASTALMAPS', 'image/png', 16).setOpacity(0.55).addTo(map);
 map.zoomControl.setPosition('bottomright'); // coins du haut : pastille vent à gauche, médaillon à droite
 L.control.layers(null, { 'Carte SHOM': shom }, { position: 'bottomright' }).addTo(map);
@@ -1331,7 +1333,7 @@ async function ouvrirContenus(contenus, nom) {
 function afficherManuelSeul(nom) {
   const M = manuelCourant, s = seanceCourante, dur = M.t1 - M.t0;
   chiffresSeance = null; pts = []; busy(null); $('play').disabled = true;
-  $('titre').textContent = (s ? Seances.titre(s) : nom) + ' · ' + new Date(M.t0).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+  $('titre').textContent = (s ? Seances.titre(s) : nom) + ' · ' + new Date(M.t0).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
   $('sousTitre').textContent = [heure(M.t0).slice(0, 5) + ' – ' + heure(M.t1).slice(0, 5), s && s.lieu, s && Seances.matosTexte(s), s && s.commentaire].filter(Boolean).join(' · ');
   const d = Seances.dist(M.dist || 0), v = M.dist && dur > 0 ? Seances.vit(M.dist / (dur / 1000)) : null;
   $('resume').style.gridTemplateColumns = 'repeat(3, 1fr)';
@@ -1351,7 +1353,7 @@ async function ouvrirSeance(id) {
 }
 function majTitre() {
   const s = seanceCourante, d = pts.length ? new Date(pts[0].t) : null;
-  $('titre').textContent = s ? Seances.titre(s) + (d ? ' · ' + d.toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' }) : '') : (dernierGPX ? dernierGPX[1] : 'Séance');
+  $('titre').textContent = s ? Seances.titre(s) + (d ? ' · ' + d.toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }) : '') : (dernierGPX ? dernierGPX[1] : 'Séance');
   $('sousTitre').textContent = d ? [heure(pts[0].t).slice(0, 5) + ' – ' + heure(pts[pts.length - 1].t).slice(0, 5), s && s.lieu, s && Seances.matosTexte(s), s && s.commentaire].filter(Boolean).join(' · ') : '';
   document.title = $('titre').textContent;
 }
@@ -1608,6 +1610,7 @@ $('bMenu').onclick = () => {
   const s = seanceCourante;
   if (s && pts.length && !manuelCourant) {
     const corrige = mode => () => { location.href = 'corriger.html?id=' + encodeURIComponent(s.id) + '&mode=' + mode; };
+    l.append(menuAction('👥', 'Comparer avec un collègue', 'sa trace et la tienne, rejouées ensemble', () => { location.href = 'duo.html?id=' + encodeURIComponent(s.id); }));
     l.append(menuAction('⚡', 'Corriger une vitesse', 'retirer une pointe fausse du GPS', corrige('vitesse')), menuAction('✂', 'Rogner la séance', "retirer le trajet en voiture, l'attente à terre…", corrige('rogner')));
   }
   l.append(menuAction('⚙', 'Réglages du rejeu', 'marée, eau minimale, angles, sons, montre', () => { $('fReglages').hidden = false; }));

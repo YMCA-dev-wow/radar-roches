@@ -91,7 +91,7 @@ const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const V = ms => { const v = S.vit(ms); return `${v.n}<u>${v.u}</u>`; };
 const cellule = (b, l) => `<div><b>${b}</b><small>${l}</small></div>`;
 const fr1 = x => (Math.round(x * 10) / 10).toString().replace('.', ',');
-let toutes = [], MM = new Map(), s = null, COTE = [], osm = false, pts = null, ch = null, bilans = [], meteo = null, houle = null, recharge = false, man = null;
+let toutes = [], MM = new Map(), s = null, COTE = [], osm = false, pts = null, ch = null, bilans = [], meteo = null, houle = null, recharge = false, man = null, duos = [];
 const CHARGE = Date.now();
 Aide.sport = () => s && s.sport;
 
@@ -156,8 +156,8 @@ function blocMan(B) {
 function rendre() {
   const d = new Date(s.t0), sp = S.sport(s.sport), hm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   document.title = S.titre(s);
-  $('titre').textContent = S.titre(s) + ' · ' + d.toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' });
-  $('sousTitre').textContent = [hm(s.t0) + ' – ' + hm(s.t1), s.lieu, d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() : ''].filter(Boolean).join(' · ');
+  $('titre').textContent = S.titre(s) + ' · ' + d.toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+  $('sousTitre').textContent = [hm(s.t0) + ' – ' + hm(s.t1), s.lieu].filter(Boolean).join(' · ');
   const manu = s.manuel, W = Vent.courant(s.id), vr = W ? Vent.resume(W, s.t0, s.t1) : null;
   const ventM = vr ? vr.v : meteo && meteo.vent, rafM = vr && vr.raf ? vr.raf : meteo && meteo.raf;
   const sautsB = bilans.flatMap(b => b.sauts || []), evites = bilans.reduce((a, b) => a + (b.evites || []).length, 0), contacts = bilans.reduce((a, b) => a + (b.contacts || []).length, 0);
@@ -185,7 +185,7 @@ function rendre() {
   const X = {}, corr = S.corrDe(s.sources);
   if (man) MM.set(s.id, { ...(MM.get(s.id) || {}), l: man });
   const badges = Achievements.de(s, toutes, MM, bilans);
-  if (badges.length) X.ach = `<div class="bloc"><div class="titreB">Achievements</div>${badges.map((b, i) => `<div class="ach ${b.g}${b.old ? ' old' : ''}" data-a="${i}"><span class="e">${b.e}</span><span class="x"><b>${esc(b.t)}</b><small>${esc(b.s)}</small></span><span class="v">${b.v[0]}${b.v[1] ? `<u>${b.v[1]}</u>` : ''}</span></div>`).join('')}</div>`;
+  if (badges.length) X.ach = `<div class="bloc"><div class="titreB">Achievements <a href="achievements.html">Choisir ›</a></div>${badges.map((b, i) => `<div class="ach ${b.g}${b.old ? ' old' : ''}" data-a="${i}"><span class="e">${b.e}</span><span class="x"><b>${esc(b.t)}</b><small>${esc(b.s)}</small></span><span class="v">${b.v[0]}${b.v[1] ? `<u>${b.v[1]}</u>` : ''}</span></div>`).join('')}</div>`;
   X.cles = `<div class="bloc"><div class="grille">${cles.map(([b, l]) => cellule(b, l)).join('')}</div></div>`;
   if (tri) {
     const tM = Math.max(0, s.duree - s.tTerre);
@@ -222,6 +222,7 @@ function rendre() {
     (cats.length ? chipsM : '<div class="vide"><a href="matos.html">Plus → Mon matos</a> pour ajouter du matos à ce sport.</div>') + '</div>';
   h += S.blocsResume().filter(b => b.on).map(b => X[b.id] || '').join('');
   h += `<a class="btnL" href="${detail()}">▶ Détail de la séance</a>`;
+  if (duos.length) h += `<a class="btnL" href="duo.html?id=${encodeURIComponent(ID)}">👥 Comparer avec ${esc(duos.map(x => x.qui).join(', '))}</a>`;
   h += `<div class="pied">${s.fusion ? 'Radar du téléphone, complété par la montre' : s.sources.length > 1 ? s.sources.length + ' fichiers regroupés' : esc(s.sources[0].startsWith('j:') ? 'Journal du radar' : s.sources[0].startsWith('f:') ? 'Fichier importé' : 'Séance')}${manu ? ' · séance manuelle' : ''}${corr.a != null || corr.b != null ? ' · séance rognée' : ''}${!manu && !s.trie && s.sources.some(x => (S.terreDe(x) || {}).ko === 'zone') ? '<br>Pas de relief du fond ici : à terre et en mer non triés' : ''}</div>`;
   $('page').innerHTML = h;
   $('page').querySelectorAll('[data-m]').forEach(e => e.onclick = () => { if (S.ecarterMarche(s, e.dataset.i ? S.marchesDe(s.sources, s.sport)[+e.dataset.i] : null, e.dataset.m === '1')) location.reload(); else rendre(); });
@@ -294,6 +295,7 @@ $('bMenu').onclick = () => {
     if (n || rogne || c.v2s != null) L.push(['↺', 'Rétablir l\'original', 'annuler : ' + [rogne && 'rognage', n && n + ' passage' + (n > 1 ? 's' : '') + ' retiré' + (n > 1 ? 's' : ''), c.v2s != null && 'vitesse max saisie'].filter(Boolean).join(', '),
       async () => { if (confirm('Annuler les corrections de cette séance ?')) { await S.setCorr(s, {}); location.reload(); } }]);
   }
+  if (!s.manuel) L.push('Comparer', ['👥', duos.length ? 'Comparer avec un collègue' : 'Ajouter la trace d’un collègue', 'fichier FIT ou GPX de la même sortie', () => { location.href = 'duo.html?id=' + encodeURIComponent(s.id); }]);
   L.push('Affichage', ['⇅', 'Personnaliser ce résumé', 'blocs affichés et leur ordre', () => { location.href = 'resume_perso.html'; }], s.manuel ? 'Séance' : 'Fichiers');
   if (!s.manuel) L.push(['⇩', 'Exporter…', 'trace GPX, fichier d’origine, logs', exporterS]);
   if (s.groupe) L.push(['⇹', 'Séparer', `${s.sources.length} enregistrements regroupés`, () => { S.separer(s.id); location.replace('seances.html'); }]);
@@ -309,7 +311,7 @@ $('bMenu').onclick = () => {
     const l = toutes = await S.liste(); s = l.find(x => x.id === ID);
     if (!s) { $('page').innerHTML = '<div id="charge">Séance introuvable (supprimée ou regroupée). <a href="seances.html">Retour aux séances</a></div>'; return; }
   } catch (e) { $('charge').textContent = 'Lecture impossible : ' + e.message; return; }
-  await lireMeteo();
+  await lireMeteo(); try { duos = await S.collegues(s); } catch {}
   try { bilans = (await Promise.all(s.sources.map(x => S.cacheLire('bilan:' + x).then(b => b && S.bilanDe(s, x, b)).catch(() => null)))).filter(Boolean); } catch {}
   try { COTE = (await S.cote()).map(l => { const la = l.map(p => p[0]), lo = l.map(p => p[1]); return { l, b: [Math.min(...la), Math.min(...lo), Math.max(...la), Math.max(...lo)] }; }); } catch {}
   rendre();

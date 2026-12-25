@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<script src="diagnostic.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Achievements</title>
+<meta name="theme-color" content="#071318">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="theme.css">
+<script src="nav.js"></script>
+<style>
+  #tete { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 10px 12px 8px; background: var(--bg); }
+  #tete .t b { display: block; font-size: 17px; } #tete .t small { color: var(--mu); font-size: 12px; }
+  .ico { width: 38px; height: 38px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: var(--p2); border: 1px solid var(--ln); color: var(--tx); font-size: 18px; flex: none; text-decoration: none; }
+  #page { padding: 0 12px 96px; max-width: 640px; margin: 0 auto; }
+  .bloc { background: var(--p1); border: 1px solid var(--ln); border-radius: 14px; margin-bottom: 10px; overflow: hidden; }
+  .m { display: flex; align-items: center; gap: 6px; min-height: 54px; padding: 0 12px 0 4px; border-bottom: 1px solid var(--ln); background: var(--p1); } .m:last-child { border-bottom: 0; }
+  .m .n { flex: 1; min-width: 0; font-size: 15px; line-height: 1.25; } .m .n small { display: block; color: var(--mu); font-size: 12px; } .m.off .n { opacity: .55; }
+  .m.tire { position: relative; z-index: 2; background: var(--p2); box-shadow: 0 0 0 1.5px var(--ac), 0 6px 18px rgba(0, 0, 0, .5); border-radius: 10px; }
+  .poig { touch-action: none; background: none; border: 0; color: var(--mu); font-size: 19px; width: 44px; height: 48px; padding: 0; cursor: grab; flex: none; }
+  .sw { position: relative; width: 42px; height: 26px; flex: none; } .sw input { position: absolute; inset: -8px; width: 58px; height: 42px; opacity: 0; margin: 0; cursor: pointer; }
+  .sw i { position: absolute; inset: 0; border-radius: 13px; background: #24414a; pointer-events: none; } .sw i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #8fb3bb; transition: transform .15s; }
+  .sw input:checked + i { background: var(--ac); } .sw input:checked + i::after { transform: translateX(16px); background: #04221f; } .sw input:focus-visible + i { outline: 2px solid var(--tx); outline-offset: 2px; }
+  .mu { color: var(--mu); font-size: 12.5px; } .bt { width: 100%; justify-content: center; padding: 12px; }
+</style>
+</head>
+<body data-onglet="seances">
+<div id="tete"><a class="ico" href="seances.html" id="retour" title="Retour">‹</a><div class="t"><b>Achievements</b><small>Choisis ceux qui s’affichent</small></div></div>
+<div id="page">
+  <div id="liste"></div>
+  <p class="mu">Un badge masqué laisse sa place au suivant (5 au plus par séance). Tout le bloc se masque dans ⋮ → Personnaliser ce résumé.</p>
+</div>
+<script src="seances.js"></script>
+<script src="achievements.js"></script>
+<script>
+'use strict';
+const A = Achievements;
+document.getElementById('retour').onclick = e => { if (history.length > 1) { e.preventDefault(); history.back(); } };
+const non = A.non();
+document.getElementById('liste').innerHTML = A.LISTE.map(([titre, l]) => `<h2>${titre}</h2><div class="bloc">${l.map(([id, e, nom, info]) => `<div class="m ${non.has(id) ? 'off' : ''}" data-id="${id}"><span class="poig" style="cursor:default;display:grid;place-items:center">${e}</span><div class="n">${nom}${info ? `<small>${info}</small>` : ''}</div><span class="sw"><input type="checkbox" aria-label="Afficher ${nom}" ${non.has(id) ? '' : 'checked'}><i></i></span></div>`).join('')}</div>`).join('');
+document.querySelectorAll('.m input').forEach(i => i.onchange = () => { const m = i.closest('.m'); m.classList.toggle('off', !i.checked); A.choisir(m.dataset.id, i.checked); });
+</script>
+</body>
+</html>

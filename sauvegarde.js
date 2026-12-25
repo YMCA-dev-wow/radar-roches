@@ -135,20 +135,21 @@ const Sauvegarde = (() => {
     const info = JSON.parse(await z.texte('sauvegarde.json')); if (info.format > FORMAT) throw new Error('sauvegarde faite par une version plus récente : mets d’abord l’appli à jour');
     return { z, info };
   }
+  const cleF = f => f.nom + '|' + f.taille + (f.type === 'collegue' ? '|' + f.qui : '');   // la trace d'un collègue n'est jamais prise pour une séance
   const obj = t => { try { return JSON.parse(t); } catch { return null; } };
   // A : { z, info } ; remplacer : les réglages et modifications de la sauvegarde l'emportent (sinon ceux du téléphone, complétés).
   // Aucune séance du téléphone n'est supprimée. → { seances, deja, erreurs }
   async function restaurer(A, remplacer, progres = () => {}) {
     const { z } = A, d = await bSeances(), F = JSON.parse(await z.texte('fichiers.json')), R = JSON.parse(await z.texte('reglages.json')), JO = z.noms.includes('journaux.json') ? JSON.parse(await z.texte('journaux.json')) : [];
     const ici = new Set(await lire(d, 'fichiers', s => s.getAllKeys())), memes = new Map(), ids = new Map(), out = { seances: 0, deja: 0, erreurs: [] };
-    for (const k of ici) { const f = await lire(d, 'fichiers', s => s.get(k)); if (f && f.type !== 'manuel') memes.set(f.nom + '|' + f.taille, k); }
-    const total = F.length + JO.length; let fait = 0; const venus = new Set(), neufs = new Set();
+    for (const k of ici) { const f = await lire(d, 'fichiers', s => s.get(k)); if (f && f.type !== 'manuel') memes.set(cleF(f), k); }
+    const total = F.length + JO.length; let fait = 0; const venus = new Set(), neufs = new Set(), duos = [];
     for (const { id, chemin, bin, ...m } of F) {
       progres(fait++, total);
       try {
-        const autre = ici.has(id) ? id : memes.get(m.nom + '|' + m.taille);   // même fichier déjà importé ici sous un autre numéro
+        const autre = ici.has(id) ? id : memes.get(cleF(m));   // même fichier déjà importé ici sous un autre numéro
         if (autre) { if (autre !== id) ids.set('f:' + id, 'f:' + autre); out.deja++; venus.add('f:' + autre); continue; }
-        const u = await z.lire(chemin); await ecrire(d, 'fichiers', s => s.put({ ...m, data: bin ? u.slice().buffer : dec.decode(u) }, id)); venus.add('f:' + id); neufs.add('f:' + id); out.seances++;
+        const u = await z.lire(chemin); await ecrire(d, 'fichiers', s => s.put({ ...m, data: bin ? u.slice().buffer : dec.decode(u) }, id)); venus.add('f:' + id); neufs.add('f:' + id); if (m.type === 'collegue') duos.push(id); else out.seances++;
       } catch (e) { out.erreurs.push(m.nom + ' : ' + e.message); }
     }
     const jIci = new Set(S.APPLI ? ((await JN().liste()).journaux || []).map(j => j.nom) : []);
@@ -167,6 +168,7 @@ const Sauvegarde = (() => {
     }
     // numéros de séances changés : groupes « g:<source> » compris
     const id2 = k => k.startsWith('g:') ? 'g:' + id2(k.slice(2)) : ids.get(k) || k, cles = (o, f = x => x) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [id2(k), f(v)]));
+    for (const id of duos) { const f = await lire(d, 'fichiers', s => s.get(id)); if (f && ids.has(f.pour)) await ecrire(d, 'fichiers', s => s.put({ ...f, pour: ids.get(f.pour) }, id)); }   // trace d'un collègue : rattachée au nouveau numéro de la séance
     const fondre = (a, b) => remplacer ? { ...a, ...b } : { ...b, ...a };   // a : téléphone, b : sauvegarde
     const parId = (a, b) => { const P = remplacer ? [b, a] : [a, b], v = new Set(P[0].map(x => x.id)); return [...P[0], ...P[1].filter(x => !v.has(x.id))]; };
     const poser = (k, v) => { try { localStorage.setItem(k, v); } catch { if (!out.erreurs.includes('mémoire des réglages pleine')) out.erreurs.push('mémoire des réglages pleine'); } };

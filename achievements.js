@@ -5,6 +5,12 @@
 'use strict';
 const Achievements = (() => {
   const S = Seances, MAX = 5, DEBUT = 4, vN = x => { const v = S.vit(x); return [v.n, v.u]; }, dN = x => { const d = S.dist(x); return [d.n, d.u]; };
+  // badges masqués par l'utilisateur (achievements.html) : seuls les masqués sont gardés, un nouveau badge s'affiche donc d'office
+  const non = () => { const l = S.pref('achNon', []); return new Set(Array.isArray(l) ? l : []); };
+  const LISTE = [['Records', [['vit', '🚀', 'Vitesse', 'max sur 2 s, 100 m, 500 m'], ['dist', '📏', 'Distance', ''], ['duree', '⏱️', 'Durée', 'temps passé en mer'], ['saut', '🦘', 'Sauts', 'hauteur et nombre'], ['angle', '📐', 'Angle au près', ''], ['jibe', '🔄', 'Jibes', 'nombre de jibes réussis'], ['tack', '🔄', 'Tacks', 'nombre de tacks réussis']]],
+    ['Exploits', [['sansfaute', '💯', 'Sans faute', 'tous les jibes réussis, à partir de 10'], ['serie', '🔁', 'Série', '10 jibes réussis d’affilée ou plus'], ['ambi', '↔️', 'Ambidextre', 'même réussite des jibes sur les deux amures'], ['infat', '🛫', 'Infatigable', '80 % du temps en déplacement'], ['marathon', '🏃', 'Marathon', 'plus de 42,195 km'], ['slalom', '🪨', 'Slalom', '5 cailloux évités, aucun contact']]],
+    ['Paliers', [['palier', '🏅', 'Nombre de séances', '10, 25, 50, 100, puis toutes les 100']]],
+    ['Autodérision', [['rando', '🥾', 'Randonneur', 'plus d’un kilomètre de walk of shame'], ['escargot', '🐌', 'Escargot', 'plus de temps à pied qu’en déplacement'], ['sousmarin', '🤿', 'Sous-marin', 'plus de jibes ratés que réussis']]]];
   const jour = t => new Date(t).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }), hm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   // max sur 2 s ou une distance au-delà de la vitesse instantanée : saut de position du GPS, ignoré (comme le récap de l'année)
   const vOk = (s, k) => { const v = s[k] || 0; return v > 0 && v <= (s.vInst || 0) * 1.1 + .3 ? v : null; };
@@ -18,12 +24,14 @@ const Achievements = (() => {
     [{ e: '📐', nom: 'angle au près', sens: -1, val: (s, MM) => { const M = MM.get(s.id); return M && M.ang && !M.ang.approx && M.ang.angle >= 35 ? M.ang.angle : null; }, txt: x => [Math.round(x) + '°', ''], c: 'Angle au vent le plus serré tenu 30 s, moyenne des deux amures.' }],
     ...[['jibe', 'jibes réussis'], ['tack', 'tacks réussis']].map(([k, nom]) => [{ e: '🔄', nom, val: (s, MM) => { const b = bil(s, MM, k); return b && b.ok || null; }, txt: x => [String(x), ''], min: 5 }])];
 
-  function records(s, l, MM) {
+  const ID_REC = ['vit', 'dist', 'duree', 'saut', 'angle', 'jibe', 'tack'];   // même ordre que REC
+  function records(s, l, MM, hors) {
     if (s.manuel || !s.sport) return [];
     const mm = l.filter(x => x.sport === s.sport && !x.manuel && x.id !== s.id), av = mm.filter(x => x.t0 < s.t0), ap = mm.filter(x => x.t0 > s.t0), out = [];
     if (av.length < DEBUT) return out;
     const nomSp = S.titre(s);
-    for (const G of REC) {
+    for (const [i, G] of REC.entries()) {
+      if (hors.has(ID_REC[i])) continue;
       const T = [];
       for (const r of G) {
         const g = r.sens || 1, v = r.val(s, MM); if (v == null || (r.min && v < r.min)) continue;
@@ -44,35 +52,36 @@ const Achievements = (() => {
     const n = l.filter(x => x.t0 <= s.t0).length; if (![10, 25, 50].includes(n) && n % 100) return [];
     return [B('palier', '🏅', `${n}e séance`, 'toutes activités', [String(n), ''], `${n}e séance enregistrée, tous sports confondus.`, 'Séances manuelles comprises. Paliers : 10, 25, 50, 100, puis toutes les 100.')];
   }
-  function exploits(s, MM, bilans) {
+  function exploits(s, MM, bilans, hors) {
     const out = [], jb = bil(s, MM, 'jibe'), seuil = S.vit(S.seuilMan(s.sport)).n.replace(/,0$/, '') + ' ' + S.vit(1).u, reussi = `Un jibe est réussi si la vitesse ne descend pas sous ${seuil}.`;
     if (jb && jb.n) {
       let se = 0, a = null, m = { n: 0 }; const ok = q => q.vmin >= S.seuilMan(s.sport);
       for (const q of jb.l) { if (ok(q)) { if (!se++) a = q.t; if (se > m.n) m = { n: se, a, b: q.t }; } else se = 0; }
-      if (jb.n >= 10 && jb.ok === jb.n) out.push(B('exploit', '💯', 'Sans faute', 'tous les jibes réussis', [String(jb.n), ''], `${jb.n} jibes, tous réussis.`, reussi + ' À partir de 10 jibes.'));
-      else if (m.n >= 10) out.push(B('exploit', '🔁', 'Série', 'jibes réussis d\'affilée', [String(m.n), ''], `${m.n} jibes réussis d'affilée, entre ${hm(m.a)} et ${hm(m.b)}.`, 'À partir de 10. ' + reussi));
+      if (jb.n >= 10 && jb.ok === jb.n && !hors.has('sansfaute')) out.push(B('exploit', '💯', 'Sans faute', 'tous les jibes réussis', [String(jb.n), ''], `${jb.n} jibes, tous réussis.`, reussi + ' À partir de 10 jibes.'));
+      else if (m.n >= 10 && !hors.has('serie')) out.push(B('exploit', '🔁', 'Série', 'jibes réussis d\'affilée', [String(m.n), ''], `${m.n} jibes réussis d'affilée, entre ${hm(m.a)} et ${hm(m.b)}.`, 'À partir de 10. ' + reussi));
       const T = ['tribord', 'babord'].map(k => { const x = jb.l.filter(q => q.amure === k); return { n: x.length, p: x.length ? 100 * x.filter(ok).length / x.length : 0 }; });
-      if (T.every(x => x.n >= 5 && x.p >= 60) && Math.abs(T[0].p - T[1].p) <= 10) out.push(B('exploit', '↔️', 'Ambidextre', 'même réussite sur les deux amures', [Math.round(Math.min(T[0].p, T[1].p)) + '', '%'], `Jibes réussis à ${Math.round(T[0].p)} % en partant tribord amures, ${Math.round(T[1].p)} % en partant bâbord amures.`, 'Au moins 5 jibes et 60 % de réussite de chaque côté, avec 10 points d\'écart au plus.'));
+      if (!hors.has('ambi') && T.every(x => x.n >= 5 && x.p >= 60) && Math.abs(T[0].p - T[1].p) <= 10) out.push(B('exploit', '↔️', 'Ambidextre', 'même réussite sur les deux amures', [Math.round(Math.min(T[0].p, T[1].p)) + '', '%'], `Jibes réussis à ${Math.round(T[0].p)} % en partant tribord amures, ${Math.round(T[1].p)} % en partant bâbord amures.`, 'Au moins 5 jibes et 60 % de réussite de chaque côté, avec 10 points d\'écart au plus.'));
     }
     const p = S.partDepl(s);
-    if (p >= .8 && enMer(s) >= 1800000) out.push(B('exploit', '🛫', 'Infatigable', 'du temps en déplacement', [String(Math.round(100 * p)), '%'], `En déplacement ${Math.round(100 * p)} % du temps passé en mer.`, `À partir de 80 %, sur une séance d'au moins 30 min. En déplacement : ${S.vit(S.seuilDepl()).n.replace(/,0$/, '')} ${S.vit(1).u} ou plus.`));
-    if (!s.manuel && s.dist >= 42195) out.push(B('exploit', '🏃', 'Marathon', 'la distance d\'un marathon', dN(s.dist), 'Plus de 42,195 km dans la séance.', 'Distance parcourue en mer.'));
+    if (!hors.has('infat') && p >= .8 && enMer(s) >= 1800000) out.push(B('exploit', '🛫', 'Infatigable', 'du temps en déplacement', [String(Math.round(100 * p)), '%'], `En déplacement ${Math.round(100 * p)} % du temps passé en mer.`, `À partir de 80 %, sur une séance d'au moins 30 min. En déplacement : ${S.vit(S.seuilDepl()).n.replace(/,0$/, '')} ${S.vit(1).u} ou plus.`));
+    if (!hors.has('marathon') && !s.manuel && s.dist >= 42195) out.push(B('exploit', '🏃', 'Marathon', 'la distance d\'un marathon', dN(s.dist), 'Plus de 42,195 km dans la séance.', 'Distance parcourue en mer.'));
     const ev = bilans.reduce((a, b) => a + (b.evites || []).length, 0), co = bilans.reduce((a, b) => a + (b.contacts || []).length, 0);
-    if (ev >= 5 && !co) out.push(B('exploit', '🪨', 'Slalom', 'cailloux évités, aucun contact', [String(ev), ''], `${ev} cailloux évités, aucun contact possible.`, 'À partir de 5 cailloux évités, d\'après le bilan du radar.'));
+    if (!hors.has('slalom') && ev >= 5 && !co) out.push(B('exploit', '🪨', 'Slalom', 'cailloux évités, aucun contact', [String(ev), ''], `${ev} cailloux évités, aucun contact possible.`, 'À partir de 5 cailloux évités, d\'après le bilan du radar.'));
     return out;
   }
-  function autoderision(s, MM) {
+  function autoderision(s, MM, hors) {
     if (s.manuel) return [];
     const out = [], W = s.marches || [], d = W.reduce((a, m) => a + m.d, 0), t = W.reduce((a, m) => a + m.b - m.a, 0), p = S.partDepl(s), jb = bil(s, MM, 'jibe');
-    if (d > 1000) out.push(B('auto', '🥾', 'Randonneur', 'walk of shame', dN(d), 'Plus d\'un kilomètre à pied pour rentrer.', 'Total des walks of shame de la séance.'));
-    if (p != null && t > p * enMer(s)) out.push(B('auto', '🐌', 'Escargot', 'plus de temps à pied qu\'en déplacement', [String(Math.round(t / 60000)), 'min'], `${Math.round(t / 60000)} min de walk of shame, ${Math.round(p * enMer(s) / 60000)} min en déplacement.`, 'Quand la marche dure plus longtemps que la navigation.'));
-    if (jb && jb.n >= 5 && jb.n - jb.ok > jb.ok) out.push(B('auto', '🤿', 'Sous-marin', 'plus de jibes ratés que réussis', [String(jb.n - jb.ok), '/ ' + jb.n], `${jb.n - jb.ok} jibes ratés sur ${jb.n}.`, 'À partir de 5 jibes, quand les ratés dépassent les réussis.'));
+    if (!hors.has('rando') && d > 1000) out.push(B('auto', '🥾', 'Randonneur', 'walk of shame', dN(d), 'Plus d\'un kilomètre à pied pour rentrer.', 'Total des walks of shame de la séance.'));
+    if (!hors.has('escargot') && p != null && t > p * enMer(s)) out.push(B('auto', '🐌', 'Escargot', 'plus de temps à pied qu\'en déplacement', [String(Math.round(t / 60000)), 'min'], `${Math.round(t / 60000)} min de walk of shame, ${Math.round(p * enMer(s) / 60000)} min en déplacement.`, 'Quand la marche dure plus longtemps que la navigation.'));
+    if (!hors.has('sousmarin') && jb && jb.n >= 5 && jb.n - jb.ok > jb.ok) out.push(B('auto', '🤿', 'Sous-marin', 'plus de jibes ratés que réussis', [String(jb.n - jb.ok), '/ ' + jb.n], `${jb.n - jb.ok} jibes ratés sur ${jb.n}.`, 'À partir de 5 jibes, quand les ratés dépassent les réussis.'));
     return out;
   }
   // l : toutes les séances ; bilans : bilans du radar de la séance
   function de(s, l, MM = new Map(), bilans = []) {
-    const h = [...palier(s, l), ...records(s, l, MM), ...exploits(s, MM, bilans)], a = autoderision(s, MM), n = MAX - Math.min(a.length, Math.max(1, MAX - h.length));
+    const hors = non(), h = [...(hors.has('palier') ? [] : palier(s, l)), ...records(s, l, MM, hors), ...exploits(s, MM, bilans, hors)], a = autoderision(s, MM, hors), n = MAX - Math.min(a.length, Math.max(1, MAX - h.length));
     return a.length ? [...h.slice(0, n), ...a.slice(0, MAX - Math.min(n, h.length))] : h.slice(0, MAX);
   }
-  return { de };
+  const choisir = (id, oui) => { const n = non(); if (oui) n.delete(id); else n.add(id); S.setPref('achNon', [...n]); };
+  return { de, LISTE, non, choisir };
 })();

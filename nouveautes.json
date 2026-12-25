@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 133,
+      "date": "2026-12-25",
+      "titre": "Comparer avec un collègue, achievements au choix",
+      "points": [
+        "Séance → ⋮ → Ajouter la trace d'un collègue : vos traces rejouées ensemble, avec vitesses, caps, angles au vent, VMG, jibes et polaires côte à côte.",
+        "Achievements → Choisir : chaque badge se masque séparément.",
+        "L'année s'affiche dans la date de la séance. Une séance importée à la main puis supprimée ne revient plus par Garmin."
+      ]
+    },
+    {
       "id": 132,
       "date": "2026-12-25",
       "titre": "Vagues sur la carte, médaillons à masquer",

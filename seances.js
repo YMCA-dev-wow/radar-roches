@@ -156,7 +156,7 @@ const Seances = (() => {
     }
     try {
       const cles = await idbCles('fichiers'), fs = await idbTout('fichiers');
-      fs.forEach((f, i) => l.push({ src: 'f:' + cles[i], nom: f.nom, date: f.ajoute, taille: f.taille, type: f.type, titre: f.titre }));
+      fs.forEach((f, i) => f.type !== 'collegue' && l.push({ src: 'f:' + cles[i], nom: f.nom, date: f.ajoute, taille: f.taille, type: f.type, titre: f.titre }));
     } catch {}
     return l;
   }
@@ -319,6 +319,21 @@ const Seances = (() => {
     f.data = donneesManuelle(M); f.taille = f.data.length;
     await idbPut('fichiers', src.slice(2), f); await idbDel('resumes', src);
   }
+
+  // ---------- traces de collègues (duo.html) ----------
+  // Rangées avec les fichiers importés, type « collegue » : ni séance, ni statistiques (sources les ignore), mais dans la sauvegarde.
+  // Seulement ses positions, heures et vitesses : le reste de son fichier (profil, fréquence cardiaque) n'est pas gardé.
+  // pour : source de la séance (elle suit donc un regroupement) ; decal (ms) ajouté à ses heures ; sansHeure : GPX sans heures.
+  async function collegues(s) {
+    const cles = await idbCles('fichiers'), fs = await idbTout('fichiers');
+    return fs.map((f, i) => ({ id: cles[i], ...f })).filter(f => f.type === 'collegue' && s.sources.includes(f.pour)).sort((a, b) => a.ajoute - b.ajoute);
+  }
+  async function ajouterCollegue(s, { qui, pts, nom, decal, sansHeure }) {
+    const data = JSON.stringify(pts.map(p => [p.t, +p.lat.toFixed(7), +p.lon.toFixed(7), p.vDev == null ? null : +p.vDev.toFixed(3)])), id = nid();
+    await idbPut('fichiers', id, { nom, type: 'collegue', data, taille: data.length, ajoute: Date.now(), pour: s.sources[0], qui, decal: decal || 0, sansHeure: !!sansHeure }); return id;
+  }
+  async function modifierCollegue(id, o) { const f = await idbGet('fichiers', id); if (f && f.type === 'collegue') await idbPut('fichiers', id, { ...f, ...o }); }
+  async function supprimerCollegue(id) { const f = await idbGet('fichiers', id); if (f && f.type === 'collegue') await idbDel('fichiers', id); }
 
   // ---------- résumés ----------
   let zonesP = null;
@@ -565,15 +580,20 @@ const Seances = (() => {
   function separer(id) { const m = meta(); delete m.groupes[id]; setMeta(m); }
   // supprimer : journal effacé du téléphone, fichier importé effacé ; irréversible
   async function supprimer(s) {
+    try { for (const c of await collegues(s)) await idbDel('fichiers', c.id); } catch {}
     const m = meta();
     for (const src of s.sources) {
       delete m.corr[src];
       if (src.startsWith('j:')) { try { await NJ().supprimer({ nom: src.slice(2) }); } catch {} m.supprimes.push(src); }
-      else if (src.startsWith('f:')) { try { await idbDel('fichiers', src.slice(2)); } catch {} }
+      else if (src.startsWith('f:')) {
+        // départ retenu : si Garmin propose la même activité, elle est tenue pour déjà vue (garmin.js) et ne revient pas toute seule
+        try { const r = await idbGet('resumes', src), t = r && (r.t0Brut || r.t0); if (t) ecrireLS('garmin.sup', [...new Set([...lireLS('garmin.sup', []), t])].slice(-500)); } catch {}
+        try { await idbDel('fichiers', src.slice(2)); } catch {}
+      }
       try { await idbDel('resumes', src); await idbDel('resumes', 'bilan:' + src); } catch {}
     }
     delete m.groupes[s.id]; delete m.seances[s.id];
-    try { await idbDel('resumes', 'fusion:' + s.id); await idbDel('resumes', 'man:' + s.id); await idbDel('resumes', 'pol:' + s.id); } catch {}
+    for (const k of ['fusion:', 'man:', 'pol:', 'meteo:', 'houle:']) try { await idbDel('resumes', k + s.id); } catch {}
     m.supprimes = [...new Set(m.supprimes)].slice(-500);
     setMeta(m); for (const src of s.sources) await setTerre(src, null);
   }
@@ -619,5 +639,5 @@ const Seances = (() => {
 
   return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, partDepl, vMoy, vit, dist, duree, fr, sports, setSports, sport, aVent, seuilMan, setSeuilManNd, bornerSeuilMan, proposerVent, SPORTS_DEFAUT, PALETTE,
     nid, quiver, setQuiver, categories, pourSport, coutMatos, fusionnerMatos, matosDe, matosTexte,
-    terreDe, sigTerre, terreAFaire, setTerre, marchesDe, marcheEcartee, ecarterMarche, majMarches, corriger, corrDe, setCorr, vSaisie, liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, importer, dezipper, blocsResume, setBlocsResume, compte, bilanDe, retenirSport, sportDuTitre, sources, titrer, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cachePrefixe, poidsMagasin, viderCalculs, cacheLire, cacheEcrire };
+    terreDe, sigTerre, terreAFaire, setTerre, marchesDe, marcheEcartee, ecarterMarche, majMarches, corriger, corrDe, setCorr, vSaisie, liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, importer, dezipper, collegues, ajouterCollegue, modifierCollegue, supprimerCollegue, blocsResume, setBlocsResume, compte, bilanDe, retenirSport, sportDuTitre, sources, titrer, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cachePrefixe, poidsMagasin, viderCalculs, cacheLire, cacheEcrire };
 })();

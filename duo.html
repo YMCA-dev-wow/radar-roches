@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<script src="diagnostic.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Comparer avec un collègue</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<meta name="theme-color" content="#071318">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="theme.css">
+<script src="nav.js"></script>
+<style>
+  /* Séance et traces de collègues, rejouées à la même heure (stockage : seances.js, collegues) */
+  #tete { position: sticky; top: 0; z-index: 1100; display: flex; align-items: center; gap: 10px; padding: 10px 12px 8px; background: var(--bg); }
+  #tete .t { flex: 1; min-width: 0; } #tete b, #tete small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #tete b { font-size: 17px; } #tete small { color: var(--mu); font-size: 12px; }
+  .ico { width: 38px; height: 38px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: var(--p2); border: 1px solid var(--ln); color: var(--tx); font-size: 18px; padding: 0; flex: none; text-decoration: none; }
+  #page { padding: 0 12px 96px; max-width: 760px; margin: 0 auto; }
+  #map { height: 44vh; min-height: 260px; border-radius: 14px; border: 1px solid var(--ln); background: #0c2329; z-index: 0; }
+  .leaflet-control-attribution { font-size: 9px; background: rgba(7, 19, 24, .7) !important; color: var(--mu) !important; } .leaflet-control-attribution a { color: var(--mu) !important; }
+  .leaflet-bar a { background: var(--p2) !important; color: var(--tx) !important; border-color: var(--ln) !important; }
+  .fl { width: 26px; height: 26px; }
+  .bloc { background: var(--p1); border: 1px solid var(--ln); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
+  .ti { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--mu); margin-bottom: 6px; }
+  .cde { display: flex; align-items: center; gap: 8px; margin: 10px 0; } .cde button { padding: 8px 12px; justify-content: center; } #play { width: 48px; font-size: 17px; } #heure { flex: 1; text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--mu); }
+  #courbe { position: relative; touch-action: pan-y; cursor: ew-resize; } #courbe svg { display: block; width: 100%; height: 84px; } #cur { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; pointer-events: none; }
+  .seg { display: flex; gap: 6px; margin-top: 8px; } .seg button { flex: 1; justify-content: center; padding: 8px 4px; font-size: 13px; border-radius: 10px; background: none; color: var(--mu); } .seg button.on { background: var(--p2); border-color: var(--ac); color: var(--ac); }
+  .def { overflow-x: auto; } table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } th, td { padding: 8px 4px; text-align: right; font-size: 14.5px; font-weight: 400; border-top: 1px solid var(--ln); white-space: nowrap; }
+  th { border-top: 0; font-size: 13px; font-weight: 650; max-width: 110px; overflow: hidden; text-overflow: ellipsis; } th:first-child, td:first-child { text-align: left; color: var(--mu); font-size: 13px; font-weight: 400; white-space: normal; } td.m { color: var(--ac); font-weight: 700; } td u { text-decoration: none; color: var(--mu); font-size: 11px; margin-left: 2px; font-weight: 400; }
+  .note { color: var(--mu); font-size: 12px; line-height: 1.45; margin: 8px 2px; }
+  #polaire svg { display: block; width: 100%; height: auto; max-width: 420px; margin: 0 auto; } #polaire text { font-size: 10.5px; fill: var(--mu); }
+  .co { border-top: 1px solid var(--ln); padding: 10px 0 6px; } .co:first-of-type { border-top: 0; } .co .h { display: flex; align-items: center; gap: 8px; } .co .h b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .co .h button { padding: 7px 11px; font-size: 13px; }
+  .co i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  #feuille { position: fixed; inset: 0; z-index: 3100; background: rgba(0, 0, 0, .55); padding: 12vh 16px 0; } #feuille .in { max-width: 420px; margin: 0 auto; background: var(--p1); border: 1px solid var(--ln2); border-radius: 16px; padding: 14px; } #feuille input { width: 100%; margin: 8px 0 12px; }
+</style>
+</head>
+<body data-onglet="seances">
+<div id="tete"><a class="ico" href="seances.html" id="retour" title="Retour">‹</a><div class="t"><b id="titre">Comparer avec un collègue</b><small id="sous"></small></div></div>
+<div id="page">
+  <p class="note" id="etat">Lecture de la séance…</p>
+  <div id="vue" hidden>
+    <div id="map"></div>
+    <div class="cde"><button id="play" class="prim" aria-label="Lecture">▶</button><button id="vit">× 20</button><button id="cadre">Tout voir</button><span id="heure"></span></div>
+    <div class="bloc"><div class="ti" id="tC"></div><div id="courbe"><div id="svg"></div><div id="cur"></div></div><div class="seg" id="fen"></div></div>
+    <div class="bloc"><div class="ti">À cet instant</div><div class="def" id="inst"></div></div>
+    <div class="bloc"><div class="ti" id="tT"></div><div class="def" id="tab"></div></div>
+    <div class="bloc" id="bPol" hidden><div class="ti">Polaires de la séance</div><div id="polaire"></div><p class="note">Vitesse dépassée 10 % du temps à chaque angle au vent, sur des lignes droites de 10 s (3 au moins par point), séance entière.</p></div>
+    <div id="notes"></div>
+  </div>
+  <div class="bloc" id="gens" hidden><div class="ti">Collègues</div><div id="lco"></div><button id="ajout" style="width:100%;justify-content:center">＋ Ajouter la trace d’un collègue…</button>
+    <p class="note">Fichier FIT ou GPX (ou .zip de Garmin Connect) qu’il t’a envoyé. Seules ses positions, ses heures et ses vitesses sont gardées, sur ce téléphone et dans tes sauvegardes. Sa trace ne compte ni dans tes séances, ni dans tes statistiques, ni dans tes records.</p></div>
+</div>
+<input type="file" id="fic" hidden>
+<div id="feuille" hidden><form class="in"><b id="fT">Son prénom</b><input id="fN" maxlength="20" autocomplete="off" placeholder="Prénom ou surnom"><div class="row"><button type="button" id="fX">Annuler</button><button class="prim">Enregistrer</button></div></form></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="fonds.js"></script>
+<script src="traces.js"></script>
+<script src="seances.js"></script>
+<script src="vent.js"></script>
+<script src="manoeuvres.js"></script>
+<script src="polaires.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), S = Seances, ID = new URLSearchParams(location.search).get('id'), C = ['#5ee6d6', '#ffb454', '#b79bff', '#ff7ab6'], NMAX = 3;
+const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), hms = t => new Date(t).toLocaleTimeString('fr-FR');
+$('retour').href = 'seance.html?id=' + encodeURIComponent(ID || '');
+$('retour').onclick = e => { try { if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) { e.preventDefault(); history.back(); } } catch {} };
+// G : traces affichées [{ nom, coul, P (heures déjà décalées), co (fiche, null : moi), W (vent utilisable) }] ; [a, b] : période commune ; [f0, f1] : portion étudiée
+let s = null, moi = null, G = [], a = 0, b = 0, f0 = 0, f1 = 0, cur = 0, larg = 0, joue = null, vitesse = 20, map = null, gT = null, gQ = null;
+const borne = (x, m, M) => Math.max(m, Math.min(M, x));
+
+// ---------- heures ----------
+// premier vrai départ : 5 s au-dessus du seuil de déplacement
+function depart(P) { for (let i = 0, j = 0; i < P.length; i++) { if (P[i].v < S.seuilDepl() || P[i].terre) { j = i + 1; continue; } if (P[i].t - P[j].t >= 5000) return P[j].t; } return P[0].t; }
+const commun = (A, B, d = 0) => Math.min(A[A.length - 1].t, B[B.length - 1].t + d) - Math.max(A[0].t, B[0].t + d);
+const lirePts = c => Traces.completer(JSON.parse(c.data).map(([t, lat, lon, vDev]) => ({ t, lat, lon, vDev })));
+// index du dernier point avant t
+function avant(P, t) { let x = 0, y = P.length - 1; if (!P.length || t < P[0].t) return -1; while (x < y) { const m = (x + y + 1) >> 1; if (P[m].t <= t) x = m; else y = m - 1; } return x; }
+// position à l'instant t, null hors de la trace ou dans un trou de plus de 15 s
+function etat(P, t) {
+  const i = avant(P, t); if (i < 0 || i === P.length - 1 && t > P[i].t) return null;
+  const p = P[i], q = P[Math.min(P.length - 1, i + 1)]; if (q.t - p.t > 15000) return null;
+  const f = q.t > p.t ? (t - p.t) / (q.t - p.t) : 0; return { lat: p.lat + f * (q.lat - p.lat), lon: p.lon + f * (q.lon - p.lon), v: p.v + f * (q.v - p.v), cap: f < .5 ? p.cap : q.cap };
+}
+
+// ---------- préparation ----------
+async function preparer() {
+  const L = await S.collegues(s), W = S.aVent(s.sport) ? Vent.courant(s.id) : null;
+  G = [{ nom: 'Moi', coul: C[0], P: moi, co: null, W }];
+  for (const co of L.slice(0, NMAX)) try {
+    const B = lirePts(co), P = co.decal ? B.map(p => ({ ...p, t: p.t + co.decal })) : B;
+    // même vent pour les deux seulement s'ils naviguaient vraiment en même temps
+    G.push({ nom: co.qui, coul: C[G.length], P, B, co, W: !co.sansHeure && Math.abs(co.decal) <= 1800e3 ? W : null });
+  } catch (e) { console.warn('trace collègue', e); }
+  for (const g of G) g.vm = ((Traces.chiffres(g.P) || {}).vInst || 99) * 1.1 + .3;   // au-delà : pointe fausse du GPS, ni dans la courbe ni à l'instant
+  collegues();
+  $('titre').textContent = G.length > 1 ? 'Moi et ' + G.slice(1).map(g => g.nom).join(', ') : 'Comparer avec un collègue';
+  pause(); $('vue').hidden = G.length < 2; if (G.length < 2) return;
+  a = Math.max(...G.map(g => g.P[0].t)); b = Math.min(...G.map(g => g.P[g.P.length - 1].t));
+  const vide = b - a < 60000; if (vide) { a = Math.min(...G.map(g => g.P[0].t)); b = Math.max(...G.map(g => g.P[g.P.length - 1].t)); }
+  larg = 0; f0 = a; f1 = b; cur = borne(cur, a, b); if (cur === a) cur = a + (b - a) * .1;
+  $('notes').innerHTML = [vide ? 'Pas de moment commun entre les traces : essaie « Départs alignés » ci-dessous.' : '',
+    G.some(g => g.co && g.co.decal) ? 'Heures décalées : l’écart entre vous n’est pas celui de la réalité.' : '', !W && S.aVent(s.sport) ? 'Vent inconnu pour cette séance : pas d’angle au vent ni de VMG.' : '',
+    W && G.some(g => !g.W) ? 'Pas d’angle au vent pour un collègue qui naviguait à un autre moment : le vent n’était pas le même.' : '',
+    ...G.filter(g => g.co && !g.P.some(p => p.vDev != null)).map(g => `Le fichier de ${esc(g.nom)} ne contient pas la vitesse mesurée par la montre : ses vitesses max sont moins fiables. Un fichier FIT serait plus précis.`),
+    W && G.some(g => g.co && g.W) ? 'Le vent de ta séance sert pour tout le monde. S’il est faux, les angles de tous sont décalés de la même façon.' : ''].filter(Boolean).map(t => `<p class="note">${t}</p>`).join('');
+  carte(true); polaire(); portion();
+}
+function carte(cadrer) {
+  if (!map) {
+    map = L.map('map', { maxZoom: 20, preferCanvas: true, zoomControl: false }); map.attributionControl.setPrefix(false); L.control.zoom({ position: 'bottomright' }).addTo(map); photoAerienne(map); gT = L.layerGroup().addTo(map); gQ = L.layerGroup().addTo(map);
+  }
+  map.invalidateSize(); if (cadrer) map.fitBounds(L.latLngBounds(G.flatMap(g => g.P.filter(p => !larg || p.t >= f0 && p.t <= f1).map(p => [p.lat, p.lon]))), { padding: [20, 20], animate: false });
+  gT.clearLayers(); gQ.clearLayers();
+  for (const g of G) {
+    let l = []; const lignes = [l]; for (const [i, p] of g.P.entries()) { if (larg && (p.t < f0 || p.t > f1)) continue; if (i && l.length && p.t - g.P[i - 1].t > 30000) lignes.push(l = []); l.push([p.lat, p.lon]); }
+    L.polyline(lignes, { color: '#071318', weight: 4, opacity: .35, interactive: false }).addTo(gT); L.polyline(lignes, { color: g.coul, weight: 2, opacity: .75, interactive: false }).addTo(gT);
+    g.q = L.polyline([], { color: g.coul, weight: 5, opacity: 1, interactive: false }).addTo(gQ);
+    g.m = L.marker([0, 0], { interactive: false, opacity: 0, icon: L.divIcon({ className: '', iconSize: [26, 26], html: `<svg class="fl" viewBox="-13 -13 26 26"><path d="M0-11L8 9L0 5L-8 9Z" fill="${g.coul}" stroke="#071318" stroke-width="2"/></svg>` }) }).addTo(gQ);
+  }
+}
+
+// ---------- instant ----------
+const cell = (x, u = '') => x == null ? '<td>–</td>' : `<td>${x}${u ? `<u>${u}</u>` : ''}</td>`, tete = () => `<tr><th></th>${G.map(g => `<th style="color:${g.coul}">${esc(g.nom)}</th>`).join('')}</tr>`, vCell = x => { if (x == null) return cell(null); const v = S.vit(x); return cell(v.n, v.u); };
+function rendreInstant() {
+  $('heure').textContent = hms(cur); $('cur').style.left = 100 * (cur - f0) / Math.max(1, f1 - f0) + '%';
+  const E = G.map(g => { const e = etat(g.P, cur); if (e && e.v > g.vm) e.v = null; return e; });
+  G.forEach((g, i) => {
+    const e = E[i]; g.m.setOpacity(e ? 1 : 0); if (!e) return g.q.setLatLngs([]);
+    g.m.setLatLng([e.lat, e.lon]); const sv = g.m.getElement() && g.m.getElement().firstChild; if (sv) sv.style.transform = `rotate(${e.cap}deg)`;
+    const x = Math.max(0, avant(g.P, cur - 45000)); g.q.setLatLngs([...g.P.slice(x, avant(g.P, cur) + 1).map(p => [p.lat, p.lon]), [e.lat, e.lon]]);
+  });
+  const twa = E.map((e, i) => { const W = G[i].W; if (!e || !W || !(e.v >= 1.5)) return null; return Math.abs(((Vent.a(W, cur).dir - e.cap + 540) % 360) - 180); });
+  let h = tete() + `<tr><td>Vitesse</td>${E.map(e => vCell(e && e.v)).join('')}</tr><tr><td>Cap</td>${E.map(e => cell(e && e.v >= 1 ? Math.round(e.cap) % 360 + '°' : null)).join('')}</tr>`;
+  if (G.some(g => g.W)) h += `<tr><td>Angle au vent</td>${twa.map(x => cell(x == null ? null : Math.round(x) + '°')).join('')}</tr><tr><td>VMG</td>${twa.map((x, i) => vCell(x == null ? null : Math.abs(E[i].v * Math.cos(x * Math.PI / 180)))).join('')}</tr>`;
+  h += `<tr><td>Distance de moi</td><td></td>${E.slice(1).map(e => { if (!e || !E[0]) return cell(null); const d = Traces.distM(E[0], e); if (d < 1000) return cell(Math.round(d), 'm'); const x = S.dist(d); return cell(x.n, x.u); }).join('')}</tr>`;
+  $('inst').innerHTML = `<table>${h}</table>`;
+}
+function aller(t) { cur = borne(t, f0, f1); rendreInstant(); }
+function pause() { if (joue) cancelAnimationFrame(joue); joue = null; $('play').textContent = '▶'; }
+$('play').onclick = () => {
+  if (joue) return pause(); if (cur >= f1) cur = f0; $('play').textContent = '⏸'; let d = performance.now(), aff = 0;
+  const pas = n => { cur += (n - d) * vitesse; d = n; if (cur >= f1) { aller(f1); return pause(); } if (n - aff > 60) { aff = n; rendreInstant(); } joue = requestAnimationFrame(pas); }; joue = requestAnimationFrame(pas);
+};
+$('vit').onclick = () => { const l = [5, 20, 60]; vitesse = l[(l.indexOf(vitesse) + 1) % l.length]; $('vit').textContent = '× ' + vitesse; };
+$('cadre').onclick = () => carteCadre(); const carteCadre = () => { carte(true); rendreInstant(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+const glisse = e => { const r = $('courbe').getBoundingClientRect(); aller(f0 + (f1 - f0) * (e.clientX - r.left) / r.width); };
+$('courbe').onpointerdown = e => { pause(); $('courbe').setPointerCapture(e.pointerId); glisse(e); $('courbe').onpointermove = glisse; };
+$('courbe').onpointerup = $('courbe').onpointercancel = () => { $('courbe').onpointermove = null; };
+
+// ---------- portion étudiée : courbes et tableau ----------
+function choisir(l) { larg = l; if (!l) { f0 = a; f1 = b; } else { f0 = borne(cur - l / 2, a, Math.max(a, b - l)); f1 = Math.min(b, f0 + l); } carte(true); portion(); }
+function portion() {
+  const dur = f1 - f0, n = 160, V = G.map(g => { const q = Array.from({ length: n }, () => []); for (const p of g.P) if (p.t >= f0 && p.t <= f1 && p.v <= g.vm) q[Math.min(n - 1, Math.floor((p.t - f0) / dur * n))].push(p.v); return q.map(x => x.length ? x.sort((u, v) => u - v)[x.length >> 1] : null); });
+  const mx = Math.max(1, ...V.flat().filter(x => x != null)), tr = Math.max(1, Math.ceil(15000 / (dur / n)));   // trous courts (moins de 15 s) reliés
+  $('svg').innerHTML = `<svg viewBox="0 0 320 84" preserveAspectRatio="none">${V.map((v, i) => { let d = '', trou = 99; v.forEach((x, k) => { if (x == null) return void trou++; d += (trou > tr ? 'M' : 'L') + (k * 320 / (n - 1)).toFixed(1) + ' ' + (81 - x / mx * 76).toFixed(1); trou = 0; }); return `<path d="${d}" fill="none" stroke="${G[i].coul}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`; }).join('')}</svg>`;
+  const v = S.vit(mx); $('tC').textContent = `Vitesses · jusqu’à ${v.n} ${v.u}`; $('tT').textContent = larg ? `De ${hms(f0)} à ${hms(f1)}` : `Période commune · ${S.duree(dur)}`;
+  $('fen').innerHTML = [[0, 'Tout'], [600000, '10 min'], [120000, '2 min']].filter(([l]) => !l || l < b - a).map(([l, t]) => `<button data-l="${l}" class="${l === larg ? 'on' : ''}">${t}</button>`).join('');
+  $('fen').querySelectorAll('button').forEach(x => x.onclick = () => { pause(); choisir(+x.dataset.l); });
+  tableau(); aller(cur);
+}
+function tableau() {
+  const R = G.map(g => {
+    const P = g.P.filter(p => p.t >= f0 && p.t <= f1); if (P.length < 10) return null; const c = Traces.chiffres(P, S.seuilDepl()), r = { c, man: null, ang: null, vmg: null, pos: !P.some(p => p.vDev != null) };
+    if (g.W) { r.man = Manoeuvres.bilan(Manoeuvres.detecter(P, g.W).filter(m => !P.some(p => p.terre && Math.abs(p.t - m.t) < 5000)), S.seuilMan(s.sport)); r.ang = Vent.anglePres(P, g.W); r.vmg = Vent.analyse(P.filter(p => !p.terre), g.W); }
+    return r;
+  });
+  const vt = x => { const v = S.vit(x); return [v.n, v.u]; }, pos = x => x > 0 ? x : null, man = k => r => r.man && r.man[k].n ? r.man[k].ok : null;
+  // [nom, valeur, affichage, sens : 1 le plus grand est mis en avant, -1 le plus petit]
+  const L = [['Distance', r => r.c.dist, x => { const d = S.dist(x); return [d.n, d.u]; }, 1], ['Max 2 s', r => pos(r.c.v2s), (x, r) => [(r.pos ? '≈ ' : '') + S.vit(x).n, S.vit(x).u], 1, r => r.pos], ['Max 100 m', r => pos(r.c.v100), vt, 1], ['Max 500 m', r => pos(r.c.v500), vt, 1], ['Moy. en déplacement', r => pos(r.c.vDepl), vt, 1],
+    ['En déplacement', r => 100 * Math.min(1, r.c.tDepl / Math.max(1, r.c.tMer)), x => [Math.round(x), '%'], 1], ['Jibes réussis', man('jibe'), (x, r) => [x, '/ ' + r.man.jibe.n], 1], ['Tacks réussis', man('tack'), (x, r) => [x, '/ ' + r.man.tack.n], 1],
+    ['Meilleur angle au près', r => r.ang && r.ang.angle, (x, r) => [(r.ang.approx ? '≈ ' : '') + Math.round(x) + '°', ''], -1], ['Meilleure VMG au près', r => r.vmg && pos(r.vmg.bestUp), vt, 1], ['Meilleure VMG au portant', r => r.vmg && pos(r.vmg.bestDown), vt, 1]];
+  let h = tete();
+  for (const [nom, f, txt, sens, flou] of L) {   // flou : valeur affichée mais pas classée
+    const v = R.map(r => r ? f(r) ?? null : null), ok = v.filter((x, i) => x != null && !(flou && flou(R[i]))); if (!v.some(x => x != null)) continue;
+    const T = v.map((x, i) => x == null ? null : txt(x, R[i])), best = ok.length > 1 ? (sens > 0 ? Math.max : Math.min)(...ok) : null, t0 = best == null ? null : T[v.indexOf(best)][0], m = T.map((t, i) => t && t[0] === t0 && !(flou && flou(R[i]))), tous = m.every(Boolean);
+    h += `<tr><td>${nom}</td>${T.map((t, i) => t ? `<td class="${m[i] && !tous ? 'm' : ''}">${t[0]}${t[1] ? `<u>${t[1]}</u>` : ''}</td>` : '<td>–</td>').join('')}</tr>`;
+  }
+  $('tab').innerHTML = `<table>${h}</table>`;
+}
+function polaire() {
+  const L = G.filter(g => g.W).map(g => ({ coul: g.coul, c: Polaires.courbe([{ l: Polaires.lignes(g.P, g.W) }], 1, 3) })).filter(g => [...g.c.tribord, ...g.c.babord].some(v => v != null));
+  $('bPol').hidden = L.length < 2; if (L.length > 1) $('polaire').innerHTML = Polaires.graphe(L);
+}
+
+// ---------- collègues : ajouter, renommer, caler, retirer ----------
+function collegues() {
+  $('gens').hidden = false; $('ajout').hidden = G.length > NMAX;
+  $('lco').innerHTML = G.slice(1).map((g, i) => { const d = g.co.decal, j = Math.round(d / 1000);
+    return `<div class="co" data-i="${i + 1}"><div class="h"><i style="background:${g.coul}"></i><b>${esc(g.nom)}</b><button data-f="nom">Renommer</button><button data-f="non">Retirer</button></div>
+      <div class="seg"><button data-f="vrai" class="${d ? '' : 'on'}"${g.co.sansHeure ? ' disabled' : ''}>Heures réelles</button><button data-f="dep" class="${d ? 'on' : ''}">Départs alignés</button></div>
+      ${d ? `<div class="seg">${[[-60, '− 1 min'], [-5, '− 5 s'], [5, '+ 5 s'], [60, '+ 1 min']].map(([x, t]) => `<button data-d="${x}">${t}</button>`).join('')}</div><p class="note">${g.co.sansHeure ? 'Sa trace n’a pas d’heures : vitesse supposée constante. ' : `Ses heures sont décalées de ${Math.abs(j) < 120 ? j + ' s' : S.duree(Math.abs(d)) + ' h ' + (d < 0 ? 'en moins' : 'en plus')}. `}Avance ou recule sa trace si besoin.</p>` : ''}</div>`; }).join('');
+  $('lco').querySelectorAll('button').forEach(x => x.onclick = async () => {
+    const g = G[+x.closest('.co').dataset.i], f = x.dataset.f;
+    if (f === 'nom') { const n = await demander('Son prénom', g.nom); if (!n) return; await S.modifierCollegue(g.co.id, { qui: n }); }
+    else if (f === 'non') { if (!confirm(`Retirer la trace de ${g.nom} ? Elle est effacée de l’appli ; le fichier d’origine n’est pas touché.`)) return; await S.supprimerCollegue(g.co.id); }
+    else if (f === 'vrai') await S.modifierCollegue(g.co.id, { decal: 0 });
+    else if (f === 'dep') await S.modifierCollegue(g.co.id, { decal: depart(moi) - depart(g.B) || 1 });
+    else await S.modifierCollegue(g.co.id, { decal: g.co.decal + 1000 * x.dataset.d || 1 });
+    preparer();
+  });
+}
+function demander(titre, val) {
+  return new Promise(ok => { $('fT').textContent = titre; $('fN').value = val || ''; $('feuille').hidden = false; $('fN').focus();
+    const fin = v => { $('feuille').hidden = true; ok(v); }; $('fX').onclick = () => fin(null); $('feuille').onclick = e => { if (e.target === $('feuille')) fin(null); }; $('feuille').firstChild.onsubmit = e => { e.preventDefault(); fin($('fN').value.trim() || 'Collègue'); }; });
+}
+$('ajout').onclick = () => $('fic').click();
+$('fic').onchange = async () => { const f = $('fic').files[0]; $('fic').value = ''; if (f) await ajouter(f); };
+async function ajouter(f) {
+  try {
+    const F = /\.zip$/i.test(f.name) ? await S.dezipper(f) : [f]; let best = null;
+    for (const x of F) { let R; try { R = Traces.lire(/\.fit$/i.test(x.name) ? await x.arrayBuffer() : await x.text(), x.name); } catch { continue; } if (R.pts.length < 30 || R.manuel) continue; const n = commun(moi, R.pts); if (!best || n > best.n) best = { R, n, nom: x.name }; }
+    if (!best) return alert('Pas de trace lisible dans ce fichier. Il faut un fichier FIT ou GPX avec des positions.');
+    const { R, nom } = best, B = R.pts;
+    if (G.some(g => g.co && g.co.nom === nom && Math.abs((g.B[0].t) - B[0].t) < 2000)) return alert('Cette trace est déjà là.');
+    if (!R.sansHeure && Traces.ecart(moi, B) < 8 && !confirm('Cette trace suit la tienne à quelques mètres près : c’est sans doute ta propre séance. L’ajouter quand même ?')) return;
+    const qui = await demander('De qui est cette trace ?', ''); if (!qui) return;
+    // sans moment commun (autre jour, montre mal réglée, GPX sans heures) : départs alignés
+    const decal = R.sansHeure || best.n < 120000 ? depart(moi) - depart(B) || 1 : 0;
+    await S.ajouterCollegue(s, { qui, pts: B, nom, decal, sansHeure: R.sansHeure }); await preparer(); scrollTo(0, 0);
+    if (decal && !R.sansHeure) alert('Vos deux traces n’ont pas de moment commun : les départs sont alignés.');
+  } catch (e) { alert('Trace illisible : ' + (e.message === 'sauvegarde' ? 'ce fichier est une sauvegarde de l’appli.' : e.message)); }
+}
+
+(async () => {
+  try {
+    s = await S.seance(ID); if (!s) { $('etat').textContent = 'Séance introuvable (supprimée ou regroupée).'; return; }
+    if (s.manuel) { $('etat').textContent = 'Une séance manuelle n’a pas de vraie trace à comparer.'; return; }
+    $('sous').textContent = [S.titre(s), new Date(s.t0).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }), s.lieu].filter(Boolean).join(' · ');
+    const R = []; for (const x of s.sources) R.push(S.corriger(x, Traces.lire(await S.contenu(x), await S.nomSource(x))));
+    moi = Traces.fusionner(R).pts; $('etat').hidden = true; await preparer();
+  } catch (e) { $('etat').hidden = false; $('etat').textContent = 'Lecture impossible : ' + e.message; }
+})();
+</script>
+</body>
+</html>

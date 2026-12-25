@@ -45,8 +45,10 @@ const Garmin = (() => {
       await dormir(800);   // ménage l'API de Garmin
     }
     const out = l.filter(a => a.activityId != null && (!jusqua || iso(depart(a)) <= jusqua)).map(a => ({ id: String(a.activityId), t: depart(a), g: groupe(a), nom: a.activityName || '', dist: +a.distance || 0, duree: (+a.duration || 0) * 1000 }));
-    // déjà là : récupérée auparavant, ou fichier importé à la main (départ à moins de 2 min ; un journal du radar n'en est pas un)
+    // déjà là, ou supprimée depuis : récupérée auparavant, ou fichier importé à la main (départ à moins de 2 min ; un journal du radar n'en est pas un)
     const E = lire(), avant = await S.liste(), t0 = avant.filter(s => !s.manuel && s.sources.some(x => x.startsWith('f:'))).map(s => s.t0Brut || s.t0);
+    // importée à la main puis supprimée dans l'appli (seances.js, supprimer) : déjà vue, reprise seulement si l'utilisateur la coche
+    try { t0.push(...JSON.parse(localStorage.getItem('radar.garmin.sup') || '[]')); } catch {}
     for (const a of out) a.deja = !!E.vus[a.id] || t0.some(t => Math.abs(t - a.t) < 120000);
     out.corriges = await reprendreNoms(out, avant);
     if (out.length) { const m = Math.max(...out.map(a => a.t)); if (!(E.derniereVue > m)) noter({ derniereVue: m }); }

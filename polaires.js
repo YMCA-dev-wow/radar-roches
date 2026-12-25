@@ -63,11 +63,11 @@ const Polaires = (() => {
   }
   const iA = r => { const k = Math.round((Math.abs(r) - ANGLES[0]) / PAS); return k >= 0 && k < ANGLES.length && Math.abs(Math.abs(r) - ANGLES[k]) <= PAS / 2 ? k : -1; };
   // L : séances d'un groupe → { tribord, babord : [vitesse dépassée 10 % du temps, ou null], n }
-  function courbe(L) {
+  function courbe(L, minS = MIN_SEANCES, minL = MIN_LIGNES) {
     const C = { n: L.length };
     for (const [am, sg] of [['tribord', -1], ['babord', 1]]) C[am] = ANGLES.map((_, k) => {
       const v = []; let n = 0; for (const x of L) { let vu = false; for (const [r, w] of x.l) if (r * sg > 0 && iA(r) === k) { v.push(w); vu = true; } if (vu) n++; }
-      return n >= MIN_SEANCES && v.length >= MIN_LIGNES ? med(v, .9) : null;
+      return n >= minS && v.length >= minL ? med(v, .9) : null;
     });
     return C;
   }
@@ -91,5 +91,20 @@ const Polaires = (() => {
     const d = moy(D), h = hasard(); let k = 0; for (let n = 0; n < 2000; n++) if (Math.abs(moy(D.map(x => h() < .5 ? -x : x))) >= Math.abs(d)) k++;
     return { d, net: k / 2000 < .01 };
   }
-  return { ANGLES, MIN_SEANCES, NET, deSeance, corriger, courbe, comparer, amures, lignes, decalage };
+  // G : [{ coul, c : courbe }] → SVG (styles des textes : page)
+  function graphe(G) {
+    const X = 175, Y = 172, Rm = 146, u = S.vit(1).u, V = v => +S.vit(v, 3).n.replace(',', '.'), tout = G.flatMap(g => [...g.c.tribord, ...g.c.babord]).filter(v => v != null).map(V);
+    if (!tout.length) return '';
+    const mx = Math.max(...tout), pas = [1, 2, 5, 10].find(p => mx * .5 / p <= 4) || 10, v0 = Math.floor(Math.min(...tout) * .6 / pas) * pas, v1 = Math.ceil(mx / pas) * pas;
+    const r = v => 18 + (v - v0) / (v1 - v0) * (Rm - 18), pt = (a, d) => [(X + d * Math.sin(a * R)).toFixed(1), (Y - d * Math.cos(a * R)).toFixed(1)]; let h = '';
+    for (let v = v0 + pas; v <= v1; v += pas) { const e = pt(14, r(v)); h += `<circle cx="${X}" cy="${Y}" r="${r(v).toFixed(1)}" fill="none" stroke="var(--ln2)" stroke-width=".8"/><text x="${e[0]}" y="${+e[1] + 10}" text-anchor="middle">${v}</text>`; }
+    for (const a of [45, 90, 135, -45, -90, -135]) { const e = pt(a, Rm), f = pt(a, Rm + 13); h += `<path d="M${X} ${Y}L${e}" stroke="var(--ln)"/><text x="${f[0]}" y="${+f[1] + 4}" text-anchor="middle">${Math.abs(a)}°</text>`; }
+    h += `<path d="M${X} 2v17m-5-6l5 7l5-7" stroke="var(--tx)" stroke-width="1.6" fill="none"/><text x="${X + 10}" y="11">vent</text><text x="4" y="14">Tribord amures</text><text x="4" y="27">vent de droite</text><text x="346" y="14" text-anchor="end">Bâbord amures</text><text x="346" y="27" text-anchor="end">vent de gauche</text><text x="346" y="338" text-anchor="end">vitesse en ${u}</text>`;
+    for (const g of G) for (const [am, sg] of [['tribord', -1], ['babord', 1]]) {
+      let d = '', trou = 9; g.c[am].forEach((v, k) => { if (v == null) { trou++; return; } const p = pt(sg * ANGLES[k], r(V(v))); d += (trou > 1 ? 'M' : 'L') + p.join(' '); trou = 0; h += `<circle cx="${p[0]}" cy="${p[1]}" r="2.8" fill="${g.coul}"/>`; });
+      h += `<path d="${d}" fill="none" stroke="${g.coul}" stroke-width="2.4" stroke-linejoin="round"/>`;
+    }
+    return `<svg viewBox="0 0 350 342" role="img" aria-label="Polaire">${h}</svg>`;
+  }
+  return { graphe, ANGLES, MIN_SEANCES, NET, deSeance, corriger, courbe, comparer, amures, lignes, decalage };
 })();
