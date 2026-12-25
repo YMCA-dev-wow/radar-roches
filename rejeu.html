@@ -60,16 +60,22 @@
   #medChoix { position: absolute; top: 140px; right: 10px; z-index: 900; display: flex; flex-direction: column; gap: 4px; width: 124px; }
   #medChoix button { font-size: 11px; padding: 3px 0; border-radius: 8px; background: rgba(7,19,24,.9); color: var(--muted); }
   #medChoix button.sel { color: var(--accent); border-color: var(--accent); }
-  #medAfficher { position: absolute; top: 10px; right: 10px; z-index: 900; padding: 6px 10px; font-size: 12px; background: rgba(7,19,24,.9); }
+  #medAfficher { position: absolute; top: 10px; right: 10px; z-index: 900; }
   /* légende de la couleur de trace */
   #legendeC { position: absolute; left: 10px; bottom: 10px; z-index: 800; background: rgba(7,19,24,.9); border: 1px solid var(--line); border-radius: 10px; padding: 5px 8px; font-size: 11px; color: var(--muted); width: max-content; min-width: 170px; max-width: calc(100% - 20px); }
   #legendeC .modes { display: flex; gap: 4px; flex-wrap: nowrap; }
   #legendeC .modes button { padding: 2px 7px; font-size: 11px; line-height: 1.4; border-radius: 10px; white-space: nowrap; flex: none; }
   #legendeC .modes button.sel { background: var(--accent); color: #04221f; border-color: var(--accent); font-weight: 600; }
   /* pastille vent (en haut à gauche de la carte) */
-  #ventP { position: absolute; left: 10px; top: 10px; z-index: 850; display: flex; align-items: center; gap: 8px; background: rgba(7,19,24,.92); border: 1px solid var(--ln2); border-radius: 14px; padding: 5px 10px 5px 5px; cursor: pointer; max-width: calc(100% - 160px); }
-  #ventP svg { width: 38px; height: 38px; flex: none; }
-  #ventP b { font-size: 15px; display: block; line-height: 1.15; } #ventP small { display: block; font-size: 10px; color: var(--muted); white-space: nowrap; }
+  .mer { display: grid; grid-template-columns: 1fr 62px 54px 66px; align-items: center; border-top: 1px solid var(--line); padding: 9px 5px; font-size: 14px; } .mer > *:not(:first-child) { text-align: right; } .mer b { font-size: 18px; } .mer u { text-decoration: none; font-size: 11px; color: var(--muted); font-weight: 400; margin-left: 2px; } .mer small { display: block; color: var(--muted); font-size: 11.5px; }
+  .mer.p b, .mer.p > span:first-child { color: var(--accent); } .mer0 { color: var(--muted); font-size: 12px; line-height: 1.4; margin: 6px 5px 0; }
+  /* vent et vagues : pastilles à gauche, chacune repliable en bouton rond (✕ pour masquer, bouton pour afficher) */
+  #pastilles { position: absolute; left: 10px; top: 10px; z-index: 850; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: calc(100% - 150px); pointer-events: none; } #pastilles > * { pointer-events: auto; }
+  .past { display: flex; align-items: center; gap: 8px; background: rgba(7,19,24,.92); border: 1px solid var(--ln2); border-radius: 14px; padding: 5px 0 5px 5px; cursor: pointer; max-width: 100%; box-sizing: border-box; }
+  .past svg { width: 38px; height: 38px; flex: none; } .past > div { min-width: 0; overflow: hidden; }
+  .past b { font-size: 15px; display: block; line-height: 1.15; white-space: nowrap; } .past small { display: block; font-size: 10px; color: var(--muted); white-space: nowrap; }
+  .past .mas { align-self: stretch; flex: none; width: 30px; margin: -5px 0; padding: 0; background: none; border: 0; color: var(--muted); font-size: 13px; }
+  .rondM { width: 42px; height: 42px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgba(7,19,24,.92); border: 1px solid var(--ln2); color: var(--accent); } .rondM svg { width: 24px; height: 24px; } .rondM.plein svg { width: 38px; height: 38px; }
   .srcV { font-size: 9px; border-radius: 6px; padding: 0 5px; background: var(--p2); color: var(--muted); border: 1px solid var(--line); margin-left: 3px; }
   .srcV.saisi { color: var(--accent); border-color: var(--accent); }
   #legendeAll { display: flex; gap: 8px; margin-top: 5px; } #legendeAll i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 3px; }
@@ -218,8 +224,9 @@
   </div>
   <div id="medaillon"><div class="contenu" id="medContenu"></div><div class="capot" id="medCapot" title="Échanger avec la vue principale"></div><span class="lab" id="medLab"></span></div>
   <div id="medChoix"><button data-v="radar">Radar</button><button data-v="montre">Montre</button><button data-v="sauts" id="medChoixSauts">Sauts</button><button data-v="masquer">Masquer</button></div>
-  <button id="medAfficher" hidden>▣ Médaillon</button>
-  <div id="ventP" hidden title="Vent : touche pour le détail"></div>
+  <button id="medAfficher" class="rondM" title="Afficher le médaillon" aria-label="Afficher le médaillon" hidden></button>
+  <div id="pastilles"><div id="ventP" class="past" hidden title="Vent : touche pour le détail"></div><button id="ventR" class="rondM plein" title="Afficher le vent" aria-label="Afficher le vent" hidden></button>
+    <div id="vagP" class="past" hidden title="Vagues : touche pour le détail"></div><button id="vagR" class="rondM plein" title="Afficher les vagues" aria-label="Afficher les vagues" hidden></button></div>
   <div id="legendeC"><div class="modes"><button data-v="vitesse">Vitesse</button><button data-v="profondeur">Profondeur</button><button data-v="allure" id="modeAllure" hidden>Allure</button><button data-v="aucune">Aucune</button></div>
     <div id="legendeAll" hidden><span><i style="background:#ff7ab6"></i>près</span><span><i style="background:#9be15d"></i>travers</span><span><i style="background:#5ac8fa"></i>portant</span></div>
     <div id="legendeGrad"><div class="grad" id="gradC"></div><div class="ech"><span id="gradMin"></span><span id="gradMil"></span><span id="gradMax"></span></div></div><div class="points"><button id="bMan" hidden title="Afficher les jibes et tacks sur la carte"><i></i>Jibes et tacks</button><button id="bPSauts" hidden title="Afficher les sauts sur la carte"><i></i>Sauts</button></div></div>
@@ -262,6 +269,7 @@
   <h2 style="display:flex;align-items:center;gap:6px">Vent et manœuvres <span class="srcV" id="vSrc" style="margin-left:auto"></span></h2>
   <div class="sub" id="vPortion"></div>
   <div class="grilleR" id="vGrille"></div>
+  <div id="vMer"></div>
   <h2>Meilleure VMG et son cap <span class="sub" id="vVmgNote" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h2>
   <div class="capsV" id="vCaps"></div>
   <div class="grilleR" id="vVmg"></div>
@@ -1403,6 +1411,7 @@ document.querySelectorAll('#medChoix button').forEach(b => b.onclick = () => {
   if (vuePrinc === 'carte') vueMed = b.dataset.v; else vuePrinc = b.dataset.v;
   placerVues();
 });
+$('medAfficher').innerHTML = icone('radar', 24);
 $('medAfficher').onclick = () => { medVisible = true; placerVues(); };
 // vue « sauts » : trajectoires superposées, le saut choisi en blanc
 function dessinerMed() {
@@ -1620,7 +1629,28 @@ async function chargerVent() {
   // au spot : milieu de la trace ; traversée : repères le long de la trace (vent à la position du rider) — vent.js
   try { await Vent.arome(idVent, pts.map(p => ({ lat: p.lat, lon: p.lon, t: p.t })), pts[0].t, pts[pts.length - 1].t); ventCourant = Vent.courant(idVent); majVent(); }
   catch (e) { /* hors réseau ou séance trop ancienne : pastille « Saisir le vent » */ }
-  ventCherche = false; majPastilleVent();
+  ventCherche = false; majPastilleVent(); chargerVagues();
+}
+// vagues de la séance (moyenne, prévision au large) : valeurs gardées, sinon demandées une fois
+let vagS = null;
+async function chargerVagues() {
+  const s = seanceCourante; vagS = null; majPastilleVagues(); if (!s) return;
+  try {
+    let m = (await MeteoSeances.attacher([s]))[0].houle;
+    if (!m && navigator.onLine) m = (await MeteoSeances.houle([s])).get(s.id);
+    if (s === seanceCourante) { vagS = m || null; majPastilleVagues(); }
+  } catch (e) { console.warn('vagues', e); }
+}
+const VAGUE_SVG = '<svg viewBox="0 0 38 38" width="38" height="38"><circle cx="19" cy="19" r="17" fill="#0b2024" stroke="#1f5a57"/><path d="M7 17 q3 -5 6 0 t6 0 t6 0 t6 0 M7 24 q3 -5 6 0 t6 0 t6 0 t6 0" fill="none" stroke="#5ee6d6" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const MASQUER = '<button class="mas" title="Masquer" aria-label="Masquer">✕</button>';
+// chaque pastille affichée ou repliée en bouton rond : choix gardé d'une séance à l'autre
+const past = { vent: Seances.pref('fiche.ventVisible', true), vag: Seances.pref('fiche.vagVisible', true) };
+function voirPastille(k, v) { past[k] = v; Seances.setPref(k === 'vent' ? 'fiche.ventVisible' : 'fiche.vagVisible', v); (k === 'vent' ? majPastilleVent : majPastilleVagues)(); }
+function majPastilleVagues() {
+  const l = MeteoSeances.vagues(vagS), [a, b] = l;
+  $('vagP').hidden = !a || !past.vag; $('vagR').hidden = !a || past.vag; if (!a) return;
+  $('vagR').innerHTML = VAGUE_SVG;
+  $('vagP').innerHTML = VAGUE_SVG + `<div><b>${MeteoSeances.court(a)}</b><small>${a.d != null ? Vent.cardinal(a.d) + ' ' + a.d + '° ' : ''}<span class="srcV">${a.nom}</span></small>${b ? `<small>${b.nom.toLowerCase()} ${MeteoSeances.court(b)}</small>` : ''}</div>` + MASQUER;
 }
 // après chaque changement de vent : allures de chaque point, pastille, trace, résumé
 function majVent() {
@@ -1634,15 +1664,18 @@ function majVent() {
 const roseSVG = (deg, taille = 38) => `<svg viewBox="0 0 38 38" width="${taille}" height="${taille}"><circle cx="19" cy="19" r="17" fill="#0b2024" stroke="#1f5a57"/><text x="19" y="8" fill="#7fb8b2" font-size="6" text-anchor="middle">N</text>
   <g transform="rotate(${deg} 19 19)"><line x1="19" y1="8" x2="19" y2="30" stroke="#5ee6d6" stroke-width="2.4"/><path d="M19 31 L14 23 L24 23Z" fill="#5ee6d6"/></g></svg>`; // flèche : où va le vent
 function majPastilleVent() {
-  const el = $('ventP');
-  if (!pts.length || !idVent || (!ventCourant && ventCherche)) { el.hidden = true; return; }
-  if (!ventCourant) { el.hidden = false; el.innerHTML = '<span style="padding:5px 0 5px 6px">🌬 Saisir le vent</span>'; return; }
+  const el = $('ventP'), rond = $('ventR');
+  if (!pts.length || !idVent || (!ventCourant && ventCherche)) { el.hidden = rond.hidden = true; return; }
+  el.hidden = !past.vent; rond.hidden = past.vent;
+  if (!ventCourant) { rond.innerHTML = '🌬'; el.innerHTML = '<span style="padding:5px 0 5px 6px">🌬 Saisir le vent</span>' + MASQUER; return; }
   const w = Vent.a(ventCourant, cur);
-  el.hidden = false;
+  if (!past.vent) { rond.innerHTML = roseSVG(w.dir); return; }
   el.innerHTML = roseSVG(w.dir) + `<div><b>${fmtVit(w.v)}</b><small>${Vent.cardinal(w.dir)} ${Math.round(w.dir)}° <span class="srcV${ventCourant.source === 'saisi' ? ' saisi' : ''}">${ventCourant.source === 'saisi' ? 'Saisi' : 'AROME'}</span></small>` +
-    (w.raf ? `<small>rafales ${fmtVit(w.raf)}</small>` : '') + `</div>`;
+    (w.raf ? `<small>rafales ${fmtVit(w.raf)}</small>` : '') + `</div>` + MASQUER;
 }
-$('ventP').onclick = () => ouvrirVent();
+$('ventP').onclick = e => { if (e.target.closest('.mas')) voirPastille('vent', false); else ouvrirVent(); };
+$('vagP').onclick = e => { if (e.target.closest('.mas')) return voirPastille('vag', false); if (!ventCourant) return; ouvrirVent(); $('vMer').scrollIntoView({ block: 'center' }); };
+$('ventR').onclick = () => voirPastille('vent', true); $('vagR').onclick = () => voirPastille('vag', true);
 // analyse sur la portion de frise affichée (toute la séance sans zoom)
 function analyseFenetre() {
   if (!ventCourant) return null;
@@ -1662,6 +1695,7 @@ function remplirVent() {
   const V = x => { const v = Seances.vit(x); return `${v.n}<u>${v.u}</u>`; }, deg = d => `${Vent.cardinal(d)} <u>${Math.round(d)}°</u>`;
   $('vGrille').innerHTML = [[V(r.v), 'vent moyen'], [r.raf ? V(r.raf) : '–', 'rafale max'], [`${Seances.vit(r.deb.v).n} → ${Seances.vit(r.fin.v).n}`, `début → fin (${Seances.vit(0).u})`],
     [`${Vent.cardinal(r.deb.dir)} → ${Vent.cardinal(r.fin.dir)}`, `${Math.round(r.deb.dir)}° → ${Math.round(r.fin.dir)}°`]].map(([x, l]) => `<div><b>${x}</b><small>${l}</small></div>`).join('');
+  $('vMer').innerHTML = vagS && !vagS.rien ? '<h2>État de la mer' + (estZoome() ? ' <span class="sub" style="text-transform:none;letter-spacing:0;font-weight:400">· toute la séance</span>' : '') + '</h2>' + MeteoSeances.lignes(vagS) : '';
   const ang = x => x == null ? '–' : Math.round(x) + '°';
   const BM = manVent ? Manoeuvres.bilan(manVent.filter(m => m.t >= a && m.t <= b), Seances.seuilMan(seanceCourante && seanceCourante.sport)) : null;
   // jibes et tacks de la portion : réussite, vitesse gardée, réussite selon l'amure de départ
@@ -1694,7 +1728,7 @@ $('vRech').onclick = async () => {
   try { if (seanceCourante) ok = await MeteoSeances.recharger(seanceCourante, P); else { await Vent.recharger(id, P, pts[0].t, pts[pts.length - 1].t); ok = true; } } catch (e) { console.warn('météo', e); }
   b.disabled = false; b.textContent = '↻ Recharger la météo'; if (id !== idVent) return;
   if (!ok) return alert('Open-Meteo ne répond pas pour cette séance. Les valeurs déjà connues sont gardées.');
-  ventCourant = Vent.courant(idVent); majVent(); remplirVent(); b.textContent = '✓ Météo rechargée'; setTimeout(() => { b.textContent = '↻ Recharger la météo'; }, 2500);
+  await chargerVagues(); ventCourant = Vent.courant(idVent); majVent(); if (ventCourant) remplirVent(); b.textContent = '✓ Météo rechargée'; setTimeout(() => { b.textContent = '↻ Recharger la météo'; }, 2500);
 };
 $('vArome').onclick = () => { Vent.revenirArome(idVent); ventCourant = Vent.courant(idVent); majVent(); remplirVent(); };
 // Saisie : valeur unique, heure par heure (heures locales couvrant la séance) ou relevés (heure de chaque ligne au choix :

@@ -115,13 +115,17 @@ const MeteoSeances = (() => {
     if ((await houle([s], null, true)).size) ok = true;
     return ok;
   }
+  // vagues d'une séance, la plus haute d'abord : [{ nom, info, h, p, d }] ; vide si inconnues ou mer plate
+  const vagues = m => !m || m.rien ? [] : [['Mer du vent', 'levée par le vent du jour', m.mv], ['Houle', 'venue du large', m.ho]].filter(x => x[2] && x[2].h >= .05).map(([nom, info, x]) => ({ nom, info, ...x })).sort((a, b) => b.h - a.h);
+  const fleche = d => '↑↗→↘↓↙←↖'[Math.round(((d + 180) % 360) / 45) % 8];   // où vont les vagues
+  const court = x => Seances.fr(x.h, 1) + ' m' + (x.p ? ' · ' + Math.round(x.p) + ' s' : '');
   // lignes du bloc Météo : la plus haute d'abord, en couleur
   function lignes(m) {
     if (!m) return ''; if (m.rien) return '<div class="mer0">Pas de prévision de vagues pour ce lieu ou cette date.</div>';
-    const l = [['Mer du vent', 'levée par le vent du jour', m.mv], ['Houle', 'venue du large', m.ho]].filter(x => x[2] && x[2].h >= .05).sort((a, b) => b[2].h - a[2].h);
+    const l = vagues(m);
     if (!l.length) return '<div class="mer0">Mer plate au large.</div>';
-    const f = x => Seances.fr(x, 1), fl = d => '↑↗→↘↓↙←↖'[Math.round(((d + 180) % 360) / 45) % 8];
-    return l.map(([n, t, x], i) => `<div class="mer${i ? '' : ' p'}"><span>${n}<small>${t}</small></span><b>${f(x.h)}<u>m</u></b><span>${x.p ? f(x.p) + '<u>s</u>' : ''}</span><span>${x.d != null ? fl(x.d) + ' ' + Vent.cardinal(x.d) : ''}</span></div>`).join('') + '<div class="mer0">Prévision au large : au bord, les vagues peuvent être différentes.</div>';
+    const f = x => Seances.fr(x, 1);
+    return l.map((x, i) => `<div class="mer${i ? '' : ' p'}"><span>${x.nom}<small>${x.info}</small></span><b>${f(x.h)}<u>m</u></b><span>${x.p ? f(x.p) + '<u>s</u>' : ''}</span><span>${x.d != null ? fleche(x.d) + ' ' + Vent.cardinal(x.d) : ''}</span></div>`).join('') + '<div class="mer0">Prévision au large : au bord, les vagues peuvent être différentes.</div>';
   }
-  return { serie, lue, pour, houle, attacher, recharger, lignes };
+  return { serie, lue, pour, houle, attacher, recharger, lignes, vagues, fleche, court };
 })();

@@ -63,3 +63,6 @@ html.clavier .barre-nav { display: none; }
 .zoneLigne > div { flex: 1; } .zoneLigne small { color: var(--mu); } .zoneLigne small.ok { color: var(--ok); } .zoneLigne small.ko { color: var(--warn); }
 .zoneLigne .barre { height: 6px; background: var(--p2); border-radius: 3px; margin-top: 6px; overflow: hidden; }
 .zoneLigne .barre i { display: block; height: 100%; width: 0; background: var(--ac); }
+/* mer du vent et houle (meteo_seances.js : résumé et détail de séance) */
+.mer { display: grid; grid-template-columns: 1fr 62px 54px 66px; align-items: center; border-top: 1px solid var(--ln); padding: 9px 5px; font-size: 14px; } .mer > *:not(:first-child) { text-align: right; } .mer b { font-size: 18px; } .mer u { text-decoration: none; font-size: 11px; color: var(--mu); font-weight: 400; margin-left: 2px; } .mer small { display: block; color: var(--mu); font-size: 11.5px; }
+.mer.p b, .mer.p > span:first-child { color: var(--ac); } .mer0 { color: var(--mu); font-size: 12px; line-height: 1.4; margin: 6px 5px 0; }

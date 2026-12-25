@@ -19,7 +19,7 @@
   .carteR { position: relative; border-radius: 16px; overflow: hidden; border: 1px solid var(--ln); background: #0c2329; margin-bottom: 10px; cursor: pointer; }
   .carteR svg { display: block; width: 100%; height: auto; }
   .carteR .pil { position: absolute; background: rgba(7,19,24,.88); border: 1px solid var(--ln); border-radius: 12px; padding: 3px 9px; font-size: 12px; }
-  .carteR .vent { left: 8px; top: 8px; } .carteR .aller { right: 8px; bottom: 8px; color: var(--ac); border-color: var(--ln2); border-radius: 16px; padding: 5px 11px; }
+  .carteR .vent { left: 8px; top: 8px; } .carteR .vagues { left: 8px; top: 39px; } .carteR .vagues.seul { top: 8px; } .carteR .aller { right: 8px; bottom: 8px; color: var(--ac); border-color: var(--ln2); border-radius: 16px; padding: 5px 11px; }
   .carteR .leg { left: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--mu); }
   .carteR .leg i { width: 46px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #2f7fa3, #5ee6d6, #ffd60a, #ff9f0a); }
   .bloc { background: var(--p1); border: 1px solid var(--ln); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
@@ -39,8 +39,6 @@
   .courbe { display: block; width: 100%; height: 48px; margin-bottom: 4px; }
   .barresH { display: flex; align-items: flex-end; gap: 3px; height: 38px; margin-top: 8px; }
   .barresH i { flex: 1; background: var(--ac); border-radius: 2px 2px 0 0; opacity: .85; min-height: 2px; }
-  .mer { display: grid; grid-template-columns: 1fr 62px 54px 66px; align-items: center; border-top: 1px solid var(--ln); padding: 9px 5px; font-size: 14px; } .mer > *:not(:first-child) { text-align: right; } .mer b { font-size: 18px; } .mer u { text-decoration: none; font-size: 11px; color: var(--mu); font-weight: 400; margin-left: 2px; } .mer small { display: block; color: var(--mu); font-size: 11.5px; }
-  .mer.p b, .mer.p > span:first-child { color: var(--ac); } .mer0 { color: var(--mu); font-size: 12px; line-height: 1.4; margin: 6px 5px 0; }
   .btnL { display: flex; justify-content: center; width: 100%; background: var(--p2); border: 1px solid var(--ln2); color: var(--ac); border-radius: 12px; padding: 11px; font-size: 14px; font-weight: 600; margin: 2px 0 10px; text-decoration: none; }
   .ws { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--ln); padding: 7px 0 5px; font-size: 13.5px; } .ws div { flex: 1; min-width: 0; } .ws small { display: block; color: var(--mu); font-size: 12px; margin-top: 1px; }
   .ws button { background: none; border: 1px solid var(--ln2); border-radius: 14px; color: var(--ac); font-size: 13px; padding: 7px 12px; cursor: pointer; } .ws.non div { opacity: .5; } .ws.non b { text-decoration: line-through; }
@@ -177,11 +175,12 @@ function rendre() {
   }
   const fl = vr ? '↑↗→↘↓↙←↖'[Math.round(((vr.dir + 180) % 360) / 45) % 8] + ' ' : '';
   const ventTxt = ventM != null ? `${fl}${S.vit(ventM).n} ${S.vit(ventM).u}${rafM ? ' · raf. ' + S.vit(rafM).n : ''}${vr ? ' · ' + Vent.cardinal(vr.dir) : ''}` : '';
+  const vg = MeteoSeances.vagues(houle)[0], vagTxt = vg ? `🌊 ${vg.d != null ? MeteoSeances.fleche(vg.d) + ' ' : ''}${MeteoSeances.court(vg)}${vg.d != null ? ' · ' + Vent.cardinal(vg.d) : ''}` : '';
   // matos : entrées choisies, puis catégories du sport encore vides (à compléter)
   const cats = S.categories(s.sport), m = s.matos || {};
   const chipsM = cats.map(c => { const it = c.items.find(i => i.id === m[c.id]); return it ? `<span class="chipM" data-z="matos">${esc(it.nom)}</span>` : `<span class="chipM manque" data-z="matos">＋ ${esc(c.nom)}</span>`; }).join('');
   const sautsT = sautsB.slice().sort((a, b) => a.t - b.t), hmx = Math.max(0.1, ...sautsT.map(x => x.h || 0)), volMax = sautsT.length ? Math.max(...sautsT.map(x => x.vol || 0)) : 0;
-  let h = `<div class="carteR" id="carte">${carteSVG()}${ventTxt ? `<span class="pil vent">${ventTxt}</span>` : ''}${pts && ch && !manu ? '<span class="pil leg"><i></i>vitesse</span>' : ''}<span class="pil aller">Carte et rejeu ›</span>${osm ? '<span class="osmC">© OpenStreetMap</span>' : ''}</div>`;
+  let h = `<div class="carteR" id="carte">${carteSVG()}${ventTxt ? `<span class="pil vent">${ventTxt}</span>` : ''}${vagTxt ? `<span class="pil vagues${ventTxt ? '' : ' seul'}" title="${vg.nom}">${vagTxt}</span>` : ''}${pts && ch && !manu ? '<span class="pil leg"><i></i>vitesse</span>' : ''}<span class="pil aller">Carte et rejeu ›</span>${osm ? '<span class="osmC">© OpenStreetMap</span>' : ''}</div>`;
   // blocs : chacun construit s'il a des données, puis affichés dans l'ordre choisi (resume_perso.html)
   const X = {}, corr = S.corrDe(s.sources);
   if (man) MM.set(s.id, { ...(MM.get(s.id) || {}), l: man });
@@ -316,8 +315,8 @@ $('bMenu').onclick = () => {
   rendre();
   // météo affichée et pas encore connue : demandée une fois, puis gardée
   const voirMeteo = async () => {
-    if (!(s.trace || []).length || !S.blocsResume().some(b => b.id === 'meteo' && b.on)) return;
-    try { if (!meteo || meteo.temp == null) { const m = (await MeteoSeances.serie([s])).get(s.id); if (m) { meteo = m; rendre(); } } } catch {}
+    if (!(s.trace || []).length) return; const bloc = S.blocsResume().some(b => b.id === 'meteo' && b.on);   // vagues : aussi sur la carte
+    try { if (bloc && (!meteo || meteo.temp == null)) { const m = (await MeteoSeances.serie([s])).get(s.id); if (m) { meteo = m; rendre(); } } } catch {}
     try { if (!houle) { const m = (await MeteoSeances.houle([s])).get(s.id); if (m) { s.houle = houle = m; rendre(); } } } catch {}
   };
   voirMeteo();

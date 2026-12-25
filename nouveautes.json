@@ -2,6 +2,15 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 132,
+      "date": "2026-12-25",
+      "titre": "Vagues sur la carte, médaillons à masquer",
+      "points": [
+        "Les vagues dominantes (mer du vent ou houle) s'affichent sous le vent, sur la carte du résumé et dans le détail de la séance.",
+        "Détail de la séance : vent, vagues et médaillon se masquent séparément. Un bouton rond les réaffiche."
+      ]
+    },
+    {
       "id": 131,
       "date": "2026-12-25",
       "titre": "Houle, mer du vent et stockage",
