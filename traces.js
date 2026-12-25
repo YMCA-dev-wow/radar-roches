@@ -280,6 +280,36 @@ const Traces = (() => {
     return { l: S.filter(q => q.e === 'T').map(q => [pts[q.a].t, pts[q.b].t]), m };
   }
 
+  // Walks of shame sans relief du fond (lacs, Rance, autres côtes), d'après l'allure : après la première navigation (60 s à plus
+  // de 11 km/h), au moins 60 s à 3 – 7,5 km/h, presque en ligne droite et sans à-coups (fenêtres de 60 s, arrêts de 45 s au plus),
+  // commencées à plus de 200 m du début de la trace et qui en rapprochent d'au moins 150 m. Reste à vérifier la distance au rivage
+  // (bilan.js) : sans elle, une navigation lente passe pour une marche. Mis au point le 25/12/2026 sur 103 séances où le relief est connu.
+  // → [{ a, b, d, e, sug: 1, lat, lon }…] ; lat, lon : début de la marche
+  function marchesAllure(pts) {
+    const n = pts.length; if (n < 60) return [];
+    const cum = [0]; for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + distM(pts[i - 1], pts[i]);
+    let nav = -1;
+    for (let i = 0, j = 0; i < n && nav < 0; i++) { while (j < n - 1 && pts[j].t - pts[i].t < 60000) j++; const dt = (pts[j].t - pts[i].t) / 1000; if (dt >= 60 && dt < 90 && (cum[j] - cum[i]) / dt > 3) nav = i; }
+    if (nav < 0) return [];
+    const M = []; let c = null;
+    for (let i = nav, a = nav, b = nav; i < n; i++) {
+      while (pts[i].t - pts[a].t > 30000) a++;
+      if (b < i) b = i; while (b < n - 1 && pts[b + 1].t - pts[i].t <= 30000) b++;
+      const dt = (pts[b].t - pts[a].t) / 1000; if (dt < 30) continue;
+      const net = distM(pts[a], pts[b]), v = net / dt * 3.6; if (v < 3 || v > 7.5 || net < 0.85 * (cum[b] - cum[a])) continue;
+      const w = pts.slice(a, b + 1).map(p => p.v * 3.6).sort((x, y) => x - y), q = f => w[Math.floor(f * (w.length - 1))];
+      if (q(0.9) > 9 || q(0.9) - q(0.1) > 3.5) continue;
+      if (c && pts[i].t - pts[c.b].t < 45000) c.b = i; else M.push(c = { a: i, b: i });
+    }
+    const out = [];
+    for (const q of M) {
+      const d0 = distM(pts[0], pts[q.a]); let k = q.a, dm = d0;
+      for (let i = q.a; i <= q.b; i++) { const d = distM(pts[0], pts[i]); if (d < dm) { dm = d; k = i; } }
+      if (d0 > 200 && d0 - dm >= 150 && pts[k].t - pts[q.a].t >= 60000) out.push({ a: pts[q.a].t, b: pts[k].t, d: Math.round(cum[k] - cum[q.a]), e: Math.round(d0), sug: 1, lat: pts[q.a].lat, lon: pts[q.a].lon });
+    }
+    return out;
+  }
+
   // Fin de séance en voiture (montre oubliée) : au moins 60 s à plus de 13,5 m/s de moyenne (49 km/h), puis plus de retour :
   // la trace finit à plus de 1,5 km. → heure du dernier moment presque à l'arrêt avant ce trajet, ou null
   function voiture(pts) {
@@ -462,5 +492,5 @@ const Traces = (() => {
       + '\n</trkseg></trk>\n</gpx>\n';
   }
 
-  return { corriger, terreMer, voiture, prioriser, ecart, fusionner, cardio, lire, completer, chiffres, alleger, gpx, pompage, distM, rognerKite, distVol, sautsVol };
+  return { corriger, terreMer, marchesAllure, voiture, prioriser, ecart, fusionner, cardio, lire, completer, chiffres, alleger, gpx, pompage, distM, rognerKite, distVol, sautsVol };
 })();

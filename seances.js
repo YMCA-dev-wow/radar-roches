@@ -159,12 +159,21 @@ const Seances = (() => {
   // Rangées par source : elles suivent le fichier quand la séance est regroupée ou séparée ; appliquées à chaque lecture (corriger).
   const corriger = (src, R) => Traces.corriger(R, src && meta().corr[src], src && terreDe(src));
   // ---------- à terre / en mer (Traces.terreMer, calculé une fois par source dans bilan.html) ----------
-  // radar.terre[src] = { v, l, m } ou { v, ko } ; mar 0 : marée prédite faute de réseau (nouvel essai plus tard, 3 fois au plus)
+  // radar.terre[src] = { v, l, m } ou { v, ko } ; mar 0 : marée prédite faute de réseau (nouvel essai plus tard, 3 fois au plus ; 8 pour un rivage OpenStreetMap non obtenu)
   const V_TERRE = 1; let terreC = null, terreT = null;
   const terres = () => { const t = localStorage.getItem('radar.terre'); if (t !== terreT || !terreC) { terreT = t; try { terreC = JSON.parse(t) || {}; } catch { terreC = {}; } } return terreC; };
-  const terreDe = src => { const x = terres()[src]; return x && x.v === V_TERRE ? x : null; };
+  // Sans relief (ko 'zone') : { s : 1 recherche faite, m : marches suggérées (allure et rivage), sp : sport }. Elles comptent comme à terre
+  // tant que l'utilisateur ne les a pas retirées ; ignorées en paddle, surf et voile (l'allure ne distingue pas la marche).
+  const SANS_MARCHE = ['sup', 'surf', 'foil', 'voile'];
+  const terreDe = src => {
+    const x = terres()[src]; if (!x || x.v !== V_TERRE) return null;
+    if (!x.s || !(x.m || []).length) return x;
+    const M = meta(), g = Object.keys(M.groupes).find(k => M.groupes[k].includes(src)), e = M.seances[g || src] || {};
+    const m = SANS_MARCHE.includes(e.sport !== undefined ? e.sport : x.sp) ? [] : x.m;
+    return { ...x, m, l: m.filter(q => !marcheEcartee(q, e.sansMarche)).map(q => [q.a, q.b]) };
+  };
   const sigTerre = src => { const x = terreDe(src); return x && x.l && x.l.length ? JSON.stringify(x.l) : ''; };
-  const terreAFaire = src => { const x = terreDe(src); return !x || (x.mar === 0 && x.n < 3 && navigator.onLine); };
+  const terreAFaire = src => { const x = terreDe(src); return !x || (x.ko === 'zone' && !x.s) || (x.mar === 0 && x.n < (x.s ? 8 : 3) && navigator.onLine); };
   // → true si le tri change les chiffres de la source (résumés à relire)
   async function setTerre(src, x) {
     const avant = sigTerre(src) + JSON.stringify((terreDe(src) || {}).m || []), t = terres(), n = ((t[src] || {}).n || 0) + 1;
@@ -181,11 +190,14 @@ const Seances = (() => {
   }
   // e.sansMarche : true = toutes écartées, sinon liste [[t0, t1]…] des écartées (reconnues par recouvrement : elles restent écartées si le calcul bouge un peu)
   const marcheEcartee = (m, non) => non === true || (Array.isArray(non) && non.some(([a, b]) => m.a < b && m.b > a));
-  // écarter ou rétablir une marche (m absent : toutes) ; met à jour la séance affichée
+  // retirer ou rétablir une marche (m absent : toutes) ; met à jour la séance affichée
   function ecarterMarche(s, m, non) {
     const t = marchesDe(s.sources), hors = t.filter(x => !m || x.a === m.a ? non : marcheEcartee(x, s.sansMarche));
+    const sug = t.some(x => x.sug);
     s.sansMarche = hors.length ? hors.map(x => [x.a, x.b]) : false; s.marches = t.filter(x => !marcheEcartee(x, s.sansMarche));
     modifier(s.id, { sansMarche: s.sansMarche });
+    if (sug) try { sessionStorage.setItem('seances.corrige', Date.now()); } catch {}
+    return sug;   // les chiffres de la séance changent : à relire
   }
   function corrDe(srcs) {
     const l = srcs.map(x => meta().corr[x]).filter(Boolean), un = k => { const c = l.find(x => x[k] != null); return c ? c[k] : null; };
@@ -316,7 +328,7 @@ const Seances = (() => {
   }
   async function calculerResume(s) {
     const R0 = Traces.lire(await contenu(s.src), s.nom), t0Brut = R0.pts.length ? R0.pts[0].t : null, R = corriger(s.src, R0), c = vSaisie([s.src], Traces.chiffres(R.pts));
-    const r = { v: VERSION_RESUME, t0Brut, taille: s.taille, nom: s.nom, type: R.type, nPos: R.pts.length, nSauts: R.sauts.length,
+    const r = { v: VERSION_RESUME, ter: sigTerre(s.src), t0Brut, taille: s.taille, nom: s.nom, type: R.type, nPos: R.pts.length, nSauts: R.sauts.length,
       hMax: R.sauts.reduce((m, x) => Math.max(m, x.hInt ?? x.h ?? 0), 0) /* hauteur intégrée (celle du rejeu), pas la chute libre */, profil: R.profil, sportAuto: PROFIL_SPORT[R.profil] || FIT_SPORT[R.sportFIT] || null, sportNom: R.sportNom || '', description: R.description || '' };
     if (R.type === 'manuel') { // vitesse constante : pas de vitesses max (records), de sauts ni de temps en déplacement
       const M = R.manuel, duree = M.t1 - M.t0, dist = c ? c.dist : (+M.dist || 0);
@@ -327,7 +339,7 @@ const Seances = (() => {
     return r;
   }
   async function resume(s) {
-    try { const r = await idbGet('resumes', s.src); if (r && r.v === VERSION_RESUME && r.taille === s.taille && !(r.type === 'fit' && !r.sportAuto && r.sportNom === undefined)) return r; } catch {}
+    try { const r = await idbGet('resumes', s.src); if (r && r.v === VERSION_RESUME && r.taille === s.taille && !(r.type === 'fit' && !r.sportAuto && r.sportNom === undefined) && (!(terreDe(s.src) || {}).s || (r.ter || '') === sigTerre(s.src))) return r; } catch {}
     const r = await calculerResume(s);
     try { await idbPut('resumes', s.src, r); } catch {}
     return r;
@@ -500,7 +512,7 @@ const Seances = (() => {
     const s = { id, t0Brut: Math.min(...R.map(r => r.t0Brut || r.t0)), sources: membres.map(x => x.src), groupe: membres.length > 1, t0: R[0].t0, t1: R[R.length - 1].t1, duree: sm('duree'), dist: sm('dist'),
       vInst: mx('vInst'), v2s: mx('v2s'), v100: mx('v100'), v250: mx('v250'), v500: mx('v500'), v1852: mx('v1852'), nSauts: sm('nSauts'), hMax: mx('hMax'), tTerre: sm('tTerre'),
       hist: R.some(r => r.hist) ? Array.from({ length: 17 }, (_, k) => R.reduce((a, r) => a + (r.hist ? r.hist[k] : 0), 0)) : null,
-      marches: marchesDe(membres.map(x => x.src)).filter(x => !marcheEcartee(x, e.sansMarche)), sansMarche: e.sansMarche || false, trie: membres.some(x => (terreDe(x.src) || {}).l),
+      marches: marchesDe(membres.map(x => x.src)).filter(x => !marcheEcartee(x, e.sansMarche)), sansMarche: e.sansMarche || false, trie: membres.some(x => { const t = terreDe(x.src); return t && t.l && !t.s; }), marchesNon: marchesDe(membres.map(x => x.src)).filter(x => marcheEcartee(x, e.sansMarche)).length,
       trace: R.flatMap(r => r.trace || []), traces: R.map(r => r.trace || []), type: R[0].type, profil: R[0].profil, manuel: R.every(r => r.manuel),
       sport: e.sport !== undefined ? e.sport : sportDe(membres[0]) || sportDuNom(R[0].sportNom), sportNom: R[0].sportAuto ? '' : R[0].sportNom || '', commentaire: e.commentaire || R.map(r => r.description).filter(Boolean).join(' / '), lieu: e.lieu || R[0].lieu || '',
       // nom saisi : seulement s'il diffère du port proposé avant le 16/12/2026 (la fiche Modifier enregistrait le nom affiché)

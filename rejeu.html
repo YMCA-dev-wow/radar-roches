@@ -1474,7 +1474,7 @@ function ouvrirResume(page = 0) {
   const V = x => { const v = Seances.vit(x); return `${v.n}<u>${v.u}</u>`; }, D = Seances.dist(c.dist);
   const hm = sauts.length ? Math.max(...sauts.map(x => x.hc)) : 0;
   // en déplacement : intervalles à au moins la vitesse de déplacement (Plus → Réglages généraux) ; le reste est « sous le seuil »
-  const vs = Seances.vit(c.seuil), lS = 'sous ' + vs.n.replace(/,0$/, '') + ' ' + vs.u, tri = c.tTerre > 60000, tSous = Math.max(0, c.tMer - c.tDepl), pS = c.tMer > 0 ? Math.round(tSous / c.tMer * 100) : 0;
+  const vs = Seances.vit(c.seuil), lS = 'sous ' + vs.n.replace(/,0$/, '') + ' ' + vs.u, marcheS = c.tTerre > 60000 && s && !s.trie, tri = c.tTerre > 60000 && !marcheS, tSous = Math.max(0, c.tMer - c.tDepl), pS = c.tMer > 0 ? Math.round(tSous / c.tMer * 100) : 0;
   const cases = [[Seances.duree(c.duree), tri ? 'durée totale' : 'durée'], [`${D.n}<u>${D.u}</u>`, tri ? 'distance en mer' : 'distance'], [V(c.vmoy), tri ? 'moyenne en mer' : 'moyenne'],
     [Seances.duree(c.tDepl), 'en déplacement'], [c.tDepl ? V(c.vDepl) : '–', 'moyenne en déplacement'], [Seances.duree(tSous), lS + ' · ' + pS + ' %'],
     [V(c.vInst), 'vitesse instantanée'], [V(c.v2s), 'max sur 2 s'], [V(c.v100), 'max sur 100 m'],
@@ -1482,6 +1482,7 @@ function ouvrirResume(page = 0) {
     [events.length, events.length > 1 ? 'alertes' : 'alerte'], [sauts.length, sauts.length > 1 ? 'sauts' : 'saut'], [sauts.length ? fr(hm) + '<u>m</u>' : '–', 'plus haut saut']];
   const fc = Traces.cardio(F.zoom ? pts.filter(p => p.t >= F.a && p.t <= F.b) : pts);
   if (fc) cases.push([fc.moy + '<u>bpm</u>', 'fréquence cardiaque moyenne'], [fc.max + '<u>bpm</u>', 'fréquence cardiaque max']);
+  if (marcheS) cases.push([Seances.duree(c.tTerre), 'walk of shame']);
   if (tri) cases.push([Seances.duree(c.tMer), 'en mer'], [Seances.duree(c.tTerre), 'à terre']);
   if (manuelCourant) cases.splice(3);   // séance manuelle : stats indisponibles masquées
   $('rGrille').innerHTML = cases.map(([b, l]) => `<div><b>${b}</b><small>${l}</small></div>`).join('');

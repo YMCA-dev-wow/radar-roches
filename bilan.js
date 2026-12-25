@@ -162,7 +162,34 @@ const Bilan = (() => {
       await Promise.all([...need].map(k => { const [x, y] = k.split('/').map(Number); return loadTile(x, y); }));
       for (let i = S.i0; i <= S.i1; i++) { const p = pts[i], f = fondA(p.lat, p.lon); p.prof = !f ? null : f.cote === -Infinity ? Infinity : niveauEau(p.lon, p.t, tm || undefined, p.lat) - f.cote; if (i % 1000 === 0) await pause(); }
     }
-    return Seances.setTerre(s.src, { ...Traces.terreMer(pts), mar });
+    const T = Traces.terreMer(pts); if (T.ko !== 'zone') return Seances.setTerre(s.src, { ...T, mar });
+    // pas de relief : marches suggérées d'après l'allure, gardées si elles commencent à moins de 300 m du rivage
+    etape = 'marches sans relief'; mar = 1;
+    let m = Traces.marchesAllure(pts), sp = null;
+    if (m.length) {
+      const R = await rivage(s.src, pts), pres = x => Math.min(Infinity, ...R.l.map(g => distLigne(x, g))) <= MARCHE_RIVAGE;
+      const l = m.filter(pres); if (l.length < m.length && !R.osm) mar = 0;   // rivage non obtenu : nouvel essai plus tard
+      m = l.map(({ lat, lon, ...x }) => x);
+      if (m.length) { sportsP = sportsP || Seances.liste().then(l => new Map(l.flatMap(q => q.sources.map(k => [k, q.sport])))); sp = (await sportsP).get(s.src) || null; }
+    }
+    return Seances.setTerre(s.src, { ko: 'zone', s: 1, m, sp, mar });
+  }
+  const MARCHE_RIVAGE = 300; let sportsP = null;
+  // rivages proches de la trace : relief (cote.json) et OpenStreetMap (une demande par séance, en cache) ; osm : réponse obtenue
+  async function rivage(src, pts) {
+    const tr = Traces.alleger(pts), la = tr.map(p => p[0]), lo = tr.map(p => p[1]), b = [Math.min(...la) - 0.01, Math.min(...lo) - 0.01, Math.max(...la) + 0.01, Math.max(...lo) + 0.01];
+    const l = (await Seances.cote()).filter(g => g.some(p => p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3]));
+    let osm = null; if (navigator.onLine) try { osm = await Promise.race([Seances.coteOSM({ id: src, trace: tr }), new Promise(ok => setTimeout(ok, 60000))]); } catch {}
+    return { l: l.concat(osm || []), osm: !!(await Seances.cacheLire('osm1:' + src)) };
+  }
+  // distance (m) d'un point à une ligne [[lat, lon]…]
+  function distLigne(p, g) {
+    const ky = 111195, kx = ky * Math.cos(p.lat * Math.PI / 180); let m = Infinity;
+    for (let i = 1; i < g.length; i++) {
+      const ax = (g[i - 1][1] - p.lon) * kx, ay = (g[i - 1][0] - p.lat) * ky, dx = (g[i][1] - g[i - 1][1]) * kx, dy = (g[i][0] - g[i - 1][0]) * ky;
+      const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / ((dx * dx + dy * dy) || 1))); m = Math.min(m, Math.hypot(ax + t * dx, ay + t * dy));
+    }
+    return m;
   }
   // en déplacement et sauts, d'après la trace corrigée et triée
   const partTrace = (R, pts, seuil) => { const ch = Traces.chiffres(pts, seuil); return { tDepl: ch ? ch.tDepl : 0, dDepl: ch ? ch.dDepl : 0,

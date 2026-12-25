@@ -159,7 +159,7 @@ function rendre() {
   const D = S.dist(s.dist);
   const BM = man && !manu ? Manoeuvres.bilan(man, S.seuilMan(s.sport)) : null, jb = BM && BM.jibe, tk = BM && BM.tack;
   // chiffres clés (6) : selon ce que la séance contient
-  const tri = s.tTerre > 60000, cles = [[S.duree(s.duree), tri ? 'Durée totale' : 'Durée'], [`${D.n}<u>${D.u}</u>`, tri ? 'Distance en mer' : 'Distance']];
+  const tri = s.trie && s.tTerre > 60000, cles = [[S.duree(s.duree), tri ? 'Durée totale' : 'Durée'], [`${D.n}<u>${D.u}</u>`, tri ? 'Distance en mer' : 'Distance']];
   if (manu) cles.push([V(s.duree > 0 ? s.dist / (s.duree / 1000) : 0), 'Moyenne']);
   else {
     cles.push([V(s.v2s), 'Vitesse max'], [ch && ch.tDepl ? V(ch.vDepl) : ch ? V(ch.vmoy) : '–', ch && ch.tDepl ? 'Moy. en déplacement' : 'Moyenne']);
@@ -178,17 +178,20 @@ function rendre() {
   const X = {}, corr = S.corrDe(s.sources);
   X.cles = `<div class="bloc"><div class="grille">${cles.map(([b, l]) => cellule(b, l)).join('')}</div></div>`;
   if (tri) {
-    const W = s.marches || [], tW = W.reduce((a, m) => a + m.b - m.a, 0), dW = W.reduce((a, m) => a + m.d, 0), tM = Math.max(0, s.duree - s.tTerre);
+    const tM = Math.max(0, s.duree - s.tTerre);
     X.mer = `<div class="bloc"><div class="titreB">En mer et à terre</div><div class="grille">${cellule(S.duree(tM), 'en mer')}${cellule(S.duree(s.tTerre), 'à terre')}${cellule(Math.round(100 * tM / s.duree) + '<u>%</u>', 'de la durée')}</div>${deroule()}</div>`;
-    const mS = t => Math.floor(t / 60000) + ':' + String(Math.round(t / 1000) % 60).padStart(2, '0');
-    // plusieurs marches repérées : une ligne chacune, à écarter ou rétablir séparément
+  }
+  if (!manu && S.marchesDe(s.sources).length) {
+    // walks of shame, avec relief ou suggérées d'après l'allure (sug) ; plusieurs : une ligne chacune, à retirer ou rétablir séparément
+    const W = s.marches || [], tW = W.reduce((a, m) => a + m.b - m.a, 0), dW = W.reduce((a, m) => a + m.d, 0), mS = t => Math.floor(t / 60000) + ':' + String(Math.round(t / 1000) % 60).padStart(2, '0');
+    const dou = m => m.sug ? `à ${m.e} m du départ` : `à ${m.e} m de la mise à l'eau`, sugg = T => T.some(m => m.sug) ? '<div class="sub">Suggérée d\'après l\'allure et le rivage : pas de relief du fond ici.</div>' : '';
     const T = S.marchesDe(s.sources), plus = T.length > 1;
     const lignes = plus ? T.map((m, i) => { const non = S.marcheEcartee(m, s.sansMarche);
-      return `<div class="ws${non ? ' non' : ''}"><div><b>${hm(m.a)} – ${hm(m.b)}</b> · ${m.d} m · ${mS(m.b - m.a)} min<small>${non ? 'Écartée' : `Sortie de l'eau à ${m.e} m de la mise à l'eau`}</small></div><button data-m="${non ? 0 : 1}" data-i="${i}">${non ? 'Rétablir' : 'Écarter'}</button></div>`; }).join('') : '';
-    if (W.length) X.marche = `<div class="bloc"><div class="titreB">🥾 Walk of shame${W.length > 1 ? ' × ' + W.length : ''}${plus ? '' : ' <button data-m="1">Ce n\'en est pas une</button>'}</div><div class="grille">${cellule(dW + '<u>m</u>', 'à pied')}${cellule(mS(tW) + '<u>min</u>', 'de marche')}${cellule(fr1(dW / (tW / 3.6e6) / 1000) + '<u>km/h</u>', 'allure de marche')}</div>` +
-      (plus ? `<div style="margin-top:8px">${lignes}</div></div>` : `<div class="sub">Sortie de l'eau à ${hm(W[0].a)}, à ${W[0].e} m de la mise à l'eau.</div></div>`);
-    else if (plus) X.marche = `<div class="bloc"><div class="titreB">Walk of shame écartées</div>${lignes}</div>`;
-    else if (T.length) X.marche = '<div class="bloc"><div class="titreB" style="margin:0">Walk of shame écartée <button data-m="0">Rétablir</button></div></div>';
+      return `<div class="ws${non ? ' non' : ''}"><div><b>${hm(m.a)} – ${hm(m.b)}</b> · ${m.d} m · ${mS(m.b - m.a)} min<small>${non ? 'Retirée' : `Sortie de l'eau ${dou(m)}`}</small></div><button data-m="${non ? 0 : 1}" data-i="${i}">${non ? 'Rétablir' : 'Retirer'}</button></div>`; }).join('') : '';
+    if (W.length) X.marche = `<div class="bloc"><div class="titreB">🥾 Walk of shame${W.length > 1 ? ' × ' + W.length : ''}${plus ? '' : ' <button data-m="1">Retirer</button>'}</div><div class="grille">${cellule(dW + '<u>m</u>', 'à pied')}${cellule(mS(tW) + '<u>min</u>', 'de marche')}${cellule(fr1(dW / (tW / 3.6e6) / 1000) + '<u>km/h</u>', 'allure de marche')}</div>` +
+      (plus ? `<div style="margin-top:8px">${lignes}</div>` : `<div class="sub">Sortie de l'eau à ${hm(W[0].a)}, ${dou(W[0])}.</div>`) + sugg(W) + '</div>';
+    else if (plus) X.marche = `<div class="bloc"><div class="titreB">Walks of shame retirées</div>${lignes}</div>`;
+    else if (T.length) X.marche = '<div class="bloc"><div class="titreB" style="margin:0">Walk of shame retirée <button data-m="0">Rétablir</button></div></div>';
   }
   X.com = `<div class="bloc"><div class="titreB">Commentaire <button data-z="commentaire" title="Modifier">✎</button></div>` +
     (s.commentaire ? `<div class="com" data-z="commentaire">${esc(s.commentaire)}</div>` : '<div class="vide" data-z="commentaire">Ajouter un commentaire…</div>') + '</div>';
@@ -211,7 +214,7 @@ function rendre() {
   h += `<a class="btnL" href="${detail()}">▶ Détail de la séance</a>`;
   h += `<div class="pied">${s.fusion ? 'Radar du téléphone, complété par la montre' : s.sources.length > 1 ? s.sources.length + ' fichiers regroupés' : esc(s.sources[0].startsWith('j:') ? 'Journal du radar' : s.sources[0].startsWith('f:') ? 'Fichier importé' : 'Séance')}${manu ? ' · séance manuelle' : ''}${corr.a != null || corr.b != null ? ' · séance rognée' : ''}${!manu && !s.trie && s.sources.some(x => (S.terreDe(x) || {}).ko === 'zone') ? '<br>Pas de relief du fond ici : à terre et en mer non triés' : ''}</div>`;
   $('page').innerHTML = h;
-  $('page').querySelectorAll('[data-m]').forEach(e => e.onclick = () => { S.ecarterMarche(s, e.dataset.i ? S.marchesDe(s.sources)[+e.dataset.i] : null, e.dataset.m === '1'); rendre(); });
+  $('page').querySelectorAll('[data-m]').forEach(e => e.onclick = () => { if (S.ecarterMarche(s, e.dataset.i ? S.marchesDe(s.sources)[+e.dataset.i] : null, e.dataset.m === '1')) location.reload(); else rendre(); });
   $('carte').onclick = () => { location.href = detail(); };
   $('page').querySelectorAll('[data-z]').forEach(e => e.onclick = () => ModifSeance.ouvrir(s, { focus: e.dataset.z, apres: apresModif }));
 }

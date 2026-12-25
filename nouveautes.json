@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 129,
+      "date": "2026-12-25",
+      "titre": "Walk of shame partout, même sans relief du fond",
+      "points": [
+        "Hors des zones où le relief du fond est connu, les walks of shame sont suggérées d'après l'allure et la distance au rivage. Elles comptent dans les chiffres ; « Retirer » enlève celles qui n'en sont pas.",
+        "Nouveau filtre du récap : séances avec walk of shame, suggérée ou retirée.",
+        "Les suggestions apparaissent après un calcul en tâche de fond, à l'ouverture de l'onglet Séances (connexion nécessaire pour le rivage)."
+      ]
+    },
+    {
       "id": 128,
       "date": "2026-12-25",
       "titre": "Walk of shame : écarter une marche à la fois",
