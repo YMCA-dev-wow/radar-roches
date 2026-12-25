@@ -25,11 +25,25 @@
   .avis { font-size: 13.5px; line-height: 1.45; margin: 4px 0; } .avis b { color: var(--ac); }
   table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; } td, th { padding: 6px 2px; text-align: center; border-top: 1px solid var(--ln); font-weight: 400; } tr:first-child th { border-top: 0; font-weight: 600; font-size: 12.5px; } tr.am th { color: var(--mu); font-size: 11px; border-top: 0; padding-top: 0; } td:first-child { text-align: left; color: var(--mu); }
   .note { color: var(--mu); font-size: 12.5px; line-height: 1.45; margin: 0 2px 8px; } .note a { color: var(--ac); }
+  #graphe [data-pt], .cel { cursor: pointer; }
+  .bloc h2, .feuille h2 { text-transform: none; letter-spacing: 0; color: var(--tx); } .bloc h2 { font-size: 14.5px; margin: 8px 0 2px; } .bloc .aide { color: var(--mu); font-size: 12.5px; line-height: 1.4; margin: 0 0 6px; }
+  .gr { display: grid; grid-template-columns: minmax(0, 1.15fr) repeat(3, minmax(0, 1fr)); gap: 5px; align-items: stretch; margin-bottom: 5px; font-size: 13px; }
+  .gr .h { color: var(--mu); font-size: 12px; text-align: center; } .gr .n { align-self: center; overflow-wrap: anywhere; line-height: 1.25; }
+  .cel { display: block; text-align: center; padding: 6px 2px; border-radius: 9px; background: var(--bg); border: 1px solid var(--ln); font-size: 14px; color: var(--mu); min-width: 0; line-height: 1.25; }
+  .cel small { display: block; font-size: 11px; color: var(--mu); overflow-wrap: anywhere; } .cel.net { color: var(--tx); font-weight: 650; border-color: var(--ln2); }
+  .calc { width: 100%; justify-content: space-between; margin: 0 0 10px; text-align: left; } .calc small { display: block; color: var(--mu); }
+  .feuille h2 { margin: 0 0 2px; font-size: 17px; } .feuille .sous { color: var(--mu); font-size: 13px; margin-bottom: 8px; } .feuille .gros { font-size: 30px; font-weight: 700; margin: 6px 0 2px; } .feuille .gros small { font-size: 15px; color: var(--mu); font-weight: 500; }
+  .feuille p { font-size: 14px; line-height: 1.45; margin: 6px 0; } .feuille p.mu { color: var(--mu); font-size: 13px; } .feuille svg { display: block; width: 100%; height: auto; margin: 8px 0; } .feuille svg text { font-size: 10.5px; fill: var(--mu); }
+  .se { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--ln); color: var(--tx); text-decoration: none; font-size: 14px; } .se span { flex: 1; min-width: 0; } .se small { display: block; color: var(--mu); font-size: 12px; } .se b { font-variant-numeric: tabular-nums; white-space: nowrap; } .se em { color: var(--mu); }
+  .et { display: flex; gap: 10px; margin: 10px 0; } .et i { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--ac); color: var(--ac-on); font-style: normal; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; } .et div { font-size: 14px; line-height: 1.45; } .et small { display: block; color: var(--mu); font-size: 12.5px; }
+  #bVent { margin-left: auto; padding: 7px 11px; font-size: 13px; border-radius: 16px; white-space: nowrap; } #bVent.on { border-color: var(--ac); color: var(--ac); }
+  .seg { display: flex; background: var(--p1); border: 1px solid var(--ln); border-radius: 11px; padding: 3px; margin: 0 0 6px; } .seg button { flex: 1; justify-content: center; background: none; border: 0; border-radius: 8px; padding: 7px 2px; font-size: 13.5px; color: var(--mu); } .seg button.on { background: var(--ln2); color: var(--tx); font-weight: 650; }
+  .cv { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; border-top: 1px solid var(--ln); border-radius: 0; padding: 12px 0; font-size: 15px; text-align: left; } .cv span { flex: 1; } .cv em { font-style: normal; color: var(--mu); font-size: 13px; } .cv i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ln2); flex: none; } .cv.on i { border: 5px solid var(--ac); }
 </style>
 </head>
-<body data-onglet="seances">
-<div id="tete"><a class="ico" href="seances.html" id="retour" title="Retour">‹</a><div class="t"><b>Polaires</b><small id="sous">Vitesse selon l'angle au vent</small></div></div>
-<div id="page"><div class="ch" id="cats"></div><div class="ch sp" id="sports"></div><p class="note" id="etat">Lecture des séances…</p><div id="graphe"></div><div id="suite"></div></div>
+<body data-onglet="plus">
+<div id="tete"><a class="ico" href="matos.html" id="retour" title="Retour">‹</a><div class="t"><b>Polaires</b><small id="sous">Vitesse selon l'angle au vent</small></div><button class="btn" id="bVent" hidden></button></div>
+<div id="page"><div class="ch sp" id="sports"></div><div class="ch" id="cats"></div><div class="seg" id="modes" hidden></div><p class="note" id="etat">Lecture des séances…</p><div id="graphe"></div><div id="suite"></div></div>
 <script src="traces.js"></script>
 <script src="seances.js"></script>
 <script src="vent.js"></script>
@@ -41,55 +55,177 @@ const $ = id => document.getElementById(id), S = Seances, P = Polaires, C = ['#5
 const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), pl = (n, a) => `${n} ${a}${n > 1 ? 's' : ''}`;
 $('retour').onclick = e => { try { if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) { e.preventDefault(); history.back(); } } catch {} };
 // familles : catégories du matos réunies par leur nom (Wings et Parawings → Voiles) ; les autres gardent leur nom
-const FAM = [['Foils', /foil|front/i], ['Voiles', /wing|voile|aile|kite/i]], famille = c => (FAM.find(f => f[1].test(c.nom)) || [c.nom])[0];
-let toutes = [], sansVent = 0, enCours = true, fini = 0, aFaire = 0, vus = null, etat = Object.assign({ fam: 'Foils', sport: '*' }, S.pref('polaires', {}));
-const PP = new Map(), garder = () => S.setPref('polaires', { fam: etat.fam, sport: etat.sport });
+// le nom doit commencer par le type de matos, sans accessoire : « Accessoires wing » ou « Planches wingfoil » restent à part
+const FAM = [['Foils', /^\s*(foils?|front[ -]?wings?|fronts?|ailes? avant)(?![a-zà-ÿ])/i], ['Voiles', /^\s*((para)?wings?|voiles?|ailes?|kites?)(?![a-zà-ÿ])/i]], ACC = /accessoire|harnais|ceinture|leash|ligne|barre|pompe|sac|housse|planche|board|combi/i;
+const famille = c => ((!ACC.test(c.nom) && FAM.find(f => f[1].test(c.nom))) || [c.nom.trim()])[0];
+let toutes = [], sansVent = 0, enCours = true, fini = 0, aFaire = 0, vus = null, choisis = false, deplie = false, etat = Object.assign({ fam: 'Foils', sport: '*', mode: 'type', plage: '*', parVent: false, matos: null }, S.pref('polaires', {}));
+const REPRISE = 'radar.polaires.reprise'; let reprise = null; try { reprise = JSON.parse(sessionStorage.getItem(REPRISE)); sessionStorage.removeItem(REPRISE); } catch {}
+// ouverte depuis la fiche d'une entrée de Mon matos : ce matos est affiché d'abord, tous sports
+const demande = new URLSearchParams(location.search).get('matos');
+if (demande && !reprise) { const c = S.quiver().categories.find(c => c.items.some(i => i.id === demande)); if (c) Object.assign(etat, { fam: famille(c), sport: '*', plage: '*', parVent: false }); }
+const PP = new Map(), garder = () => S.setPref('polaires', etat);
+
+let VERD = [], INFO = {}, OUVERTE = '';
+// une séance ouverte depuis une fiche : au retour, la même fiche se rouvre au même endroit
+const noter = g => { try { sessionStorage.setItem(REPRISE, JSON.stringify({ etat, vus, ou: OUVERTE, y: scrollY, yf: g.querySelector('.in').scrollTop, tout: !g.querySelector('[data-plus]') })); } catch {} };
+const vit = v => S.vit(v).n, U = () => S.vit(1).u, NOMAM = { tribord: 'tribord amures', babord: 'bâbord amures' };
+// vent prévu ou saisi pendant la séance (m/s) ; donné comme repère, il n'entre pas dans le calcul
+const vents = new Map(), vent = s => { if (!vents.has(s.id)) { let v = null; try { v = Vent.resume(Vent.courant(s.id), s.t0, s.t1).v; } catch {} vents.set(s.id, v || null); } return vents.get(s.id); };
+const plageVent = L => { const l = L.map(x => vent(x.s)).filter(v => v); return l.length < 3 ? null : [P.quant(l, .25), P.quant(l, .5), P.quant(l, .75)]; };
+const ventDe = L => { const v = plageVent(L); return v ? `vent le plus souvent de ${S.vit(v[0], 0).n} à ${S.vit(v[2], 0).n} ${U()}` : ''; };
+
+function feuille(html) {
+  const g = document.createElement('div'); g.className = 'feuille on'; g.innerHTML = `<div class="in">${html}<button class="btn prim" data-f style="width:100%;margin-top:14px">Fermer</button></div>`;
+  g.onclick = e => { if (e.target.closest('.se')) noter(g); if (e.target === g || e.target.closest('[data-f]')) g.remove(); const p = e.target.closest('[data-plus]'); if (p) { g.querySelectorAll('.se[hidden]').forEach(x => x.hidden = false); p.remove(); } };
+  document.body.append(g); return g;
+}
+const PREMIERES = 6, jour = s => new Date(s.t0).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const seances = (l, titre) => `<p class="mu" style="margin-top:12px">${titre}</p>` + l.map((x, i) => `<a class="se" href="seance.html?id=${encodeURIComponent(x.s.id)}" ${i >= PREMIERES ? 'hidden' : ''}><span>${jour(x.s)}${x.s.lieu ? ' · ' + esc(x.s.lieu) : ''}<small>${[x.sous, vent(x.s) && 'vent ' + S.vit(vent(x.s), 0).n + ' ' + U()].filter(Boolean).join(' · ')}</small></span><b>${x.val}</b><em>›</em></a>`).join('') +
+  (l.length > PREMIERES ? `<button class="btn" data-plus style="width:100%">Voir les ${l.length} séances</button>` : '');
+// une pastille par séance, empilées ; R : [{ nom, coul, l: valeurs }], une rangée par groupe ; trait : séance type (médiane)
+function nuage(R, { zero = false, g = '', d = '', brut = false, q = .5 } = {}) {
+  const u = v => brut ? v : +S.vit(Math.abs(v), 3).n.replace(',', '.') * Math.sign(v || 1), V = R.map(r => r.l.map(u)), T = V.flat(), W = 340, M = 12; let a = Math.min(...T), b = Math.max(...T);
+  if (zero) { b = Math.max(-a, b, .5); a = -b; } const pas = [.5, 1, 2, 5, 10, 20, 50].find(p => (b - a) / p <= 7) || 100; a = Math.floor(a / pas) * pas; b = Math.max(a + pas, Math.ceil(b / pas) * pas);
+  const X = v => M + (v - a) / (b - a) * (W - 2 * M), B = 48; let y = zero ? 16 : 2, h = '';
+  R.forEach((r, i) => {
+    const n = {}, p = V[i].map(v => { const c = Math.round(X(v) / 7); n[c] = (n[c] || 0) + 1; return [c * 7, n[c]]; }), H = Math.max(...p.map(q => q[1])), e = Math.min(7, 62 / H), bas = y + (r.nom ? 13 : 0) + Math.max(16, H * e + 4);
+    if (r.nom) h += `<text x="${M}" y="${y + 9}" style="fill:${r.coul}">${esc(r.nom)}</text>`;
+    h += p.map(([x, k]) => `<circle cx="${Math.min(W - 4, Math.max(4, x))}" cy="${(bas - (k - .5) * e).toFixed(1)}" r="3" fill="${r.coul}" opacity=".75"/>`).join('');
+    const m = X(P.quant(V[i], q)).toFixed(1); h += `<path d="M${m} ${bas + 2}V${(bas - H * e - 6).toFixed(1)}" stroke="var(--tx)" stroke-width="2"/><path d="M${M} ${bas}H${W - M}" stroke="var(--ln2)"/>`; y = bas + 6;
+  });
+  if (zero) h += `<path d="M${X(0)} 14V${y}" stroke="var(--mu)" stroke-dasharray="3 3"/><text x="${M}" y="9">${g}</text><text x="${W - M}" y="9" text-anchor="end">${d}</text>`;
+  for (let v = a; v <= b + 1e-6; v += pas) h += `<text x="${X(v).toFixed(1)}" y="${y + 9}" text-anchor="middle">${S.fr(Math.abs(v), pas < 1 ? 1 : 0)}</text>`;
+  return `<svg viewBox="0 0 ${W} ${Math.round(y + 14)}" role="img" aria-label="Une pastille par séance">${h}</svg>`;
+}
+const LEG = 'Une pastille par séance. Trait blanc : la séance type, la moitié des séances au-dessus, l\'autre moitié en dessous.';
+
+function fichePoint(g, am, k) {
+  const l = g.c.de[am][k], v = g.c[am][k], q = l.map(x => x.v), autre = am === 'babord' ? 'tribord' : 'babord', o = g.c[autre][k], al = P.ALLURES.find(a => a.k.includes(k));
+  const m = P.MODES[etat.mode], haut = Math.max(...q), titre = etat.parVent ? 'Vent : ' + g.nom.toLowerCase() : g.nom, peu = 'C\'est peu : ce point peut encore beaucoup bouger.';
+  const quoi = { type: `${UV()} dans une séance type`, pot: `${UV()} dans tes meilleures séances`, prof: '% de ta vitesse du jour' }[etat.mode], suite = l.length <= m.minS ? peu : {
+    type: `Une séance sur quatre dépasse ${val(P.quant(q, .75))} ${UV()} ; la plus rapide atteint ${val(haut)}.`, pot: `Une séance sur cinq fait mieux ; la plus rapide atteint ${val(haut)} ${UV()}. Séance type : ${val(P.quant(q, .5))} ${UV()} avec la même mesure.`,
+    prof: v > 102 ? 'Tu vas plus vite à cet angle que sur l\'ensemble de la séance.' : v < 98 ? 'Tu vas moins vite à cet angle que sur l\'ensemble de la séance.' : 'Tu vas à peu près aussi vite à cet angle que sur l\'ensemble de la séance.' }[etat.mode];
+  feuille(`<h2 style="color:${g.coul}">${esc(titre)}</h2><div class="sous">${P.ANGLES[k]}° du vent (${al.nom.toLowerCase()}) · ${NOMAM[am]} · mode ${MODES.find(x => x[0] === etat.mode)[1]}</div><div class="gros">${val(v)} <small>${quoi}</small></div>` +
+    `<p>Calculé sur ${pl(l.length, 'séance')}. ${suite}</p>${nuage([{ coul: g.coul, l: q }], { brut: pct(), q: m.qs })}<p class="mu">${etat.mode === 'pot' ? 'Une pastille par séance. Trait blanc : le niveau qu\'une séance sur cinq dépasse.' : LEG}</p>` +
+    (o != null ? `<p>${NOMAM[autre][0].toUpperCase() + NOMAM[autre].slice(1)}, même angle : ${val(o)} ${UV()}. Pour savoir si l'écart est réel, regarde la case ${al.nom} du tableau « Bâbord ou tribord amures ? ».</p>` : '') +
+    seances(l.slice().sort((a, b) => b.v - a.v).map(x => ({ s: x.s, sous: pl(x.n, 'ligne') + ' de 10 s', val: val(x.v) + ' ' + UV() })), pct() ? 'Les séances, de la plus à l\'aise à cet angle à la moins à l\'aise' : 'Les séances, de la plus rapide à la plus lente'));
+}
+const pourquoi = (q, seuil) => q.peu ? `Il faut au moins ${P.NET} séances comparables pour conclure.` : q.net ? 'Écart net : le hasard en donnerait un aussi régulier moins d\'une fois sur 100.' : Math.abs(q.d) < seuil ? 'Pas net : l\'écart type est trop petit pour compter.' : 'Pas net : l\'écart change trop d\'une séance à l\'autre, le hasard suffit à l\'expliquer.';
+function ficheAmures({ g, a, q }) {
+  const c = q.d > 0 ? 'bâbord' : 'tribord', n = q.d > 0 ? q.bab : q.trib, tt = `<h2 style="color:${g.coul}">${esc(g.nom)}</h2><div class="sous">${a.nom} · bâbord contre tribord amures</div>`;
+  if (!q.l.length) return feuille(tt + `<p>Aucune séance n'a assez de lignes droites sur les deux amures ${a.au}.</p>`);
+  feuille(tt + `<div class="gros">${q.peu ? '–' : (q.net ? '' : '≈ ') + vit(Math.abs(q.d)) + ' ' + U()} <small>${q.peu ? 'pas assez de séances' : `plus vite ${c} amures${q.net ? '' : ', pas net'}`}</small></div>` +
+    `<p>${q.peu ? '' : `Tu vas plus vite ${c} amures dans ${n} séances sur ${q.l.length}. `}${pourquoi(q, .3 / 1.94384)}</p>` +
+    nuage([{ coul: g.coul, l: q.l.map(x => x.d) }], { zero: true, g: '← tribord plus rapide', d: 'bâbord plus rapide →' }) + `<p class="mu">${LEG} Les deux amures sont comparées dans la même séance, aux mêmes angles : le vent et l'état de l'eau du jour jouent donc moins.</p>` +
+    (q.net ? '<p class="mu">Causes possibles : ton appui d\'un côté, les réglages, ou un plan d\'eau où les vagues et le courant arrivent souvent du même bord. L\'appli ne peut pas les distinguer.</p>' : '') +
+    seances(q.l.slice().sort((x, y) => Math.abs(y.d) - Math.abs(x.d)).map(x => ({ s: x.s, sous: `bâb. ${vit(x.b)} · trib. ${vit(x.t)}`, val: `${vit(Math.abs(x.d))} ${x.d > 0 ? 'bâb.' : 'trib.'}` })), 'Les séances, du plus grand écart au plus petit'));
+}
+function ficheMatos({ x, y, a, q }) {
+  const [r, l] = q.d >= 0 ? [x, y] : [y, x], vx = plageVent(x.L), vy = plageVent(y.L), dv = vx && vy ? vx[1] - vy[1] : 0;
+  let h = `<h2>${etat.parVent ? 'Vent : ' + esc(x.nom.toLowerCase()) + ' ou ' + esc(y.nom.toLowerCase()) : esc(x.nom) + ' ou ' + esc(y.nom)}</h2><div class="sous">${a.nom} · aux mêmes angles et sur les mêmes amures</div>`;
+  if (!q.a.length || !q.b.length) return feuille(h + `<p>Pas de séances comparables ${a.au}.</p>`);
+  h += `<div class="gros">${q.peu ? '–' : (q.net ? '' : '≈ ') + vit(Math.abs(q.d)) + ' ' + U()} <small>${q.peu ? 'pas assez de séances' : `de plus ${etat.parVent ? 'par vent de ' + esc(r.nom.replace(/^Moins de/, 'moins de')) : 'avec ' + esc(r.nom)}${q.net ? '' : ', pas net'}`}</small></div><p>${pourquoi(q, .3 / 1.94384)}</p>` +
+    nuage([{ nom: `${x.nom} · ${pl(q.a.length, 'séance')}`, coul: x.coul, l: q.a.map(z => z.v) }, { nom: `${y.nom} · ${pl(q.b.length, 'séance')}`, coul: y.coul, l: q.b.map(z => z.v) }]) + `<p class="mu">${LEG}</p>`;
+  h += !etat.parVent && Math.abs(dv) * 1.94384 >= 2 ? `<p>À garder en tête : ${esc((dv > 0 ? x : y).nom)} est sorti par vent plus fort (${S.vit(Math.max(vx[1], vy[1]), 0).n} contre ${S.vit(Math.min(vx[1], vy[1]), 0).n} ${U()} en général). Une partie de l'écart peut venir de là.</p>` : '';
+  h += `<p class="mu">Ton niveau, le reste du matos et le lieu comptent aussi : l'écart dit ce que tu as fait ${etat.parVent ? 'par ces vents' : 'avec ce matos'}, pas forcément ce ${etat.parVent ? 'que le vent change à lui seul' : 'qu\'il vaut seul'}.</p>`;
+  feuille(h + seances([...q.a.map(z => ({ ...z, m: x })), ...q.b.map(z => ({ ...z, m: y }))].sort((u, w) => w.v - u.v).map(z => ({ s: z.s, sous: `<span style="color:${z.m.coul}">${esc(z.m.nom)}</span>`, val: vit(z.v) + ' ' + U() })), 'Les séances, de la plus rapide à la plus lente'));
+}
+function ficheCalcul() {
+  const nl = INFO.ici.reduce((a, x) => a + x.l.length, 0), et = (n, t, s) => `<div class="et"><i>${n}</i><div>${t}<small>${s}</small></div></div>`, reste = INFO.toutes.length - INFO.ici.length - INFO.ecartees.length - INFO.sans;
+  feuille('<h2>Comment c\'est calculé ?</h2><div class="sous">De tes traces à la courbe</div>' +
+    et(1, 'Chaque séance est découpée en <b>lignes droites de 10 s</b>.', `En mer, à plus de ${S.vit(11 / 3.6, 0).n} ${U()}, sans changer de cap. Ici : ${nl.toLocaleString('fr-FR')} lignes dans ${pl(INFO.ici.length, 'séance')}.`) +
+    et(2, 'Chaque ligne reçoit son <b>angle au vent</b>.', 'Ton cap comparé à la direction du vent. La prévision se trompe souvent d\'une dizaine de degrés : elle est recalée grâce à tes bords sur les deux amures. Un vent saisi à la main est gardé tel quel.') +
+    et(3, 'Le mode choisi fait le <b>résumé</b>.', '<b style="color:var(--tx)">Séance type :</b> ta bonne vitesse de chaque séance (dépassée sur une ligne sur quatre), puis la séance du milieu.<br><b style="color:var(--tx)">Potentiel :</b> ta vitesse haute de chaque séance (dépassée sur une ligne sur dix), puis le niveau qu\'une séance sur cinq dépasse. Quelques très bonnes sorties suffisent à la faire monter.<br><b style="color:var(--tx)">Profil :</b> la bonne vitesse à cet angle, en % de celle de toute la séance, puis la séance du milieu. Chaque séance est comparée à elle-même : la force du vent joue peu.<br>Dans tous les modes, chaque séance compte pour une.') +
+    et(4, 'C\'est la polaire du couple <b>rider et matos</b>.', 'Ton niveau, ta technique et tes progrès sont dans la courbe : elle montre ce que tu fais avec ce matos, pas ce qu\'il vaut seul. Un matos utilisé à tes débuts paraît donc plus lent.') +
+    et(5, 'Un écart est dit <b>net</b> s\'il se répète.', `Au moins ${S.vit(.3 / 1.94384).n} ${U()}, et assez régulier pour que le hasard n'en donne un pareil que moins d'une fois sur 100. Sinon, la case affiche « pas net ». Toujours calculé sur la séance type, la plus fiable.`) +
+    `<p><b>Les séances</b></p><p class="mu">${INFO.ici.length} utilisables sur ${INFO.toutes.length} pour ce choix${etat.plage !== '*' ? `, dont ${INFO.plage} dans la plage de vent choisie` : ''}.${INFO.ecartees.length ? ` ${INFO.ecartees.length} de côté : la trace contredit la direction du vent prévue ; saisir le vent relevé permet de les récupérer.` : ''}${INFO.sans ? ` ${INFO.sans} sans vent connu.` : ''}${reste > 0 ? ` ${reste} avec trop peu de lignes droites.` : ''}</p>` +
+    '<p><b>Les limites</b></p><p class="mu">Les vitesses ne sont pas corrigées de la force du vent : elle est prévue, pas mesurée, et peut être fausse de plusieurs nœuds. Le bouton Vent trie les séances par plage ; un vent relevé, saisi à la main, est plus fiable. L\'état de la mer, le courant et ta forme ne sont pas connus. La vitesse est celle du GPS, courant compris.</p>');
+}
+
+const MODES = [['type', 'Séance type'], ['pot', 'Potentiel'], ['prof', 'Profil']];
+const DIT = { type: 'Ta bonne vitesse dans une séance habituelle.', pot: 'La vitesse que tu tiens dans tes meilleures séances : une sur cinq fait mieux.', prof: 'Chaque angle comparé à ta vitesse du jour (100 %). Le vent joue peu, mais ce mode ne dit pas quel matos est le plus rapide.' };
+const KN = 1 / 1.94384, PLAGES = [['*', 0, 99], ['a', 0, 12], ['b', 12, 15], ['c', 15, 18], ['d', 18, 99]], nomPl = p => p[0] === '*' ? 'Tous les vents' : p[1] === 0 ? `Moins de ${S.vit(p[2] * KN, 0).n} ${U()}` : p[2] === 99 ? `${S.vit(p[1] * KN, 0).n} ${U()} et plus` : `${S.vit(p[1] * KN, 0).n} à ${S.vit(p[2] * KN, 0).n} ${U()}`;
+const dansPl = (x, p) => p[0] === '*' || (vent(x.s) != null && vent(x.s) >= p[1] * KN && vent(x.s) < p[2] * KN);
+let ICI = [];
+// valeur d'une courbe : vitesse, ou % de la vitesse du jour en mode Profil
+const pct = () => !!P.MODES[etat.mode].pct, val = v => pct() ? String(Math.round(v)) : vit(v), UV = () => pct() ? '%' : U();
+function ficheVent() {
+  const g = feuille(`<h2>Force du vent</h2><div class="sous">Vent prévu pendant la séance, ou relevé si tu l'as saisi. La prévision peut se tromper de plusieurs nœuds.</div>` + PLAGES.map(p => `<button class="cv ${!etat.parVent && etat.plage === p[0] ? 'on' : ''}" data-pl="${p[0]}"><i></i><span>${nomPl(p)}</span><em>${pl(ICI.filter(x => dansPl(x, p)).length, 'séance')}</em></button>`).join('') +
+    `<button class="cv ${etat.parVent ? 'on' : ''}" data-pl="par"><i></i><span>Une courbe par force de vent<small style="display:block;color:var(--mu)">pour un seul matos, comme les polaires de voilier</small></span></button>`);
+  g.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { etat.parVent = b.dataset.pl === 'par'; etat.plage = etat.parVent ? '*' : b.dataset.pl; vus = null; choisis = false; garder(); g.remove(); rendre(); });
+}
 
 function rendre() {
-  const cats = S.quiver().categories.filter(c => c.items.length), noms = [...new Set(cats.map(famille))].sort((a, b) => ((a === 'Foils' ? 0 : a === 'Voiles' ? 1 : 2) - (b === 'Foils' ? 0 : b === 'Voiles' ? 1 : 2)) || a.localeCompare(b, 'fr'));
-  if (!noms.includes(etat.fam)) etat.fam = noms[0] || '';
-  const deFam = cats.filter(c => famille(c) === etat.fam), sps = S.sports().filter(x => toutes.some(s => s.sport === x.id) && (!etat.fam || deFam.some(c => S.pourSport(c, x.id))));
+  if (!P.MODES[etat.mode]) etat.mode = 'type'; if (!PLAGES.some(p => p[0] === etat.plage)) etat.plage = '*'; const plage = PLAGES.find(p => p[0] === etat.plage);
+  $('modes').hidden = $('bVent').hidden = !toutes.length;
+  $('modes').innerHTML = MODES.map(([k, n]) => `<button data-m="${k}" class="${etat.mode === k ? 'on' : ''}">${n}</button>`).join(''); $('modes').querySelectorAll('button').forEach(b => b.onclick = () => { etat.mode = b.dataset.m; garder(); rendre(); });
+  $('bVent').textContent = (etat.parVent ? 'Par vent' : etat.plage === '*' ? 'Vent : tous' : nomPl(plage)) + ' ▾'; $('bVent').className = 'btn' + (etat.parVent || etat.plage !== '*' ? ' on' : ''); $('bVent').onclick = ficheVent;
+  // sport d'abord : il décide des catégories proposées (celles qui lui sont rattachées dans Mon matos)
+  const cats0 = S.quiver().categories.filter(c => c.items.length), sps = S.sports().filter(x => toutes.some(s => s.sport === x.id));
   if (etat.sport !== '*' && !sps.some(x => x.id === etat.sport)) etat.sport = '*';
-  const boutons = (z, l, cle) => { z.innerHTML = l.map(([k, n]) => `<button data-k="${esc(k)}" class="${etat[cle] === k ? 'on' : ''}">${esc(n)}</button>`).join(''); z.querySelectorAll('button').forEach(b => b.onclick = () => { etat[cle] = b.dataset.k; vus = null; garder(); rendre(); }); };
-  boutons($('cats'), noms.length > 1 ? noms.map(n => [n, n]) : [], 'fam'); boutons($('sports'), sps.length > 1 ? [['*', 'Tous les sports'], ...sps.map(x => [x.id, x.nom])] : [], 'sport');
+  const cats = cats0.filter(c => etat.sport === '*' ? sps.some(x => S.pourSport(c, x.id)) : S.pourSport(c, etat.sport));
+  const rang = n => n === 'Foils' ? 0 : n === 'Voiles' ? 1 : 2, noms = [...new Set(cats.map(famille))].sort((a, b) => rang(a) - rang(b) || a.localeCompare(b, 'fr'));
+  if (toutes.length && !noms.includes(etat.fam)) etat.fam = noms[0] || '';
+  const deFam = cats.filter(c => famille(c) === etat.fam);
+  const boutons = (z, l, cle) => { z.innerHTML = l.map(([k, n]) => `<button data-k="${esc(k)}" class="${etat[cle] === k ? 'on' : ''}">${esc(n)}</button>`).join(''); z.querySelectorAll('button').forEach(b => b.onclick = () => { etat[cle] = b.dataset.k; vus = null; choisis = false; garder(); rendre(); }); };
+  boutons($('sports'), sps.length > 1 ? [['*', 'Tous les sports'], ...sps.map(x => [x.id, x.nom])] : [], 'sport'); boutons($('cats'), noms.length > 1 ? noms.map(n => [n, n]) : [], 'fam');
   // correction de la direction calculée sur toutes les séances du sport, puis tri par matos
-  const { L, ecartees } = P.corriger(toutes, PP), choisi = s => sps.some(p => p.id === s.sport) && (etat.sport === '*' || s.sport === etat.sport), ici = L.filter(x => choisi(x.s)), nE = ecartees.filter(choisi).length, G = [];
+  const { L, ecartees } = P.corriger(toutes, PP), choisi = s => sps.some(p => p.id === s.sport) && (etat.sport === '*' || s.sport === etat.sport), tousV = L.filter(x => choisi(x.s)), ici = tousV.filter(x => dansPl(x, plage)), nE = ecartees.filter(choisi).length, G = [];
   for (const c of deFam) for (const it of c.items) { const l = ici.filter(x => x.s.matos && x.s.matos[c.id] === it.id); if (l.length) G.push({ id: it.id, nom: it.nom, L: l }); }
   const sans = ici.filter(x => !G.some(g => g.L.includes(x))).length;
   if (!G.length && ici.length) G.push({ id: '*', nom: 'Toutes les séances', L: ici });
-  G.sort((a, b) => b.L.length - a.L.length); for (const g of G) { g.c = P.courbe(g.L); g.vide = ![...g.c.tribord, ...g.c.babord].some(v => v != null); }
-  if (!vus) vus = G.filter(g => !g.vide).slice(0, 3).map(g => g.id);
-  const vis = vus.map(id => G.find(g => g.id === id)).filter(Boolean); vis.forEach((g, i) => { g.coul = C[i]; });
+  ICI = tousV; G.sort((a, b) => b.L.length - a.L.length);
+  // une courbe par force de vent : un seul matos, ses séances réparties par plage
+  let choixM = '';
+  if (etat.parVent && G.length) {
+    const base = G.find(g => g.id === etat.matos) || G[0]; if (G.length > 1) choixM = `<div class="ch sp" style="margin:0 0 4px">${G.map(g => `<button data-mv="${esc(g.id)}" class="${g === base ? 'on' : ''}">${esc(g.nom)}</button>`).join('')}</div>`;
+    G.length = 0; for (const p of PLAGES.slice(1)) { const l = base.L.filter(x => dansPl(x, p)); if (l.length) G.push({ id: p[0], nom: nomPl(p), L: l }); }
+  }
+  for (const g of G) { g.c = P.courbe(g.L, etat.mode); g.vide = ![...g.c.tribord, ...g.c.babord].some(v => v != null); }
+  if (!vus) { vus = G.filter(g => !g.vide).slice(0, etat.parVent ? C.length : 3).map(g => g.id); const d = G.find(g => g.id === demande && !g.vide); if (d && !vus.includes(d.id)) vus = [d.id, ...vus.slice(0, 2)]; }
+  const vis = vus.map(id => G.find(g => g.id === id)).filter(g => g && !g.vide); if (etat.parVent) vis.sort((a, b) => G.indexOf(a) - G.indexOf(b)); vis.forEach((g, i) => { g.coul = C[i]; });
   $('etat').textContent = enCours ? aFaire ? `Lecture des séances : ${fini} / ${aFaire}` : 'Lecture des séances…' : ''; $('etat').hidden = !enCours;
-  $('graphe').innerHTML = P.graphe(vis);
-  const ec = d => S.vit(Math.abs(d)).n + ' ' + S.vit(1).u, avis = [];
-  for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) { const q = P.comparer(vis[i].L, vis[j].L); if (q.net) { const [a, b] = q.d > 0 ? [vis[i], vis[j]] : [vis[j], vis[i]]; avis.push(`<b>${esc(a.nom)}</b> plus rapide que ${esc(b.nom)} : ${ec(q.d)} en moyenne.`); } }
-  if (vis.length > 1 && !avis.length) avis.push(vis.filter(g => g.L.length >= P.NET).length < 2 ? `Pas assez de séances pour comparer : il en faut ${P.NET} par matos.` : 'Aucun écart net : les différences sont dans la variation normale d\'une séance à l\'autre.');
-  const am = g => { const a = P.amures(g.L); return a.peu ? '' : a.net ? `${ec(a.d)} plus vite ${a.d > 0 ? 'tribord' : 'bâbord'} amures` : 'pas d\'écart net entre les amures'; };
-  let h = G.length ? `<div class="bloc">${G.map(g => `<button class="lg ${g.coul ? '' : 'off'}" data-id="${esc(g.id)}" ${g.vide ? 'disabled' : ''}><i style="${g.coul ? 'background:' + g.coul : ''}"></i><span>${esc(g.nom)}${g.vide ? '<small>pas assez de données</small>' : g.coul && am(g) ? `<small>${am(g)}</small>` : ''}</span><em>${pl(g.L.length, 'séance')}</em></button>`).join('')}</div>` : '';
-  if (avis.length && !enCours) h += `<div class="bloc">${avis.map(a => `<p class="avis">${a}</p>`).join('')}</div>`;
-  if (vis.length) h += `<div class="bloc"><table><tr><th></th>${vis.map(g => `<th colspan="2" style="color:${g.coul}">${esc(g.nom)}</th>`).join('')}</tr><tr class="am"><th></th>${vis.map(() => '<th>trib.</th><th>bâb.</th>').join('')}</tr>${P.ANGLES.map((a, k) => vis.some(g => g.c.tribord[k] != null || g.c.babord[k] != null) ? `<tr><td>${a}°</td>${vis.map(g => [g.c.tribord[k], g.c.babord[k]].map(v => `<td>${v == null ? '–' : S.vit(v).n}</td>`).join('')).join('')}</tr>` : '').join('')}</table></div>`;
+  $('graphe').innerHTML = choixM + P.graphe(vis, pct()); $('graphe').querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { etat.matos = b.dataset.mv; vus = null; choisis = false; garder(); rendre(); });
+  INFO = { toutes: toutes.filter(choisi), ici: tousV, plage: ici.length, ecartees: ecartees.filter(choisi), sans: toutes.filter(s => choisi(s) && !Vent.courant(s.id)).length };
+  let h = vis.length ? `<p class="note" style="text-align:center"><span style="color:var(--tx)">${DIT[etat.mode]}</span><br>Touche un point ou une case pour voir les séances d'où vient le chiffre.</p>` : '';
+  h += G.length ? `<div class="bloc">${G.map(g => `<button class="lg ${g.coul ? '' : 'off'}" data-id="${esc(g.id)}" ${g.vide ? 'disabled' : ''}><i style="${g.coul ? 'background:' + g.coul : ''}"></i><span>${esc(g.nom)}<small>${g.vide ? 'pas assez de données' : etat.parVent ? '' : ventDe(g.L)}</small></span><em>${pl(g.L.length, 'séance')}</em></button>`).join('')}</div>` : '';
+  const tete = '<div class="gr"><span></span>' + P.ALLURES.map(a => `<span class="h">${a.nom}</span>`).join('') + '</div>';
+  VERD = []; const cel = (q, qui, info) => { VERD.push(info); return `<button class="cel ${q.net ? 'net' : ''}" data-v="${VERD.length - 1}">${q.peu ? '–<small>trop peu</small>' : q.net ? `+${vit(Math.abs(q.d))}<small>${qui}</small>` : '≈<small>pas net</small>'}</button>`; };
+  if (vis.length && !enCours) {
+    h += `<div class="bloc"><h2>Bâbord ou tribord amures ?</h2><p class="aide">Avance en ${U()}, sur la séance type, quel que soit le mode.</p>${tete}${vis.map(g => `<div class="gr"><span class="n" style="color:${g.coul}">${esc(g.nom)}</span>${P.ALLURES.map(a => { const q = P.amures(g.L, a); return cel(q, q.d > 0 ? 'bâbord' : 'tribord', { t: 'am', g, a, q }); }).join('')}</div>`).join('')}</div>`;
+    if (vis.length > 1) h += `<div class="bloc"><h2>${etat.parVent ? 'Avec plus ou moins de vent ?' : 'Quel matos est le plus rapide ?'}</h2><p class="aide">Avance en ${U()}, aux mêmes angles, sur la séance type.</p>${tete}${vis.flatMap((x, i) => vis.slice(i + 1, etat.parVent ? i + 2 : undefined).map(y => `<div class="gr"><span class="n"><span style="color:${x.coul}">${esc(x.nom)}</span><br><span style="color:${y.coul}">${esc(y.nom)}</span></span>${P.ALLURES.map(a => { const q = P.comparer(x.L, y.L, a), m = q.d > 0 ? x : y; return cel(q, `<span style="color:${m.coul}">${esc(m.nom)}</span>`, { t: 'ma', x, y, a, q }); }).join('')}</div>`)).join('')}</div>`;
+  }
+  if (vis.length) h += `<button class="btn calc" id="calcul"><span>Comment c'est calculé ?<small>de tes traces à la courbe, et les limites</small></span><span>›</span></button>`;
+  if (vis.length) h += `<details class="bloc" id="chiffres" ${deplie ? 'open' : ''}><summary>${pct() ? 'Profil' : 'Vitesses'} par angle (${UV()})</summary><table><tr><th></th>${vis.map(g => `<th colspan="2" style="color:${g.coul}">${esc(g.nom)}</th>`).join('')}</tr><tr class="am"><th></th>${vis.map(() => '<th>trib.</th><th>bâb.</th>').join('')}</tr>${P.ANGLES.map((a, k) => vis.some(g => g.c.tribord[k] != null || g.c.babord[k] != null) ? `<tr><td>${a}°</td>${vis.map(g => [g.c.tribord[k], g.c.babord[k]].map(v => `<td>${v == null ? '–' : val(v)}</td>`).join('')).join('')}</tr>` : '').join('')}</table></details>`;
   const N = [];
   if (!enCours) {
-    if (!ici.length) N.push(toutes.length ? 'Aucune séance utilisable pour ce choix.' : 'Aucune séance de sport à vent.');
+    if (!ici.length && tousV.length) N.push('Aucune séance dans cette plage de vent.');
+    else if (!ici.length) N.push(toutes.length ? 'Aucune séance utilisable pour ce choix.' : 'Aucune séance de sport à vent.');
     if (sans && deFam.length && G[0] && G[0].id !== '*') N.push(`${pl(sans, 'séance')} sans ${etat.fam === 'Foils' ? 'foil' : etat.fam === 'Voiles' ? 'voile' : 'matos'} dans cette catégorie : à compléter dans <a href="matos.html">Mon matos → Règles</a>.`);
     if (!deFam.length || G[0] && G[0].id === '*') N.push('Renseigne le matos des séances dans <a href="matos.html">Mon matos</a> pour comparer.');
     if (sansVent) N.push(`${pl(sansVent, 'séance')} sans vent connu : le vent arrive en ouvrant l'onglet Séances.`);
     if (nE) N.push(`${pl(nE, 'séance')} de côté : la trace ne confirme pas la direction du vent prévue.`);
   }
-  if (ici.length) N.push('Vitesse dépassée 10 % du temps, sur des lignes droites de 10 s. Un point demande au moins 3 séances. La force du vent n\'est pas prise en compte.');
   $('suite').innerHTML = h + N.map(n => `<p class="note">${n}</p>`).join('');
-  $('suite').querySelectorAll('.lg').forEach(b => b.onclick = () => { const id = b.dataset.id; if (vus.includes(id)) vus = vus.filter(x => x !== id); else vus = [...vus, id].slice(-C.length); rendre(); });
+  $('suite').querySelectorAll('.lg').forEach(b => b.onclick = () => { const id = b.dataset.id; if (vus.includes(id)) vus = vus.filter(x => x !== id); else vus = [...vus, id].slice(-C.length); choisis = true; rendre(); });
+  $('suite').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { const x = VERD[+b.dataset.v]; OUVERTE = `[data-v="${b.dataset.v}"]`; x.t === 'am' ? ficheAmures(x) : ficheMatos(x); });
+  $('graphe').querySelectorAll('[data-pt]').forEach(p => p.onclick = () => { const [i, am, k] = p.dataset.pt.split(','); OUVERTE = `[data-pt="${p.dataset.pt}"]`; fichePoint(vis[+i], am, +k); });
+  if ($('calcul')) $('calcul').onclick = ficheCalcul; if ($('chiffres')) $('chiffres').ontoggle = () => { deplie = $('chiffres').open; };
 }
 
+if (reprise) { Object.assign(etat, reprise.etat); vus = reprise.vus; choisis = true; }
 (async () => {
   try { toutes = (await S.liste()).filter(s => !s.manuel && S.aVent(s.sport)); } catch (e) { $('etat').textContent = 'Lecture impossible : ' + e.message; return; }
   const l = toutes.filter(s => Vent.courant(s.id)); sansVent = toutes.length - l.length; aFaire = l.length; let d = 0;
   for (const s of l) {
     try { const p = await P.deSeance(s); if (p) PP.set(s.id, p); } catch (e) { console.warn('polaire', s.id, e); }
-    fini++; if (Date.now() - d > 1500) { d = Date.now(); vus = null; rendre(); await new Promise(ok => setTimeout(ok)); }
+    fini++; if (Date.now() - d > 1500) { d = Date.now(); if (!choisis) vus = null; rendre(); await new Promise(ok => setTimeout(ok)); }
   }
-  enCours = false; vus = null; rendre();
+  enCours = false; if (!choisis) vus = null; rendre();
+  if (reprise) {
+    scrollTo(0, reprise.y); const c = document.querySelector(reprise.ou); if (c) c.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const g = document.querySelector('.feuille'); if (g) { const p = g.querySelector('[data-plus]'); if (p && reprise.tout) p.click(); g.querySelector('.in').scrollTop = reprise.yf; }
+  }
 })();
 </script>
 </body>

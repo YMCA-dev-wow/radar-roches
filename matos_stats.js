@@ -272,6 +272,8 @@ const MatosStats = (() => {
 
     function dessiner() {
       box.innerHTML = '';
+      const po = el('a', 'btn', '<span>Polaires<small style="display:block;color:var(--mu)">vitesse selon l\'angle au vent : quel matos, quelle amure</small></span><span>›</span>');
+      po.href = 'polaires.html'; po.style.cssText = 'width:100%;margin:0 0 6px;justify-content:space-between'; box.append(po);
       box.append(chips([['tout', 'Toutes années'], ...ans.map(a => [a, String(a)])], annee, a => { annee = a; S.setPref('matos.stats.an', a); dessiner(); }));
       box.append(chips([['sport', 'Par sport'], ['matos', 'Par matos'], ['quiver', 'Quiver']], mode, m => { mode = m; S.setPref('matos.stats.mode', m); dessiner(); }));
       if (etatMeteo || etatSauts) box.append(el('div', 'sub etatM', esc([etatMeteo, etatSauts].filter(Boolean).join(' · '))));

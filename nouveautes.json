@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 134,
+      "date": "2026-12-26",
+      "titre": "Polaires : trois modes, vent et explications",
+      "points": [
+        "Polaires dans Plus → Mon matos → Stats, avec trois modes : Séance type, Potentiel (tes meilleures séances) et Profil (en %, peu sensible au vent). Bouton Vent : une plage au choix, ou une courbe par force de vent.",
+        "Avance au près, au travers et au portant, par amure et entre deux matos. Touche un point ou une case pour voir les séances d'où vient le chiffre ; « Comment c'est calculé ? » explique tout.",
+        "Corrigé : quelques sorties très rapides ne créent plus de fausse pointe, les catégories suivent le sport choisi, et les accessoires de wing ne sont plus mélangés aux voiles."
+      ]
+    },
+    {
       "id": 133,
       "date": "2026-12-25",
       "titre": "Comparer avec un collègue, achievements au choix",

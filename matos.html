@@ -206,6 +206,7 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
     g.innerHTML = `<div class="in"><h2 style="margin-top:0"></h2><div class="sub" id="fCat"></div><div class="tuilesM">${tuile(u.n, 'séances')}${tuile(S.duree(u.h), 'sur l\'eau')}` +
       `${tuile(D.n + ' ' + D.u, 'distance')}${tuile(v2 ? V.n + ' ' + V.u : '–', 'vitesse max (2 s)')}${tuile(vt, 'vent des séances')}<div class="tuileM" id="fCout"></div></div>` +
       '<div class="sub" id="fRep" style="margin-top:8px"></div>' +
+      (u.l.filter(s => !s.manuel && S.aVent(s.sport)).length >= 3 ? `<a class="btn" href="polaires.html?matos=${encodeURIComponent(i.id)}" style="width:100%;margin-top:8px;justify-content:space-between"><span>Voir sa polaire</span><span>›</span></a>` : '') +
       '<div class="prixM"><label>Prix d’achat<span><input id="fAchat" type="number" min="0" step="1" inputmode="decimal"> €</span></label>' +
       '<label>Prix de vente<span><input id="fVente" type="number" min="0" step="1" inputmode="decimal" placeholder="pas vendu"> €</span></label>' +
       '<label>Date d’achat<span><input id="fDAchat" type="date"></span></label><label>Date de vente<span><input id="fDVente" type="date"></span></label></div>' +

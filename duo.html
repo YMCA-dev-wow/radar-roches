@@ -44,7 +44,7 @@
     <div class="bloc"><div class="ti" id="tC"></div><div id="courbe"><div id="svg"></div><div id="cur"></div></div><div class="seg" id="fen"></div></div>
     <div class="bloc"><div class="ti">À cet instant</div><div class="def" id="inst"></div></div>
     <div class="bloc"><div class="ti" id="tT"></div><div class="def" id="tab"></div></div>
-    <div class="bloc" id="bPol" hidden><div class="ti">Polaires de la séance</div><div id="polaire"></div><p class="note">Vitesse dépassée 10 % du temps à chaque angle au vent, sur des lignes droites de 10 s (3 au moins par point), séance entière.</p></div>
+    <div class="bloc" id="bPol" hidden><div class="ti">Polaires de la séance</div><div id="polaire"></div><p class="note">Bonne vitesse du jour à chaque angle au vent : celle dépassée sur un quart des lignes droites de 10 s (3 au moins par point), séance entière.</p></div>
     <div id="notes"></div>
   </div>
   <div class="bloc" id="gens" hidden><div class="ti">Collègues</div><div id="lco"></div><button id="ajout" style="width:100%;justify-content:center">＋ Ajouter la trace d’un collègue…</button>
@@ -180,7 +180,7 @@ function tableau() {
   $('tab').innerHTML = `<table>${h}</table>`;
 }
 function polaire() {
-  const L = G.filter(g => g.W).map(g => ({ coul: g.coul, c: Polaires.courbe([{ l: Polaires.lignes(g.P, g.W) }], 1, 3) })).filter(g => [...g.c.tribord, ...g.c.babord].some(v => v != null));
+  const L = G.filter(g => g.W).map(g => ({ coul: g.coul, c: Polaires.courbe([{ l: Polaires.lignes(g.P, g.W) }], 'type', 1) })).filter(g => [...g.c.tribord, ...g.c.babord].some(v => v != null));
   $('bPol').hidden = L.length < 2; if (L.length > 1) $('polaire').innerHTML = Polaires.graphe(L);
 }
 

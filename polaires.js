@@ -10,7 +10,9 @@
 const Polaires = (() => {
   const S = Seances, R = Math.PI / 180, VERSION = 1, ec = (a, b) => ((a - b + 540) % 360 + 360) % 360 - 180;
   const VMIN = 11 / 3.6, PAS = 15, ANGLES = Array.from({ length: 10 }, (_, i) => 30 + i * PAS);   // 30 à 165°
-  const MIN_SEANCES = 3, MIN_LIGNES = 10, NET = 5;   // par point ; séances par groupe pour conclure sur un écart
+  const MIN_SEANCES = 3, MIN_LIGNES = 3, NET = 5;   // séances par point ; lignes droites par séance et par angle ; séances pour conclure sur un écart
+  const ECART = .3 / 1.94384, TIRAGES = 2000, AMURES = ['tribord', 'babord'];
+  const ALLURES = [{ id: 'pres', nom: 'Près', au: 'au près', k: [0, 1, 2] }, { id: 'travers', nom: 'Travers', au: 'au travers', k: [3, 4, 5] }, { id: 'portant', nom: 'Portant', au: 'au portant', k: [6, 7, 8, 9] }];   // 30-60°, 75-105°, 120-165°
   const med = (l, q = .5) => { const a = l.slice().sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(q * a.length))]; }, moy = l => l.reduce((a, b) => a + b, 0) / l.length;
 
   // lignes droites : 10 s au même cap (20° près), en mer, sans trou ni passage retiré, à plus de 6 nd
@@ -62,49 +64,68 @@ const Polaires = (() => {
     return { L: out, ecartees };
   }
   const iA = r => { const k = Math.round((Math.abs(r) - ANGLES[0]) / PAS); return k >= 0 && k < ANGLES.length && Math.abs(Math.abs(r) - ANGLES[k]) <= PAS / 2 ? k : -1; };
-  // L : séances d'un groupe → { tribord, babord : [vitesse dépassée 10 % du temps, ou null], n }
-  function courbe(L, minS = MIN_SEANCES, minL = MIN_LIGNES) {
-    const C = { n: L.length };
-    for (const [am, sg] of [['tribord', -1], ['babord', 1]]) C[am] = ANGLES.map((_, k) => {
-      const v = []; let n = 0; for (const x of L) { let vu = false; for (const [r, w] of x.l) if (r * sg > 0 && iA(r) === k) { v.push(w); vu = true; } if (vu) n++; }
-      return n >= minS && v.length >= minL ? med(v, .9) : null;
-    });
+  // quantile sans biais quand il y a peu de valeurs (3 lignes ou 30 : même vitesse attendue)
+  const quant = (l, p) => { const a = l.slice().sort((x, y) => x - y), k = Math.min(a.length - 1, Math.max(0, p * (a.length + 1) - 1)), i = Math.floor(k); return a[i] + (a[Math.min(i + 1, a.length - 1)] - a[i]) * (k - i); };
+  // modes : ql : niveau retenu dans la séance (part de ses lignes droites plus lentes), minL lignes au moins ; qs : niveau retenu entre les séances, minS au moins
+  // type : séance habituelle ; pot : meilleures séances (une sur cinq fait mieux) ; prof : % de la vitesse du jour, peu sensible au vent
+  const MODES = { type: { ql: .75, minL: MIN_LIGNES, qs: .5, minS: MIN_SEANCES }, pot: { ql: .9, minL: 5, qs: .8, minS: 4 }, prof: { ql: .75, minL: MIN_LIGNES, qs: .5, minS: MIN_SEANCES, pct: true } };
+  // une séance → { tribord, babord : par angle { v, n } ou null }
+  function vitesses(x, mode = 'type') {
+    x.vit = x.vit || {}; if (x.vit[mode]) return x.vit[mode]; const m = MODES[mode], ref = m.pct ? quant(x.l.map(y => y[1]), m.ql) / 100 : 1, R = {};
+    const T = { tribord: ANGLES.map(() => []), babord: ANGLES.map(() => []) };
+    for (const [r, v] of x.l) { const k = iA(r); if (k >= 0) T[r > 0 ? 'babord' : 'tribord'][k].push(v); }
+    for (const am of AMURES) R[am] = T[am].map(l => l.length >= m.minL ? { v: quant(l, m.ql) / ref, n: l.length } : null);
+    return x.vit[mode] = R;
+  }
+  // L : séances d'un groupe → { tribord, babord : [vitesse selon le mode (m/s, ou % en mode prof), ou null], de : séances de chaque point }
+  // Chaque séance compte pour une, quel que soit son nombre de lignes : quelques séances très rapides ne créent plus de pointe.
+  function courbe(L, mode = 'type', minS = MODES[mode].minS) {
+    const C = { n: L.length, de: {} };
+    for (const am of AMURES) {
+      C.de[am] = ANGLES.map((_, k) => L.map(x => { const q = vitesses(x, mode)[am][k]; return q && { s: x.s, v: q.v, n: q.n }; }).filter(Boolean));
+      C[am] = C.de[am].map(l => l.length >= minS ? quant(l.map(x => x.v), MODES[mode].qs) : null);
+    }
     return C;
   }
   // tirages reproductibles : le verdict ne change pas d'un affichage à l'autre
   const hasard = () => { let x = 12345; return () => (x = (x * 1103515245 + 12345) % 2147483648) / 2147483648; };
-  // écart de vitesse médiane entre deux groupes de séances ; net : moins de 1 chance sur 100 de l'obtenir en mélangeant les séances
-  function comparer(A, B) {
-    const m = L => L.map(x => med(x.l.map(y => y[1]))), a = m(A), b = m(B); if (a.length < NET || b.length < NET) return { d: a.length && b.length ? moy(a) - moy(b) : 0, peu: true };
-    const d = moy(a) - moy(b), T = a.concat(b), h = hasard(); let k = 0;
-    for (let n = 0; n < 2000; n++) { for (let i = T.length - 1; i > 0; i--) { const j = Math.floor(h() * (i + 1)); [T[i], T[j]] = [T[j], T[i]]; } if (Math.abs(moy(T.slice(0, a.length)) - moy(T.slice(a.length))) >= Math.abs(d)) k++; }
-    return { d, net: k / 2000 < .01 };
-  }
-  // tribord − bâbord, à angles égaux, séance par séance
-  function amures(L) {
-    const D = [];
-    for (const x of L) {
-      const T = ANGLES.map(() => [[], []]), e = []; for (const [r, v] of x.l) { const k = iA(r); if (k >= 0) T[k][r > 0 ? 1 : 0].push(v); }
-      for (const [t, b] of T) if (t.length >= 3 && b.length >= 3) e.push(med(t) - med(b)); if (e.length) D.push(moy(e));
+  const rangs = l => { const o = l.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]), r = []; for (let i = 0; i < o.length;) { let j = i; while (j < o.length && o[j][0] === o[i][0]) j++; for (let k = i; k < j; k++) r[o[k][1]] = (i + j + 1) / 2; i = j; } return r; };
+  // net : l'écart type atteint 0,3 nd et le hasard en donnerait un aussi régulier moins d'une fois sur 100 (rangs : une séance extrême ne décide pas)
+  const verdict = (d, k) => ({ d, net: Math.abs(d) >= ECART && k / TIRAGES < .01 });
+  // deux groupes de séances à une allure, à angles et amures égaux → { d, net, peu, a, b : [{ s, v }] }
+  function comparer(A, B, allure) {
+    const ref = new Map(), cases = []; for (const am of AMURES) for (const k of allure.k) {
+      const v = L => L.map(x => vitesses(x)[am][k]).filter(Boolean).map(q => q.v), a = v(A), b = v(B); if (a.length && b.length) { cases.push([am, k]); ref.set(am + k, (moy(a) + moy(b)) / 2); }
     }
-    if (D.length < NET) return { peu: true };
-    const d = moy(D), h = hasard(); let k = 0; for (let n = 0; n < 2000; n++) if (Math.abs(moy(D.map(x => h() < .5 ? -x : x))) >= Math.abs(d)) k++;
-    return { d, net: k / 2000 < .01 };
+    const base = ref.size ? moy([...ref.values()]) : 0, note = L => L.map(x => { const e = []; for (const [am, k] of cases) { const q = vitesses(x)[am][k]; if (q) e.push(q.v - ref.get(am + k)); } return e.length ? { s: x.s, v: base + moy(e) } : null; }).filter(Boolean);
+    const a = note(A), b = note(B), r = { a, b, d: 0 }; if (a.length < NET || b.length < NET) return Object.assign(r, { peu: true });
+    const R0 = rangs([...a, ...b].map(x => x.v)), n = R0.length, na = a.length, att = na * (n + 1) / 2, som = R => { let t = 0; for (let i = 0; i < na; i++) t += R[i]; return Math.abs(t - att); }, o = som(R0), h = hasard(); let k = 0;
+    for (let t = 0; t < TIRAGES; t++) { for (let i = 0; i < na; i++) { const j = i + Math.floor(h() * (n - i)); [R0[i], R0[j]] = [R0[j], R0[i]]; } if (som(R0) >= o - 1e-9) k++; }
+    return Object.assign(r, verdict(quant(a.map(x => x.v), .5) - quant(b.map(x => x.v), .5), k));
   }
-  // G : [{ coul, c : courbe }] → SVG (styles des textes : page)
-  function graphe(G) {
-    const X = 175, Y = 172, Rm = 146, u = S.vit(1).u, V = v => +S.vit(v, 3).n.replace(',', '.'), tout = G.flatMap(g => [...g.c.tribord, ...g.c.babord]).filter(v => v != null).map(V);
+  // bâbord − tribord à une allure, à angles égaux, séance par séance → { d, net, peu, l : [{ s, d, b, t }], bab, trib : nombre de séances plus rapides de ce côté }
+  function amures(L, allure) {
+    const l = [];
+    for (const x of L) { const q = vitesses(x), b = [], t = []; for (const k of allure.k) if (q.babord[k] && q.tribord[k]) { b.push(q.babord[k].v); t.push(q.tribord[k].v); } if (b.length) l.push({ s: x.s, b: moy(b), t: moy(t), d: moy(b) - moy(t) }); }
+    const r = { l, bab: l.filter(x => x.d > 0).length, trib: l.filter(x => x.d < 0).length, d: 0 }; if (l.length < NET) return Object.assign(r, { peu: true });
+    const g = rangs(l.map(x => Math.abs(x.d))), som = f => Math.abs(g.reduce((a, v, i) => a + v * f(i), 0)), o = som(i => Math.sign(l[i].d)), h = hasard(); let k = 0;
+    for (let t = 0; t < TIRAGES; t++) if (som(() => h() < .5 ? -1 : 1) >= o - 1e-9) k++;
+    return Object.assign(r, verdict(quant(l.map(x => x.d), .5), k));
+  }
+  // G : [{ coul, c : courbe }] → SVG (styles des textes : page) ; pct : courbes du mode prof, cercle pointillé à 100 %
+  function graphe(G, pct = false) {
+    const X = 175, Y = 172, Rm = 146, u = S.vit(1).u, V = v => pct ? v : +S.vit(v, 3).n.replace(',', '.'), tout = G.flatMap(g => [...g.c.tribord, ...g.c.babord]).filter(v => v != null).map(V);
     if (!tout.length) return '';
-    const mx = Math.max(...tout), pas = [1, 2, 5, 10].find(p => mx * .5 / p <= 4) || 10, v0 = Math.floor(Math.min(...tout) * .6 / pas) * pas, v1 = Math.ceil(mx / pas) * pas;
-    const r = v => 18 + (v - v0) / (v1 - v0) * (Rm - 18), pt = (a, d) => [(X + d * Math.sin(a * R)).toFixed(1), (Y - d * Math.cos(a * R)).toFixed(1)]; let h = '';
-    for (let v = v0 + pas; v <= v1; v += pas) { const e = pt(14, r(v)); h += `<circle cx="${X}" cy="${Y}" r="${r(v).toFixed(1)}" fill="none" stroke="var(--ln2)" stroke-width=".8"/><text x="${e[0]}" y="${+e[1] + 10}" text-anchor="middle">${v}</text>`; }
+    const mx = Math.max(...tout), pas = pct ? 20 : [1, 2, 5, 10].find(p => mx * .5 / p <= 4) || 10, v0 = pct ? Math.min(60, Math.floor(Math.min(...tout) / 20 - .5) * 20) : Math.floor(Math.min(...tout) * .6 / pas) * pas, v1 = pct ? Math.max(120, Math.ceil(mx / 20) * 20) : Math.ceil(mx / pas) * pas;
+    const r = v => 18 + (v - v0) / (v1 - v0) * (Rm - 18), pt = (a, d) => [(X + d * Math.sin(a * R)).toFixed(1), (Y - d * Math.cos(a * R)).toFixed(1)]; let h = '', z = '';
+    for (let v = v0 + pas; v <= v1; v += pas) { const e = pt(14, r(v)); h += `<circle cx="${X}" cy="${Y}" r="${r(v).toFixed(1)}" fill="none" stroke="${pct && v === 100 ? 'var(--mu)" stroke-dasharray="4 3' : 'var(--ln2)'}" stroke-width=".8"/><text x="${e[0]}" y="${+e[1] + 10}" text-anchor="middle">${v}${pct ? ' %' : ''}</text>`; }
     for (const a of [45, 90, 135, -45, -90, -135]) { const e = pt(a, Rm), f = pt(a, Rm + 13); h += `<path d="M${X} ${Y}L${e}" stroke="var(--ln)"/><text x="${f[0]}" y="${+f[1] + 4}" text-anchor="middle">${Math.abs(a)}°</text>`; }
-    h += `<path d="M${X} 2v17m-5-6l5 7l5-7" stroke="var(--tx)" stroke-width="1.6" fill="none"/><text x="${X + 10}" y="11">vent</text><text x="4" y="14">Tribord amures</text><text x="4" y="27">vent de droite</text><text x="346" y="14" text-anchor="end">Bâbord amures</text><text x="346" y="27" text-anchor="end">vent de gauche</text><text x="346" y="338" text-anchor="end">vitesse en ${u}</text>`;
+    h += `<path d="M${X} 2v17m-5-6l5 7l5-7" stroke="var(--tx)" stroke-width="1.6" fill="none"/><text x="${X + 10}" y="11">vent</text><text x="4" y="14">Tribord amures</text><text x="4" y="27">vent de droite</text><text x="346" y="14" text-anchor="end">Bâbord amures</text><text x="346" y="27" text-anchor="end">vent de gauche</text><text x="346" y="338" text-anchor="end">${pct ? '% de la vitesse du jour' : 'vitesse en ' + u}</text>`;
     for (const g of G) for (const [am, sg] of [['tribord', -1], ['babord', 1]]) {
-      let d = '', trou = 9; g.c[am].forEach((v, k) => { if (v == null) { trou++; return; } const p = pt(sg * ANGLES[k], r(V(v))); d += (trou > 1 ? 'M' : 'L') + p.join(' '); trou = 0; h += `<circle cx="${p[0]}" cy="${p[1]}" r="2.8" fill="${g.coul}"/>`; });
+      let d = '', trou = 9; g.c[am].forEach((v, k) => { if (v == null) { trou++; return; } const p = pt(sg * ANGLES[k], r(V(v))); d += (trou > 1 ? 'M' : 'L') + p.join(' '); trou = 0; h += `<circle cx="${p[0]}" cy="${p[1]}" r="2.8" fill="${g.coul}"/>`; if (g.id != null) z += `<circle cx="${p[0]}" cy="${p[1]}" r="11" fill="transparent" data-pt="${G.indexOf(g)},${am},${k}"/>`; });
       h += `<path d="${d}" fill="none" stroke="${g.coul}" stroke-width="2.4" stroke-linejoin="round"/>`;
     }
-    return `<svg viewBox="0 0 350 342" role="img" aria-label="Polaire">${h}</svg>`;
+    return `<svg viewBox="0 0 350 342" role="img" aria-label="Polaire">${h}${z}</svg>`;
   }
-  return { graphe, ANGLES, MIN_SEANCES, NET, deSeance, corriger, courbe, comparer, amures, lignes, decalage };
+  return { graphe, ANGLES, ALLURES, MODES, MIN_SEANCES, MIN_LIGNES, NET, quant, deSeance, corriger, courbe, comparer, amures, lignes, decalage };
 })();
