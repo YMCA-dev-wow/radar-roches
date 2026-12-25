@@ -2,6 +2,18 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 130,
+      "date": "2026-12-25",
+      "titre": "Sauvegarde complète, achievements et polaires",
+      "points": [
+        "Plus → Sauvegarde : séances, corrections, matos et réglages dans un seul fichier, à partager (Drive, e-mail…) ou à enregistrer. Le même écran restaure tout sur un nouveau téléphone.",
+        "Achievements en tête du résumé : records, exploits, paliers et un peu d'autodérision. Touche un badge pour l'explication.",
+        "Séances → Récap → Polaires : vitesse selon l'angle au vent sur les deux amures, par foil, par voile et par sport.",
+        "Walk of shame seulement pour les sports à vent.",
+        "La comparaison de séances utilise la vitesse moyenne en déplacement."
+      ]
+    },
+    {
       "id": 129,
       "date": "2026-12-25",
       "titre": "Walk of shame partout, même sans relief du fond",

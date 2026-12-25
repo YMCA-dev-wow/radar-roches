@@ -1,0 +1,78 @@
+// Badges d'une séance (bloc « Achievements » du résumé) : palier, records du sport, exploits, autodérision.
+// Records : à partir de la 5e séance du sport, face aux séances précédentes ; « battu depuis » si une suivante a fait mieux.
+// 5 badges au plus, dans l'ordre palier, records, exploits, autodérision (une place est gardée à l'autodérision).
+// Dépend de seances.js et manoeuvres.js. MM : Map id → Manoeuvres.complet (séances connues seulement).
+'use strict';
+const Achievements = (() => {
+  const S = Seances, MAX = 5, DEBUT = 4, vN = x => { const v = S.vit(x); return [v.n, v.u]; }, dN = x => { const d = S.dist(x); return [d.n, d.u]; };
+  const jour = t => new Date(t).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }), hm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  // max sur 2 s ou une distance au-delà de la vitesse instantanée : saut de position du GPS, ignoré (comme le récap de l'année)
+  const vOk = (s, k) => { const v = s[k] || 0; return v > 0 && v <= (s.vInst || 0) * 1.1 + .3 ? v : null; };
+  const enMer = s => Math.max(0, s.duree - (s.tTerre || 0)), pos = x => x > 0 ? x : null;
+  const bil = (s, MM, k) => { const M = MM.get(s.id); return M && M.l ? Manoeuvres.bilan(M.l, S.seuilMan(s.sport))[k] : null; };
+  // e : icône ; nom ; val (null : inconnu) ; txt : [nombre, unité] ; min : valeur minimale pour un record ; sens -1 : le plus petit gagne
+  const VIT = [['v2s', 'vitesse max sur 2 s'], ['v100', 'max sur 100 m'], ['v500', 'max sur 500 m']].map(([k, nom]) => ({ e: '🚀', nom, val: s => vOk(s, k), txt: vN }));
+  // angle sous 35° : impossible avec une aile, le vent a tourné ou la prévision se trompe (23° le 09/04/2026)
+  const REC = [VIT, [{ e: '📏', nom: 'distance', val: s => pos(s.dist), txt: dN }], [{ e: '⏱️', nom: 'durée', val: s => pos(enMer(s)), txt: x => [S.duree(x), ''], c: 'Temps passé en mer, sans les moments à terre connus.' }],
+    [{ e: '🦘', nom: 'saut le plus haut', val: s => pos(s.hMax), txt: x => [S.fr(x, 1), 'm'], min: 1 }, { e: '🦘', nom: 'nombre de sauts', val: s => pos(s.nSauts), txt: x => [String(x), ''], min: 5 }],
+    [{ e: '📐', nom: 'angle au près', sens: -1, val: (s, MM) => { const M = MM.get(s.id); return M && M.ang && !M.ang.approx && M.ang.angle >= 35 ? M.ang.angle : null; }, txt: x => [Math.round(x) + '°', ''], c: 'Angle au vent le plus serré tenu 30 s, moyenne des deux amures.' }],
+    ...[['jibe', 'jibes réussis'], ['tack', 'tacks réussis']].map(([k, nom]) => [{ e: '🔄', nom, val: (s, MM) => { const b = bil(s, MM, k); return b && b.ok || null; }, txt: x => [String(x), ''], min: 5 }])];
+
+  function records(s, l, MM) {
+    if (s.manuel || !s.sport) return [];
+    const mm = l.filter(x => x.sport === s.sport && !x.manuel && x.id !== s.id), av = mm.filter(x => x.t0 < s.t0), ap = mm.filter(x => x.t0 > s.t0), out = [];
+    if (av.length < DEBUT) return out;
+    const nomSp = S.titre(s);
+    for (const G of REC) {
+      const T = [];
+      for (const r of G) {
+        const g = r.sens || 1, v = r.val(s, MM); if (v == null || (r.min && v < r.min)) continue;
+        const best = X => X.map(x => ({ v: r.val(x, MM), t: x.t0 })).filter(x => x.v != null).sort((a, b) => g * (b.v - a.v)), A = best(av); if (A.length < DEBUT) continue;
+        if (!(g * (v - A[0].v) > 0) || r.txt(v)[0] === r.txt(A[0].v)[0]) continue;   // égalité à l'affichage : pas un record
+        const B = ap.map(x => ({ v: r.val(x, MM), t: x.t0 })).filter(x => x.v != null && g * (x.v - v) > 0).sort((a, b) => a.t - b.t)[0];
+        T.push({ r, v, A: A[0], B, n: A.length });
+      }
+      if (!T.length) continue;
+      const x = T.find(q => !q.B) || T[0], uni = q => { const [n, u] = x.r.txt(q); return u ? n + ' ' + u : n; }, autres = T.filter(q => q !== x).map(q => q.r.nom + ' : ' + q.r.txt(q.v).filter(Boolean).join(' '));
+      out.push({ g: 'record', e: x.r.e, t: 'Record : ' + x.r.nom, s: x.B ? `battu depuis, le ${jour(x.B.t)}` : `avant : ${uni(x.A.v)}, le ${jour(x.A.t)}`, v: x.r.txt(x.v), old: !!x.B,
+        aide: { t: `${x.r.e} Record : ${x.r.nom}`, q: `${uni(x.v)}, meilleur résultat en ${nomSp} à cette date. Avant : ${uni(x.A.v)}, le ${jour(x.A.t)}.` + (x.B ? ` Battu depuis, le ${jour(x.B.t)}.` : ''), c: (x.r.c ? x.r.c + ' ' : '') + `Comparé aux séances précédentes du même sport (${x.n}).`, n: autres.length ? 'Aussi battu ce jour-là : ' + autres.join(', ') + '.' : '' } });
+    }
+    return out;
+  }
+  const B = (g, e, t, s, v, q, c) => ({ g, e, t, s, v, aide: { t: e + ' ' + t, q, c } });
+  function palier(s, l) {
+    const n = l.filter(x => x.t0 <= s.t0).length; if (![10, 25, 50].includes(n) && n % 100) return [];
+    return [B('palier', '🏅', `${n}e séance`, 'toutes activités', [String(n), ''], `${n}e séance enregistrée, tous sports confondus.`, 'Séances manuelles comprises. Paliers : 10, 25, 50, 100, puis toutes les 100.')];
+  }
+  function exploits(s, MM, bilans) {
+    const out = [], jb = bil(s, MM, 'jibe'), seuil = S.vit(S.seuilMan(s.sport)).n.replace(/,0$/, '') + ' ' + S.vit(1).u, reussi = `Un jibe est réussi si la vitesse ne descend pas sous ${seuil}.`;
+    if (jb && jb.n) {
+      let se = 0, a = null, m = { n: 0 }; const ok = q => q.vmin >= S.seuilMan(s.sport);
+      for (const q of jb.l) { if (ok(q)) { if (!se++) a = q.t; if (se > m.n) m = { n: se, a, b: q.t }; } else se = 0; }
+      if (jb.n >= 10 && jb.ok === jb.n) out.push(B('exploit', '💯', 'Sans faute', 'tous les jibes réussis', [String(jb.n), ''], `${jb.n} jibes, tous réussis.`, reussi + ' À partir de 10 jibes.'));
+      else if (m.n >= 10) out.push(B('exploit', '🔁', 'Série', 'jibes réussis d\'affilée', [String(m.n), ''], `${m.n} jibes réussis d'affilée, entre ${hm(m.a)} et ${hm(m.b)}.`, 'À partir de 10. ' + reussi));
+      const T = ['tribord', 'babord'].map(k => { const x = jb.l.filter(q => q.amure === k); return { n: x.length, p: x.length ? 100 * x.filter(ok).length / x.length : 0 }; });
+      if (T.every(x => x.n >= 5 && x.p >= 60) && Math.abs(T[0].p - T[1].p) <= 10) out.push(B('exploit', '↔️', 'Ambidextre', 'même réussite sur les deux amures', [Math.round(Math.min(T[0].p, T[1].p)) + '', '%'], `Jibes réussis à ${Math.round(T[0].p)} % en partant tribord amures, ${Math.round(T[1].p)} % en partant bâbord amures.`, 'Au moins 5 jibes et 60 % de réussite de chaque côté, avec 10 points d\'écart au plus.'));
+    }
+    const p = S.partDepl(s);
+    if (p >= .8 && enMer(s) >= 1800000) out.push(B('exploit', '🛫', 'Infatigable', 'du temps en déplacement', [String(Math.round(100 * p)), '%'], `En déplacement ${Math.round(100 * p)} % du temps passé en mer.`, `À partir de 80 %, sur une séance d'au moins 30 min. En déplacement : ${S.vit(S.seuilDepl()).n.replace(/,0$/, '')} ${S.vit(1).u} ou plus.`));
+    if (!s.manuel && s.dist >= 42195) out.push(B('exploit', '🏃', 'Marathon', 'la distance d\'un marathon', dN(s.dist), 'Plus de 42,195 km dans la séance.', 'Distance parcourue en mer.'));
+    const ev = bilans.reduce((a, b) => a + (b.evites || []).length, 0), co = bilans.reduce((a, b) => a + (b.contacts || []).length, 0);
+    if (ev >= 5 && !co) out.push(B('exploit', '🪨', 'Slalom', 'cailloux évités, aucun contact', [String(ev), ''], `${ev} cailloux évités, aucun contact possible.`, 'À partir de 5 cailloux évités, d\'après le bilan du radar.'));
+    return out;
+  }
+  function autoderision(s, MM) {
+    if (s.manuel) return [];
+    const out = [], W = s.marches || [], d = W.reduce((a, m) => a + m.d, 0), t = W.reduce((a, m) => a + m.b - m.a, 0), p = S.partDepl(s), jb = bil(s, MM, 'jibe');
+    if (d > 1000) out.push(B('auto', '🥾', 'Randonneur', 'walk of shame', dN(d), 'Plus d\'un kilomètre à pied pour rentrer.', 'Total des walks of shame de la séance.'));
+    if (p != null && t > p * enMer(s)) out.push(B('auto', '🐌', 'Escargot', 'plus de temps à pied qu\'en déplacement', [String(Math.round(t / 60000)), 'min'], `${Math.round(t / 60000)} min de walk of shame, ${Math.round(p * enMer(s) / 60000)} min en déplacement.`, 'Quand la marche dure plus longtemps que la navigation.'));
+    if (jb && jb.n >= 5 && jb.n - jb.ok > jb.ok) out.push(B('auto', '🤿', 'Sous-marin', 'plus de jibes ratés que réussis', [String(jb.n - jb.ok), '/ ' + jb.n], `${jb.n - jb.ok} jibes ratés sur ${jb.n}.`, 'À partir de 5 jibes, quand les ratés dépassent les réussis.'));
+    return out;
+  }
+  // l : toutes les séances ; bilans : bilans du radar de la séance
+  function de(s, l, MM = new Map(), bilans = []) {
+    const h = [...palier(s, l), ...records(s, l, MM), ...exploits(s, MM, bilans)], a = autoderision(s, MM), n = MAX - Math.min(a.length, Math.max(1, MAX - h.length));
+    return a.length ? [...h.slice(0, n), ...a.slice(0, MAX - Math.min(n, h.length))] : h.slice(0, MAX);
+  }
+  return { de };
+})();

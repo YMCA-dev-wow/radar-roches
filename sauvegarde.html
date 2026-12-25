@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<script src="diagnostic.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sauvegarde</title>
+<meta name="theme-color" content="#071318">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="theme.css">
+<script src="nav.js"></script>
+<style>
+  /* Sauvegarde complète et restauration (sauvegarde.js) */
+  #tete { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 10px 12px 8px; background: var(--bg); }
+  #tete b { font-size: 17px; }
+  .ico { width: 38px; height: 38px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: var(--p2); border: 1px solid var(--ln); color: var(--tx); font-size: 18px; flex: none; text-decoration: none; }
+  #page { padding: 0 12px 96px; max-width: 640px; margin: 0 auto; }
+  .bloc { background: var(--p1); border: 1px solid var(--ln); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+  .bloc h2 { font-size: 15px; margin: 0 0 6px; text-transform: none; letter-spacing: 0; color: var(--tx); }
+  .bloc p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.45; color: var(--mu); } .bloc p b { color: var(--tx); }
+  .bloc .btn { width: 100%; justify-content: center; margin-top: 8px; } .deux { display: flex; gap: 8px; } .deux .btn { flex: 1; }
+  .barre { height: 6px; border-radius: 3px; background: var(--p2); overflow: hidden; margin: 10px 0 6px; } .barre i { display: block; height: 100%; background: var(--ac); width: 0; transition: width .2s; }
+  .choix { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-top: 1px solid var(--ln); font-size: 14px; } .choix input { width: 20px; height: 20px; accent-color: var(--ac); flex: none; margin: 1px 0 0; } .choix small { display: block; color: var(--mu); font-size: 12.5px; margin-top: 2px; }
+  .att { border-color: var(--warn); }
+</style>
+</head>
+<body data-onglet="plus">
+<div id="tete"><a class="ico" href="plus.html" title="Plus">‹</a><b>Sauvegarde</b></div>
+<div id="page">
+  <div class="bloc"><h2>Sauvegarder</h2>
+    <p>Tout dans un seul fichier : séances, corrections, commentaires, matos, sports, profils, réglages et roches ajoutées. <span id="der"></span></p>
+    <div id="faire"><button class="btn prim" id="bFaire">Créer la sauvegarde</button></div></div>
+  <div class="bloc"><h2>Restaurer</h2>
+    <p>Sur un nouveau téléphone, ou après une réinstallation. Aucune séance déjà présente n'est supprimée.</p>
+    <div id="rest"><button class="btn" id="bChoisir">Choisir une sauvegarde…</button></div></div>
+  <div class="bloc"><h2>Ce qui n'est pas dedans</h2>
+    <p style="margin:0"><b>Le relief des zones</b> : à retélécharger dans Carte et téléchargements.<br><b>La clé Garmin</b> : protégée par ce téléphone, à saisir de nouveau.<br><b>Les autorisations Android</b> : redemandées par l'appli.<br><br>Le fichier contient tes positions : ne l'envoie qu'à un endroit à toi.</p></div>
+</div>
+<input type="file" id="fic" hidden>
+<script src="traces.js"></script>
+<script src="seances.js"></script>
+<script src="sauvegarde.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pl = (n, a, b = a + 's') => `${n} ${n > 1 ? b : a}`, mo = n => n < 1e6 ? Math.max(1, Math.round(n / 1e3)) + ' ko' : Seances.fr(n / 1e6, n < 1e7 ? 1 : 0) + ' Mo', jour = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+let occupe = false; addEventListener('beforeunload', e => { if (occupe) e.preventDefault(); });
+const barre = (z, txt) => { z.innerHTML = `<div class="barre"><i></i></div><p style="margin:0"></p>`; let d = 0; return (f, t) => { if (Date.now() - d < 100 && f < t) return; d = Date.now(); z.querySelector('i').style.width = Math.round(100 * f / Math.max(1, t)) + '%'; z.querySelector('p').textContent = `${txt} ${f} / ${t}`; }; };
+const echec = (z, e, encore) => { z.innerHTML = `<p style="color:var(--warn)">${esc(e.message || e)}</p><button class="btn">Recommencer</button>`; z.querySelector('button').onclick = encore; };
+const der = () => { const d = Sauvegarde.derniere(); $('der').innerHTML = d ? `Dernière : <b>${jour(d.t)}</b>, ${pl(d.seances, 'séance')}.` : 'Aucune sauvegarde pour l\'instant.'; }; der();
+
+async function faire() {
+  if (occupe) return; const z = $('faire'), p = barre(z, 'Fichiers :'); p(0, 1); occupe = true;
+  try {
+    const r = await Sauvegarde.creer(p); occupe = false; der();
+    z.innerHTML = `<p><b>Sauvegarde prête</b> : ${pl(r.seances, 'séance')}, ${mo(r.taille)}. Range-la hors du téléphone.</p><div class="deux">${Seances.APPLI ? '<button class="btn prim" id="bPart">Partager…</button>' : ''}<button class="btn${Seances.APPLI ? '' : ' prim'}" id="bEnr">Enregistrer…</button></div>${Seances.APPLI ? '<p style="margin:8px 0 0">Partager : Drive, e-mail, autre appareil. Enregistrer : dossier du téléphone.</p>' : ''}<p id="mE" style="margin:8px 0 0;color:var(--ac)"></p>`;
+    if ($('bPart')) $('bPart').onclick = () => Sauvegarde.partager(r).catch(e => { $('mE').textContent = e.message; });
+    $('bEnr').onclick = async () => { try { $('mE').textContent = (await Sauvegarde.enregistrer(r)) ? 'Enregistrée.' : ''; } catch (e) { $('mE').textContent = e.message; } };
+  } catch (e) { echec(z, e, faire); } finally { occupe = false; }
+}
+$('bFaire').onclick = faire;
+
+const choisir = () => { if (!occupe) { $('fic').value = ''; $('fic').click(); } };
+$('bChoisir').onclick = choisir;
+$('fic').onchange = async () => {
+  const f = $('fic').files[0], z = $('rest'); if (!f) return;
+  try {
+    const A = await Sauvegarde.ouvrir(f), ici = (await Seances.liste()).length, i = A.info;
+    z.innerHTML = `<p><b>Sauvegarde du ${jour(i.date)}</b> : ${pl(i.seances, 'séance')}, ${mo(f.size)}.</p>` + (ici ? `<p>Il y a déjà ${pl(ici, 'séance')} ici. Les séances manquantes seront ajoutées. Pour les réglages, le matos et les modifications :</p>
+      <label class="choix"><input type="radio" name="m" value="1" checked><span>Reprendre ceux de la sauvegarde<small>ils remplacent les réglages actuels du téléphone</small></span></label>
+      <label class="choix"><input type="radio" name="m" value="0"><span>Garder ceux du téléphone<small>seulement complétés par la sauvegarde</small></span></label>` : '') + '<div class="deux"><button class="btn" id="bNon">Annuler</button><button class="btn prim" id="bOui">Restaurer</button></div>';
+    $('bNon').onclick = () => location.reload();
+    $('bOui').onclick = async () => {
+      const m = z.querySelector('[name=m]:checked'), rem = !m || m.value === '1', p = barre(z, 'Fichiers :'); p(0, 1); occupe = true;
+      try {
+        const r = await Sauvegarde.restaurer(A, rem, p); occupe = false;
+        z.innerHTML = `<p><b>Restauration terminée</b> : ${pl(r.seances, 'fichier de séance ajouté', 'fichiers de séance ajoutés')}${r.deja ? ', ' + pl(r.deja, 'déjà présent', 'déjà présents') : ''}.</p>` + (r.erreurs.length ? `<p style="color:var(--warn)">Non repris : ${r.erreurs.slice(0, 8).map(esc).join(' ; ')}${r.erreurs.length > 8 ? '…' : ''}</p>` : '') +
+          '<p>À la première ouverture, les chiffres des séances sont recalculés : quelques minutes s\'il y en a beaucoup.</p><a class="btn prim" href="seances.html">Voir les séances</a>';
+      } catch (e) { echec(z, e, () => location.reload()); } finally { occupe = false; }
+    };
+  } catch (e) { echec(z, e, choisir); }
+};
+</script>
+</body>
+</html>

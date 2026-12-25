@@ -79,7 +79,7 @@ const Aide = (() => {
     const pr = el.previousElementSibling && el.previousElementSibling.previousElementSibling;   // résumé : « gardés en moyenne » suit sa manœuvre
     return { libelle, valeur: (el.querySelector('b') || el).textContent, ligne, vol: el.parentNode.classList.contains('vals'), avant: pr && /tack/i.test(pr.textContent) ? 'tack' : '' };
   }
-  function trouver(el) { const x = lire(el); for (const [r, f] of T) if (r.test(x.libelle)) { const a = f(x); if (a) return a; } return null; }
+  function trouver(el) { if (el.aide) return el.aide; const x = lire(el); for (const [r, f] of T) if (r.test(x.libelle)) { const a = f(x); if (a) return a; } return null; }
 
   const st = document.createElement('style');
   st.textContent = `:is(${CELLS}) { cursor: pointer; } .aideV { position: fixed; inset: 0; z-index: 4000; }

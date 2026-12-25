@@ -24,6 +24,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CalculPlugin.class);  // calcul long en tâche de fond (récap de l'année), notification de progression
         registerPlugin(SantePlugin.class);   // Health Connect : séances et fréquence cardiaque des autres applis (prototype)
         registerPlugin(GarminPlugin.class);  // séances Garmin Connect par la clé personnelle (facultatif)
+        registerPlugin(SauvegardePlugin.class); // sauvegarde complète : partage, enregistrement, journaux restaurés
         super.onCreate(savedInstanceState);
         // Page inspectable par USB (chrome://inspect, import depuis l'ordinateur) : APK du canal dev, ou canal « développement »
         // choisi dans Plus (InspectionPlugin) ; jamais pour un testeur resté sur le canal testeurs

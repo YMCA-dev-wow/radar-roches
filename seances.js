@@ -8,7 +8,7 @@ const Seances = (() => {
   const APPLI_S = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   let nj = null;
   const NJ = () => nj || (nj = (typeof Natif !== 'undefined' && Natif && Natif.journal) || window.Capacitor.registerPlugin('Journal'));
-  const VERSION_RESUME = 8; // à augmenter quand le calcul des chiffres change (résumés recalculés)
+  const VERSION_RESUME = 9; // à augmenter quand le calcul des chiffres change (résumés recalculés)
 
   // ---------- préférences et réglages (localStorage) ----------
   const lireLS = (k, d) => { try { const v = localStorage.getItem('radar.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
@@ -163,13 +163,12 @@ const Seances = (() => {
   const V_TERRE = 1; let terreC = null, terreT = null;
   const terres = () => { const t = localStorage.getItem('radar.terre'); if (t !== terreT || !terreC) { terreT = t; try { terreC = JSON.parse(t) || {}; } catch { terreC = {}; } } return terreC; };
   // Sans relief (ko 'zone') : { s : 1 recherche faite, m : marches suggérées (allure et rivage), sp : sport }. Elles comptent comme à terre
-  // tant que l'utilisateur ne les a pas retirées ; ignorées en paddle, surf et voile (l'allure ne distingue pas la marche).
-  const SANS_MARCHE = ['sup', 'surf', 'foil', 'voile'];
+  // tant que l'utilisateur ne les a pas retirées ; sports à vent seulement, sauf voile (à la voile, l'allure ne distingue pas la marche).
   const terreDe = src => {
     const x = terres()[src]; if (!x || x.v !== V_TERRE) return null;
     if (!x.s || !(x.m || []).length) return x;
     const M = meta(), g = Object.keys(M.groupes).find(k => M.groupes[k].includes(src)), e = M.seances[g || src] || {};
-    const m = SANS_MARCHE.includes(e.sport !== undefined ? e.sport : x.sp) ? [] : x.m;
+    const sp = e.sport !== undefined ? e.sport : x.sp, m = !aVent(sp) || sp === 'voile' ? [] : x.m;
     return { ...x, m, l: m.filter(q => !marcheEcartee(q, e.sansMarche)).map(q => [q.a, q.b]) };
   };
   const sigTerre = src => { const x = terreDe(src); return x && x.l && x.l.length ? JSON.stringify(x.l) : ''; };
@@ -183,8 +182,9 @@ const Seances = (() => {
     return true;
   }
   // walks of shame d'une séance (rien n'est compté deux fois ; hors partie rognée ; écartées par l'utilisateur : aucune)
-  function marchesDe(srcs) {
-    const out = [];
+  // sp : sport de la séance ; walk of shame seulement pour les sports à vent des réglages
+  function marchesDe(srcs, sp) {
+    const out = []; if (!aVent(sp)) return out;
     for (const x of srcs) { const c = meta().corr[x] || {}; for (const m of (terreDe(x) || {}).m || []) if ((c.a == null || m.a >= c.a) && (c.b == null || m.b <= c.b) && !out.some(o => m.a < o.b && m.b > o.a)) out.push(m); }
     return out.sort((x, y) => x.a - y.a);
   }
@@ -192,7 +192,7 @@ const Seances = (() => {
   const marcheEcartee = (m, non) => non === true || (Array.isArray(non) && non.some(([a, b]) => m.a < b && m.b > a));
   // retirer ou rétablir une marche (m absent : toutes) ; met à jour la séance affichée
   function ecarterMarche(s, m, non) {
-    const t = marchesDe(s.sources), hors = t.filter(x => !m || x.a === m.a ? non : marcheEcartee(x, s.sansMarche));
+    const t = marchesDe(s.sources, s.sport), hors = t.filter(x => !m || x.a === m.a ? non : marcheEcartee(x, s.sansMarche));
     const sug = t.some(x => x.sug);
     s.sansMarche = hors.length ? hors.map(x => [x.a, x.b]) : false; s.marches = t.filter(x => !marcheEcartee(x, s.sansMarche));
     modifier(s.id, { sansMarche: s.sansMarche });
@@ -207,7 +207,7 @@ const Seances = (() => {
     const m = meta(), vide = c.a == null && c.b == null && c.v2s == null && !(c.faux || []).length;
     for (const src of s.sources) { if (vide) delete m.corr[src]; else m.corr[src] = c; }
     setMeta(m);
-    for (const k of [...s.sources.flatMap(x => [x, 'bilan:' + x, 'sauts:' + x]), 'fusion:' + s.id, 'man:' + s.id]) try { await idbDel('resumes', k); } catch {}
+    for (const k of [...s.sources.flatMap(x => [x, 'bilan:' + x, 'sauts:' + x]), 'fusion:' + s.id, 'man:' + s.id, 'pol:' + s.id]) try { await idbDel('resumes', k); } catch {}
     try { sessionStorage.setItem('seances.corrige', Date.now()); } catch {}
   }
   // vitesse max saisie à la main : remplace le max sur 2 s et borne les autres
@@ -249,6 +249,7 @@ const Seances = (() => {
     for (let i = v.getUint16(e + 10, true); i > 0 && v.getUint32(p, true) === 0x02014b50; i--) {
       const meth = v.getUint16(p + 10, true), nc = v.getUint32(p + 20, true), ln = v.getUint16(p + 28, true), loc = v.getUint32(p + 42, true);
       const nom = new TextDecoder().decode(new Uint8Array(b, p + 46, ln)).split('/').pop();
+      if (nom === 'sauvegarde.json') throw new Error('sauvegarde');
       p += 46 + ln + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
       if (!TRACE_EXT.test(nom) || (meth !== 0 && meth !== 8)) continue;
       const deb = loc + 30 + v.getUint16(loc + 26, true) + v.getUint16(loc + 28, true);
@@ -263,7 +264,7 @@ const Seances = (() => {
   async function importer(fichiers, progres) {
     const R = { ajoutes: [], doublons: [], erreurs: [] }, aLire = [];
     for (const f of fichiers) {
-      if (/\.zip$/i.test(f.name)) { try { const l = await dezipper(f); if (l.length) aLire.push(...l); else R.erreurs.push(f.name); } catch { R.erreurs.push(f.name); } }
+      if (/\.zip$/i.test(f.name)) { try { const l = await dezipper(f); if (l.length) aLire.push(...l); else R.erreurs.push(f.name); } catch (e) { R.erreurs.push(f.name + (e.message === 'sauvegarde' ? ' (sauvegarde complète : à ouvrir dans Plus → Sauvegarde)' : '')); } }
       else if (TRACE_EXT.test(f.name)) aLire.push(f); else R.erreurs.push(f.name);
     }
     const sups = new Set(meta().supprimes), departs = [];
@@ -511,20 +512,22 @@ const Seances = (() => {
     const sportDe = x => x.r.type === 'journal' && x.r.sportAuto || x.sT || x.r.sportAuto || null;
     const s = { id, t0Brut: Math.min(...R.map(r => r.t0Brut || r.t0)), sources: membres.map(x => x.src), groupe: membres.length > 1, t0: R[0].t0, t1: R[R.length - 1].t1, duree: sm('duree'), dist: sm('dist'),
       vInst: mx('vInst'), v2s: mx('v2s'), v100: mx('v100'), v250: mx('v250'), v500: mx('v500'), v1852: mx('v1852'), nSauts: sm('nSauts'), hMax: mx('hMax'), tTerre: sm('tTerre'),
-      hist: R.some(r => r.hist) ? Array.from({ length: 17 }, (_, k) => R.reduce((a, r) => a + (r.hist ? r.hist[k] : 0), 0)) : null,
-      marches: marchesDe(membres.map(x => x.src)).filter(x => !marcheEcartee(x, e.sansMarche)), sansMarche: e.sansMarche || false, trie: membres.some(x => { const t = terreDe(x.src); return t && t.l && !t.s; }), marchesNon: marchesDe(membres.map(x => x.src)).filter(x => marcheEcartee(x, e.sansMarche)).length,
+      ...Object.fromEntries(['hist', 'histD'].map(h => [h, R.some(r => r[h]) ? Array.from({ length: 17 }, (_, k) => R.reduce((a, r) => a + (r[h] ? r[h][k] : 0), 0)) : null])),
+      sansMarche: e.sansMarche || false, trie: membres.some(x => { const t = terreDe(x.src); return t && t.l && !t.s; }),
       trace: R.flatMap(r => r.trace || []), traces: R.map(r => r.trace || []), type: R[0].type, profil: R[0].profil, manuel: R.every(r => r.manuel),
       sport: e.sport !== undefined ? e.sport : sportDe(membres[0]) || sportDuNom(R[0].sportNom), sportNom: R[0].sportAuto ? '' : R[0].sportNom || '', commentaire: e.commentaire || R.map(r => r.description).filter(Boolean).join(' / '), lieu: e.lieu || R[0].lieu || '',
       // nom saisi : seulement s'il diffère du port proposé avant le 16/12/2026 (la fiche Modifier enregistrait le nom affiché)
       lieuSaisi: e.lieu && e.lieu !== R[0].lieu ? e.lieu : null, lieuAuto: R[0].lieu || '', matos: e.matos || null };
     if (f) {
-      for (const k of ['t0', 't1', 'duree', 'dist', 'vInst', 'v2s', 'v100', 'v250', 'v500', 'v1852', 'nSauts', 'hMax', 'trace', 'hist']) s[k] = f[k];
+      for (const k of ['t0', 't1', 'duree', 'dist', 'vInst', 'v2s', 'v100', 'v250', 'v500', 'v1852', 'nSauts', 'hMax', 'trace', 'hist', 'histD']) s[k] = f[k];
       s.tTerre = f.tTerre || 0;
       s.traces = [f.trace]; s.fusion = { principales: f.principales, couvert: f.couvert, sautsPrinc: f.sautsPrinc };
       if (e.sport === undefined) s.sport = membres.map(sportDe).find(Boolean) || R.map(r => sportDuNom(r.sportNom)).find(Boolean) || null;
     }
-    return s;
+    majMarches(s); return s;
   }
+  // walks of shame gardées et nombre de retirées (à refaire si le sport change)
+  function majMarches(s) { const t = marchesDe(s.sources, s.sport); s.marches = t.filter(x => !marcheEcartee(x, s.sansMarche)); s.marchesNon = t.length - s.marches.length; }
   async function seance(id) { return (await liste()).find(s => s.id === id) || null; }
   function modifier(id, champs) { const m = meta(); m.seances[id] = Object.assign(m.seances[id] || {}, champs); setMeta(m); }
   // regrouper : les sources des séances choisies forment une seule séance (sport et commentaire de la plus ancienne)
@@ -548,7 +551,7 @@ const Seances = (() => {
     }
     // walks of shame écartées : celles de toutes les séances regroupées
     const hors = l.map(s => [s, (m.seances[s.id] || {}).sansMarche]).filter(([, h]) => h);
-    if (hors.length) e.sansMarche = hors.flatMap(([s, h]) => h === true ? marchesDe(s.sources).map(x => [x.a, x.b]) : h);
+    if (hors.length) e.sansMarche = hors.flatMap(([s, h]) => h === true ? marchesDe(s.sources, s.sport).map(x => [x.a, x.b]) : h);
     m.seances[g] = e;
     try { const v = l.map(s => localStorage.getItem('radar.vent.' + s.id)).find(Boolean); if (v && !localStorage.getItem('radar.vent.' + g)) localStorage.setItem('radar.vent.' + g, v); } catch {}
     setMeta(m); return g;
@@ -564,7 +567,7 @@ const Seances = (() => {
       try { await idbDel('resumes', src); await idbDel('resumes', 'bilan:' + src); } catch {}
     }
     delete m.groupes[s.id]; delete m.seances[s.id];
-    try { await idbDel('resumes', 'fusion:' + s.id); await idbDel('resumes', 'man:' + s.id); } catch {}
+    try { await idbDel('resumes', 'fusion:' + s.id); await idbDel('resumes', 'man:' + s.id); await idbDel('resumes', 'pol:' + s.id); } catch {}
     m.supprimes = [...new Set(m.supprimes)].slice(-500);
     setMeta(m); for (const src of s.sources) await setTerre(src, null);
   }
@@ -583,10 +586,11 @@ const Seances = (() => {
   }
 
   // blocs du résumé d'une séance (seance.html) : ordre et affichage choisis dans resume_perso.html, les mêmes pour tous les sports
-  const BLOCS_RESUME = [['cles', 'Chiffres clés', 'durée, distance, vitesse max…'], ['mer', 'En mer et à terre', 'là où le relief du fond est connu'], ['marche', 'Walk of shame', 'retour à pied vers la mise à l’eau'], ['com', 'Commentaire', ''], ['man', 'Jibes et tacks', 'sports à vent'], ['vit', 'Vitesses', 'courbe, 2 s, 100 m, 500 m'],
+  const BLOCS_RESUME = [['ach', 'Achievements', 'records, exploits, paliers'], ['cles', 'Chiffres clés', 'durée, distance, vitesse max…'], ['mer', 'En mer et à terre', 'là où le relief du fond est connu'], ['marche', 'Walk of shame', 'retour à pied vers la mise à l’eau'], ['com', 'Commentaire', ''], ['man', 'Jibes et tacks', 'sports à vent'], ['vit', 'Vitesses', 'courbe, 2 s, 100 m, 500 m'],
     ['fc', 'Fréquence cardiaque', 'si la montre la donne'], ['sauts', 'Sauts', 'nombre, hauteur, plus long vol'], ['radar', 'Radar', 'cailloux évités, contacts possibles'], ['matos', 'Matos', ''], ['meteo', 'Météo', 'vent, rafales, température de l’air']];
   function blocsResume() {
     const g = pref('blocs', null), l = (Array.isArray(g) ? g : []).filter(x => BLOCS_RESUME.some(b => b[0] === x.id));
+    if (!l.some(x => x.id === 'ach')) l.unshift({ id: 'ach', on: true });   // en tête, aussi pour un ordre déjà personnalisé
     for (const b of BLOCS_RESUME) if (!l.some(x => x.id === b[0])) l.push({ id: b[0], on: b[0] !== 'meteo' });   // météo masquée au départ (déjà dans la bulle de la carte)
     return l.map(x => { const b = BLOCS_RESUME.find(b => b[0] === x.id); return { id: x.id, on: !!x.on, nom: b[1], info: b[2] }; });
   }
@@ -596,10 +600,11 @@ const Seances = (() => {
   const cacheLire = k => idbGet('resumes', k).catch(() => null);
   const cacheEcrire = (k, v) => idbPut('resumes', k, v).catch(() => {});
 
-  // part du temps en mer passée en déplacement (0 à 1), vitesse moyenne en mer (m/s) ; null si inconnu
+  // part du temps en mer passée en déplacement (0 à 1), vitesse moyenne en déplacement (m/s, comme la fiche) ; null si inconnu
   const tMerDe = s => Math.max(1, s.duree - (s.tTerre || 0));
-  const partDepl = s => s.manuel || !s.hist ? null : Math.min(1, s.hist[Math.round((seuilNd() - 2) * 2)] / tMerDe(s));
-  const vMoy = s => s.dist > 0 && s.duree > 0 ? s.dist / (tMerDe(s) / 1000) : null;
+  const iSeuil = () => Math.round((seuilNd() - 2) * 2);
+  const partDepl = s => s.manuel || !s.hist ? null : Math.min(1, s.hist[iSeuil()] / tMerDe(s));
+  const vMoy = s => s.manuel || !s.histD || !(s.hist[iSeuil()] > 0) ? null : s.histD[iSeuil()] / (s.hist[iSeuil()] / 1000);
 
   // titre lisible d'une séance
   const titre = s => (sport(s.sport) || {}).nom || 'Séance';
@@ -607,5 +612,5 @@ const Seances = (() => {
 
   return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, partDepl, vMoy, vit, dist, duree, fr, sports, setSports, sport, aVent, seuilMan, setSeuilManNd, bornerSeuilMan, proposerVent, SPORTS_DEFAUT, PALETTE,
     nid, quiver, setQuiver, categories, pourSport, coutMatos, fusionnerMatos, matosDe, matosTexte,
-    terreDe, sigTerre, terreAFaire, setTerre, marchesDe, marcheEcartee, ecarterMarche, corriger, corrDe, setCorr, vSaisie, liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, importer, dezipper, blocsResume, setBlocsResume, compte, bilanDe, retenirSport, sportDuTitre, sources, titrer, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
+    terreDe, sigTerre, terreAFaire, setTerre, marchesDe, marcheEcartee, ecarterMarche, majMarches, corriger, corrDe, setCorr, vSaisie, liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, importer, dezipper, blocsResume, setBlocsResume, compte, bilanDe, retenirSport, sportDuTitre, sources, titrer, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
 })();

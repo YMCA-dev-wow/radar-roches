@@ -43,7 +43,7 @@ const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 $('retour').onclick = e => { try { if (history.length > 1 && document.referrer && new URL(document.referrer).pathname.endsWith('/seances.html')) { e.preventDefault(); history.back(); } } catch {} };
 const vent = s => { const W = Vent.courant(s.id); return W ? Vent.resume(W, s.t0, s.t1).v : null; };
 const LIGNES = [['Séance'], ['Vent moyen', { val: vent, txt: s => { const v = S.vit(vent(s)); return [v.n, v.u]; } }, 1], ['Durée', 'duree'], ['Distance', 'dist'], ['En déplacement', 'depl'], ['Walk of shame', 'marche', 1],
-  ['Vitesse'], ['Moyenne', 'vmoy'], ['Max 2 s', 'v2s'], ['Max 100 m', 'v100'], ['Max 500 m', 'v500'], ['Vent et manœuvres'], ['Meilleur angle au près', 'angle'], ['Tacks réussis', 'tack'], ['Jibes réussis', 'jibe'],
+  ['Vitesse'], ['Moy. en déplacement', 'vmoy'], ['Max 2 s', 'v2s'], ['Max 100 m', 'v100'], ['Max 500 m', 'v500'], ['Vent et manœuvres'], ['Meilleur angle au près', 'angle'], ['Tacks réussis', 'tack'], ['Jibes réussis', 'jibe'],
   ['Sauts'], ['Nombre', 'sauts'], ['Plus haut', 'hmax']];
 
 function rendre(L, MM) {

@@ -417,11 +417,11 @@ const Traces = (() => {
     // un max sur une distance ne peut pas dépasser le max sur 2 s, qui ignore les trous du GPS (vrai si la trace a au moins un point toutes les 2 s)
     const ecarts = pts.slice(1).map((p, i) => p.t - pts[i].t).sort((x, y) => x - y), dense = ecarts[ecarts.length >> 1] <= 2000;
     const borne = v => dense && v2s > 0 ? Math.min(v, v2s) : v;
-    // temps (ms) à au moins 2, 2,5 … 10 nd : le seuil « en déplacement » est réglable, la part se lit sans relire la trace
-    const hist = new Array(17).fill(0);
+    // temps (ms) et distance (histD, m) à au moins 2, 2,5 … 10 nd : le seuil « en déplacement » est réglable, la part se lit sans relire la trace
+    const hist = new Array(17).fill(0), histD = new Array(17).fill(0);
     for (let i = 1; i < n; i++) {
       const dt = (pts[i].t - pts[i - 1].t) / 1000, v = dt > 0 && dt <= 10 ? (cum[i] - cum[i - 1]) / dt : 0;
-      for (let k = 0; k < 17 && v >= (2 + k / 2) / 1.94384; k++) hist[k] += dt * 1000;
+      for (let k = 0; k < 17 && v >= (2 + k / 2) / 1.94384; k++) { hist[k] += dt * 1000; histD[k] += cum[i] - cum[i - 1]; }
     }
     let tDepl = 0, dDepl = 0; const tMer = Math.max(0, duree - tTerre);
     if (seuil > 0) for (let i = 1; i < n; i++) {
@@ -430,7 +430,7 @@ const Traces = (() => {
     }
     return { t0: pts[0].t, t1: pts[n - 1].t, duree, dist: cum[n - 1], tTerre, tMer, vmoy: tMer > 0 ? cum[n - 1] / (tMer / 1000) : 0,
       vInst, v2s, v100: borne(surDist(100)), v250: borne(surDist(250)), v500: borne(surDist(500)), v1852: borne(surDist(1852)), t2s,
-      seuil: seuil || 0, hist, tDepl, dDepl, vDepl: tDepl > 0 ? dDepl / (tDepl / 1000) : 0 };
+      seuil: seuil || 0, hist, histD, tDepl, dDepl, vDepl: tDepl > 0 ? dDepl / (tDepl / 1000) : 0 };
   }
 
   // Trace allégée pour les vignettes et la carte des séances : un point tous les « pas » mètres (au plus ~n points)

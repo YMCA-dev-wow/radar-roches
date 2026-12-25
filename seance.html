@@ -45,6 +45,11 @@
   .derou { position: relative; height: 14px; border-radius: 7px; overflow: hidden; background: var(--ac); margin: 8px 0 6px; } .derou i { position: absolute; top: 0; bottom: 0; }
   .derouL { display: flex; gap: 14px; font-size: 12px; color: var(--mu); } .derouL i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; }
   .piedV { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--mu); margin-top: 6px; } .piedV a { text-decoration: none; padding: 4px 0; }
+  .ach { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--ln); cursor: pointer; } .titreB + .ach { border-top: 0; }
+  .ach .e { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; background: var(--p2); border: 1.5px solid var(--ln2); flex: none; } .ach.record .e { border-color: #ffd60a; }
+  .ach .x { flex: 1; min-width: 0; } .ach .x b { font-size: 14px; display: block; } .ach .x small { font-size: 12px; color: var(--mu); }
+  .ach .v { font-size: 18px; font-weight: 700; color: var(--ac); white-space: nowrap; } .ach .v u { text-decoration: none; font-size: 11px; color: var(--mu); font-weight: 400; margin-left: 2px; }
+  .ach.old { opacity: .6; } .ach.old .e { border-color: var(--ln2); }
   .pied { text-align: center; color: var(--mu); font-size: 12px; }
   #charge { color: var(--mu); font-size: 13px; padding: 20px 4px; }
   .menuS { position: fixed; inset: 0; z-index: 3100; background: rgba(0,0,0,.5); display: flex; align-items: flex-end; justify-content: center; }
@@ -70,6 +75,7 @@
 <script src="vent.js"></script>
 <script src="manoeuvres.js"></script>
 <script src="aide.js"></script>
+<script src="achievements.js"></script>
 <script src="meteo_seances.js"></script>
 <script src="regles_matos.js"></script>
 <script src="modif_seance.js"></script>
@@ -85,7 +91,7 @@ const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const V = ms => { const v = S.vit(ms); return `${v.n}<u>${v.u}</u>`; };
 const cellule = (b, l) => `<div><b>${b}</b><small>${l}</small></div>`;
 const fr1 = x => (Math.round(x * 10) / 10).toString().replace('.', ',');
-let s = null, COTE = [], osm = false, pts = null, ch = null, bilans = [], meteo = null, man = null;
+let toutes = [], MM = new Map(), s = null, COTE = [], osm = false, pts = null, ch = null, bilans = [], meteo = null, man = null;
 const CHARGE = Date.now();
 Aide.sport = () => s && s.sport;
 
@@ -176,16 +182,19 @@ function rendre() {
   let h = `<div class="carteR" id="carte">${carteSVG()}${ventTxt ? `<span class="pil vent">${ventTxt}</span>` : ''}${pts && ch && !manu ? '<span class="pil leg"><i></i>vitesse</span>' : ''}<span class="pil aller">Carte et rejeu ›</span>${osm ? '<span class="osmC">© OpenStreetMap</span>' : ''}</div>`;
   // blocs : chacun construit s'il a des données, puis affichés dans l'ordre choisi (resume_perso.html)
   const X = {}, corr = S.corrDe(s.sources);
+  if (man) MM.set(s.id, { ...(MM.get(s.id) || {}), l: man });
+  const badges = Achievements.de(s, toutes, MM, bilans);
+  if (badges.length) X.ach = `<div class="bloc"><div class="titreB">Achievements</div>${badges.map((b, i) => `<div class="ach ${b.g}${b.old ? ' old' : ''}" data-a="${i}"><span class="e">${b.e}</span><span class="x"><b>${esc(b.t)}</b><small>${esc(b.s)}</small></span><span class="v">${b.v[0]}${b.v[1] ? `<u>${b.v[1]}</u>` : ''}</span></div>`).join('')}</div>`;
   X.cles = `<div class="bloc"><div class="grille">${cles.map(([b, l]) => cellule(b, l)).join('')}</div></div>`;
   if (tri) {
     const tM = Math.max(0, s.duree - s.tTerre);
     X.mer = `<div class="bloc"><div class="titreB">En mer et à terre</div><div class="grille">${cellule(S.duree(tM), 'en mer')}${cellule(S.duree(s.tTerre), 'à terre')}${cellule(Math.round(100 * tM / s.duree) + '<u>%</u>', 'de la durée')}</div>${deroule()}</div>`;
   }
-  if (!manu && S.marchesDe(s.sources).length) {
+  if (!manu && S.marchesDe(s.sources, s.sport).length) {
     // walks of shame, avec relief ou suggérées d'après l'allure (sug) ; plusieurs : une ligne chacune, à retirer ou rétablir séparément
     const W = s.marches || [], tW = W.reduce((a, m) => a + m.b - m.a, 0), dW = W.reduce((a, m) => a + m.d, 0), mS = t => Math.floor(t / 60000) + ':' + String(Math.round(t / 1000) % 60).padStart(2, '0');
     const dou = m => m.sug ? `à ${m.e} m du départ` : `à ${m.e} m de la mise à l'eau`, sugg = T => T.some(m => m.sug) ? '<div class="sub">Suggérée d\'après l\'allure et le rivage : pas de relief du fond ici.</div>' : '';
-    const T = S.marchesDe(s.sources), plus = T.length > 1;
+    const T = S.marchesDe(s.sources, s.sport), plus = T.length > 1;
     const lignes = plus ? T.map((m, i) => { const non = S.marcheEcartee(m, s.sansMarche);
       return `<div class="ws${non ? ' non' : ''}"><div><b>${hm(m.a)} – ${hm(m.b)}</b> · ${m.d} m · ${mS(m.b - m.a)} min<small>${non ? 'Retirée' : `Sortie de l'eau ${dou(m)}`}</small></div><button data-m="${non ? 0 : 1}" data-i="${i}">${non ? 'Rétablir' : 'Retirer'}</button></div>`; }).join('') : '';
     if (W.length) X.marche = `<div class="bloc"><div class="titreB">🥾 Walk of shame${W.length > 1 ? ' × ' + W.length : ''}${plus ? '' : ' <button data-m="1">Retirer</button>'}</div><div class="grille">${cellule(dW + '<u>m</u>', 'à pied')}${cellule(mS(tW) + '<u>min</u>', 'de marche')}${cellule(fr1(dW / (tW / 3.6e6) / 1000) + '<u>km/h</u>', 'allure de marche')}</div>` +
@@ -214,14 +223,24 @@ function rendre() {
   h += `<a class="btnL" href="${detail()}">▶ Détail de la séance</a>`;
   h += `<div class="pied">${s.fusion ? 'Radar du téléphone, complété par la montre' : s.sources.length > 1 ? s.sources.length + ' fichiers regroupés' : esc(s.sources[0].startsWith('j:') ? 'Journal du radar' : s.sources[0].startsWith('f:') ? 'Fichier importé' : 'Séance')}${manu ? ' · séance manuelle' : ''}${corr.a != null || corr.b != null ? ' · séance rognée' : ''}${!manu && !s.trie && s.sources.some(x => (S.terreDe(x) || {}).ko === 'zone') ? '<br>Pas de relief du fond ici : à terre et en mer non triés' : ''}</div>`;
   $('page').innerHTML = h;
-  $('page').querySelectorAll('[data-m]').forEach(e => e.onclick = () => { if (S.ecarterMarche(s, e.dataset.i ? S.marchesDe(s.sources)[+e.dataset.i] : null, e.dataset.m === '1')) location.reload(); else rendre(); });
+  $('page').querySelectorAll('[data-m]').forEach(e => e.onclick = () => { if (S.ecarterMarche(s, e.dataset.i ? S.marchesDe(s.sources, s.sport)[+e.dataset.i] : null, e.dataset.m === '1')) location.reload(); else rendre(); });
+  $('page').querySelectorAll('[data-a]').forEach(e => { e.aide = badges[+e.dataset.a].aide; e.onclick = () => Aide.ouvrir(e); });
   $('carte').onclick = () => { location.href = detail(); };
   $('page').querySelectorAll('[data-z]').forEach(e => e.onclick = () => ModifSeance.ouvrir(s, { focus: e.dataset.z, apres: apresModif }));
 }
 
 // recalculé si le sport ou le vent change ; sport sans vent : pas de bloc
 async function majMan() { try { const m = pts ? await Manoeuvres.deSeance(s, pts) : null; if (m || man) { man = m; rendre(); } } catch (e) { console.warn('manœuvres', e); } }
-const apresModif = () => { rendre(); majMan(); };
+const apresModif = () => { S.majMarches(s); rendre(); majMan().then(comparerAch); };
+// records de jibes, de tacks et d'angle : manœuvres des autres séances du sport, en cache ou calculées une fois (vent déjà connu)
+async function comparerAch() {
+  const sp = s.sport; if (s.manuel || !S.aVent(sp) || !S.blocsResume().some(b => b.id === 'ach' && b.on)) return;
+  for (const x of [s, ...toutes.filter(x => x.id !== s.id && x.sport === sp && !x.manuel)]) {
+    if (s.sport !== sp) return;
+    if (!MM.has(x.id) || MM.get(x.id).ang === undefined) { try { const M = await Manoeuvres.complet(x, x === s ? pts : null, { reseau: false }); if (M) MM.set(x.id, M); } catch (e) { console.warn('achievements', x.id, e); } await new Promise(ok => setTimeout(ok)); }
+  }
+  rendre();
+}
 
 // feuille du bas : L = [icône, titre, sous-titre, action, classe] ou 'titre de groupe'
 function feuilleS(L) {
@@ -275,7 +294,7 @@ $('bMenu').onclick = () => {
 
 (async () => {
   try {
-    const l = await S.liste(); s = l.find(x => x.id === ID);
+    const l = toutes = await S.liste(); s = l.find(x => x.id === ID);
     if (!s) { $('page').innerHTML = '<div id="charge">Séance introuvable (supprimée ou regroupée). <a href="seances.html">Retour aux séances</a></div>'; return; }
   } catch (e) { $('charge').textContent = 'Lecture impossible : ' + e.message; return; }
   try { meteo = await S.cacheLire('meteo:' + s.id); } catch {}
@@ -301,6 +320,7 @@ $('bMenu').onclick = () => {
     ch = pts.length > 1 ? Traces.chiffres(pts, S.seuilDepl()) : null;
     rendre();
     await majMan();
+    await comparerAch();
   } catch { /* fichier illisible : résumé sans les vitesses détaillées */ }
 })();
 </script>

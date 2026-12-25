@@ -14,7 +14,7 @@ const Criteres = (() => {
     { k: 'dist', nom: 'Distance', groupe: 'Séance', sous: 'distance', val: s => pos(s.dist), txt: s => dist(s.dist) },
     { k: 'depl', nom: '% en déplacement', groupe: 'Séance', sous: 'en déplacement', val: s => S.partDepl(s), txt: s => [Math.round(100 * S.partDepl(s)), '%'] },
     { k: 'marche', nom: 'Walk of shame', groupe: 'Séance', sous: 'walk of shame', val: marche, txt: s => [marche(s), 'm'] },
-    { k: 'vmoy', nom: 'Vitesse moyenne', groupe: 'Vitesse', sous: 'moyenne', val: s => S.vMoy(s), txt: s => vit(S.vMoy(s)) },
+    { k: 'vmoy', nom: 'Moyenne en déplacement', groupe: 'Vitesse', sous: 'moyenne en déplacement', val: s => S.vMoy(s), txt: s => vit(S.vMoy(s)) },
     ...[['v2s', 'Vitesse max', 'max sur 2 s'], ['v100', 'Max 100 m', 'max sur 100 m'], ['v500', 'Max 500 m', 'max sur 500 m']].map(([k, nom, sous]) => ({ k, nom, groupe: 'Vitesse', sous, val: s => s.manuel ? null : pos(s[k]), txt: s => vit(s[k]) })),
     man('tack', 'Tacks réussis'), man('jibe', 'Jibes réussis'),
     // une seule amure : l'angle dépend du vent prévu, rangé après les autres

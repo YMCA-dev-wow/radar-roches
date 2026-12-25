@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<script src="diagnostic.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Polaires</title>
+<meta name="theme-color" content="#071318">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="theme.css">
+<script src="nav.js"></script>
+<style>
+  /* Vitesse selon l'angle au vent, par matos (polaires.js) */
+  #tete { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 10px 12px 8px; background: var(--bg); }
+  #tete .t b { display: block; font-size: 17px; } #tete .t small { color: var(--mu); font-size: 12px; }
+  .ico { width: 38px; height: 38px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: var(--p2); border: 1px solid var(--ln); color: var(--tx); font-size: 18px; flex: none; text-decoration: none; }
+  #page { padding: 0 12px 96px; max-width: 640px; margin: 0 auto; }
+  .bloc { background: var(--p1); border: 1px solid var(--ln); border-radius: 14px; padding: 6px 12px; margin-bottom: 10px; }
+  .ch { display: flex; gap: 6px; margin-bottom: 8px; overflow-x: auto; scrollbar-width: none; } .ch button { flex: 1 0 auto; justify-content: center; padding: 8px 12px; font-size: 13.5px; border-radius: 10px; white-space: nowrap; }
+  .ch button.on { background: var(--ac); color: var(--ac-on); border-color: var(--ac); font-weight: 650; }
+  .ch.sp button { flex: 0 0 auto; border-radius: 16px; padding: 6px 12px; } .ch.sp button.on { background: none; color: var(--ac); }
+  #graphe svg { display: block; width: 100%; height: auto; } #graphe text { font-size: 10.5px; fill: var(--mu); }
+  .lg { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; border-top: 1px solid var(--ln); border-radius: 0; padding: 10px 0; text-align: left; font-size: 14px; } .lg:first-child { border-top: 0; }
+  .lg i { width: 18px; height: 5px; border-radius: 3px; flex: none; background: var(--ln2); } .lg span { flex: 1; min-width: 0; } .lg small { display: block; color: var(--mu); font-size: 12px; margin-top: 1px; } .lg.off span { color: var(--mu); } .lg em { font-style: normal; color: var(--mu); font-size: 12.5px; }
+  .avis { font-size: 13.5px; line-height: 1.45; margin: 4px 0; } .avis b { color: var(--ac); }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; } td, th { padding: 6px 2px; text-align: center; border-top: 1px solid var(--ln); font-weight: 400; } tr:first-child th { border-top: 0; font-weight: 600; font-size: 12.5px; } tr.am th { color: var(--mu); font-size: 11px; border-top: 0; padding-top: 0; } td:first-child { text-align: left; color: var(--mu); }
+  .note { color: var(--mu); font-size: 12.5px; line-height: 1.45; margin: 0 2px 8px; } .note a { color: var(--ac); }
+</style>
+</head>
+<body data-onglet="seances">
+<div id="tete"><a class="ico" href="seances.html" id="retour" title="Retour">‹</a><div class="t"><b>Polaires</b><small id="sous">Vitesse selon l'angle au vent</small></div></div>
+<div id="page"><div class="ch" id="cats"></div><div class="ch sp" id="sports"></div><p class="note" id="etat">Lecture des séances…</p><div id="graphe"></div><div id="suite"></div></div>
+<script src="traces.js"></script>
+<script src="seances.js"></script>
+<script src="vent.js"></script>
+<script src="manoeuvres.js"></script>
+<script src="polaires.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), S = Seances, P = Polaires, C = ['#5ee6d6', '#ffb454', '#b79bff', '#ff7ab6'], rad = Math.PI / 180;
+const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), pl = (n, a) => `${n} ${a}${n > 1 ? 's' : ''}`;
+$('retour').onclick = e => { try { if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) { e.preventDefault(); history.back(); } } catch {} };
+// familles : catégories du matos réunies par leur nom (Wings et Parawings → Voiles) ; les autres gardent leur nom
+const FAM = [['Foils', /foil|front/i], ['Voiles', /wing|voile|aile|kite/i]], famille = c => (FAM.find(f => f[1].test(c.nom)) || [c.nom])[0];
+let toutes = [], sansVent = 0, enCours = true, fini = 0, aFaire = 0, vus = null, etat = Object.assign({ fam: 'Foils', sport: '*' }, S.pref('polaires', {}));
+const PP = new Map(), garder = () => S.setPref('polaires', { fam: etat.fam, sport: etat.sport });
+
+function graphe(G) {
+  const X = 175, Y = 172, Rm = 146, u = S.vit(1).u, V = v => +S.vit(v, 3).n.replace(',', '.'), tout = G.flatMap(g => [...g.c.tribord, ...g.c.babord]).filter(v => v != null).map(V);
+  if (!tout.length) return '';
+  const mx = Math.max(...tout), pas = [1, 2, 5, 10].find(p => mx * .5 / p <= 4) || 10, v0 = Math.floor(Math.min(...tout) * .6 / pas) * pas, v1 = Math.ceil(mx / pas) * pas;
+  const r = v => 18 + (v - v0) / (v1 - v0) * (Rm - 18), pt = (a, d) => [(X + d * Math.sin(a * rad)).toFixed(1), (Y - d * Math.cos(a * rad)).toFixed(1)]; let h = '';
+  for (let v = v0 + pas; v <= v1; v += pas) { const e = pt(14, r(v)); h += `<circle cx="${X}" cy="${Y}" r="${r(v).toFixed(1)}" fill="none" stroke="var(--ln2)" stroke-width=".8"/><text x="${e[0]}" y="${+e[1] + 10}" text-anchor="middle">${v}</text>`; }
+  for (const a of [45, 90, 135, -45, -90, -135]) { const e = pt(a, Rm), f = pt(a, Rm + 13); h += `<path d="M${X} ${Y}L${e}" stroke="var(--ln)"/><text x="${f[0]}" y="${+f[1] + 4}" text-anchor="middle">${Math.abs(a)}°</text>`; }
+  h += `<path d="M${X} 2v17m-5-6l5 7l5-7" stroke="var(--tx)" stroke-width="1.6" fill="none"/><text x="${X + 10}" y="11">vent</text><text x="4" y="14">Tribord amures</text><text x="4" y="27">vent de droite</text><text x="346" y="14" text-anchor="end">Bâbord amures</text><text x="346" y="27" text-anchor="end">vent de gauche</text><text x="346" y="338" text-anchor="end">vitesse en ${u}</text>`;
+  for (const g of G) for (const [am, sg] of [['tribord', -1], ['babord', 1]]) {
+    let d = '', trou = 9; g.c[am].forEach((v, k) => { if (v == null) { trou++; return; } const p = pt(sg * P.ANGLES[k], r(V(v))); d += (trou > 1 ? 'M' : 'L') + p.join(' '); trou = 0; h += `<circle cx="${p[0]}" cy="${p[1]}" r="2.8" fill="${g.coul}"/>`; });
+    h += `<path d="${d}" fill="none" stroke="${g.coul}" stroke-width="2.4" stroke-linejoin="round"/>`;
+  }
+  return `<svg viewBox="0 0 350 342" role="img" aria-label="Polaire">${h}</svg>`;
+}
+
+function rendre() {
+  const cats = S.quiver().categories.filter(c => c.items.length), noms = [...new Set(cats.map(famille))].sort((a, b) => ((a === 'Foils' ? 0 : a === 'Voiles' ? 1 : 2) - (b === 'Foils' ? 0 : b === 'Voiles' ? 1 : 2)) || a.localeCompare(b, 'fr'));
+  if (!noms.includes(etat.fam)) etat.fam = noms[0] || '';
+  const deFam = cats.filter(c => famille(c) === etat.fam), sps = S.sports().filter(x => toutes.some(s => s.sport === x.id) && (!etat.fam || deFam.some(c => S.pourSport(c, x.id))));
+  if (etat.sport !== '*' && !sps.some(x => x.id === etat.sport)) etat.sport = '*';
+  const boutons = (z, l, cle) => { z.innerHTML = l.map(([k, n]) => `<button data-k="${esc(k)}" class="${etat[cle] === k ? 'on' : ''}">${esc(n)}</button>`).join(''); z.querySelectorAll('button').forEach(b => b.onclick = () => { etat[cle] = b.dataset.k; vus = null; garder(); rendre(); }); };
+  boutons($('cats'), noms.length > 1 ? noms.map(n => [n, n]) : [], 'fam'); boutons($('sports'), sps.length > 1 ? [['*', 'Tous les sports'], ...sps.map(x => [x.id, x.nom])] : [], 'sport');
+  // correction de la direction calculée sur toutes les séances du sport, puis tri par matos
+  const { L, ecartees } = P.corriger(toutes, PP), choisi = s => sps.some(p => p.id === s.sport) && (etat.sport === '*' || s.sport === etat.sport), ici = L.filter(x => choisi(x.s)), nE = ecartees.filter(choisi).length, G = [];
+  for (const c of deFam) for (const it of c.items) { const l = ici.filter(x => x.s.matos && x.s.matos[c.id] === it.id); if (l.length) G.push({ id: it.id, nom: it.nom, L: l }); }
+  const sans = ici.filter(x => !G.some(g => g.L.includes(x))).length;
+  if (!G.length && ici.length) G.push({ id: '*', nom: 'Toutes les séances', L: ici });
+  G.sort((a, b) => b.L.length - a.L.length); for (const g of G) { g.c = P.courbe(g.L); g.vide = ![...g.c.tribord, ...g.c.babord].some(v => v != null); }
+  if (!vus) vus = G.filter(g => !g.vide).slice(0, 3).map(g => g.id);
+  const vis = vus.map(id => G.find(g => g.id === id)).filter(Boolean); vis.forEach((g, i) => { g.coul = C[i]; });
+  $('etat').textContent = enCours ? aFaire ? `Lecture des séances : ${fini} / ${aFaire}` : 'Lecture des séances…' : ''; $('etat').hidden = !enCours;
+  $('graphe').innerHTML = graphe(vis);
+  const ec = d => S.vit(Math.abs(d)).n + ' ' + S.vit(1).u, avis = [];
+  for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) { const q = P.comparer(vis[i].L, vis[j].L); if (q.net) { const [a, b] = q.d > 0 ? [vis[i], vis[j]] : [vis[j], vis[i]]; avis.push(`<b>${esc(a.nom)}</b> plus rapide que ${esc(b.nom)} : ${ec(q.d)} en moyenne.`); } }
+  if (vis.length > 1 && !avis.length) avis.push(vis.filter(g => g.L.length >= P.NET).length < 2 ? `Pas assez de séances pour comparer : il en faut ${P.NET} par matos.` : 'Aucun écart net : les différences sont dans la variation normale d\'une séance à l\'autre.');
+  const am = g => { const a = P.amures(g.L); return a.peu ? '' : a.net ? `${ec(a.d)} plus vite ${a.d > 0 ? 'tribord' : 'bâbord'} amures` : 'pas d\'écart net entre les amures'; };
+  let h = G.length ? `<div class="bloc">${G.map(g => `<button class="lg ${g.coul ? '' : 'off'}" data-id="${esc(g.id)}" ${g.vide ? 'disabled' : ''}><i style="${g.coul ? 'background:' + g.coul : ''}"></i><span>${esc(g.nom)}${g.vide ? '<small>pas assez de données</small>' : g.coul && am(g) ? `<small>${am(g)}</small>` : ''}</span><em>${pl(g.L.length, 'séance')}</em></button>`).join('')}</div>` : '';
+  if (avis.length && !enCours) h += `<div class="bloc">${avis.map(a => `<p class="avis">${a}</p>`).join('')}</div>`;
+  if (vis.length) h += `<div class="bloc"><table><tr><th></th>${vis.map(g => `<th colspan="2" style="color:${g.coul}">${esc(g.nom)}</th>`).join('')}</tr><tr class="am"><th></th>${vis.map(() => '<th>trib.</th><th>bâb.</th>').join('')}</tr>${P.ANGLES.map((a, k) => vis.some(g => g.c.tribord[k] != null || g.c.babord[k] != null) ? `<tr><td>${a}°</td>${vis.map(g => [g.c.tribord[k], g.c.babord[k]].map(v => `<td>${v == null ? '–' : S.vit(v).n}</td>`).join('')).join('')}</tr>` : '').join('')}</table></div>`;
+  const N = [];
+  if (!enCours) {
+    if (!ici.length) N.push(toutes.length ? 'Aucune séance utilisable pour ce choix.' : 'Aucune séance de sport à vent.');
+    if (sans && deFam.length && G[0] && G[0].id !== '*') N.push(`${pl(sans, 'séance')} sans ${etat.fam === 'Foils' ? 'foil' : etat.fam === 'Voiles' ? 'voile' : 'matos'} dans cette catégorie : à compléter dans <a href="matos.html">Mon matos → Règles</a>.`);
+    if (!deFam.length || G[0] && G[0].id === '*') N.push('Renseigne le matos des séances dans <a href="matos.html">Mon matos</a> pour comparer.');
+    if (sansVent) N.push(`${pl(sansVent, 'séance')} sans vent connu : le vent arrive en ouvrant l'onglet Séances.`);
+    if (nE) N.push(`${pl(nE, 'séance')} de côté : la trace ne confirme pas la direction du vent prévue.`);
+  }
+  if (ici.length) N.push('Vitesse dépassée 10 % du temps, sur des lignes droites de 10 s. Un point demande au moins 3 séances. La force du vent n\'est pas prise en compte.');
+  $('suite').innerHTML = h + N.map(n => `<p class="note">${n}</p>`).join('');
+  $('suite').querySelectorAll('.lg').forEach(b => b.onclick = () => { const id = b.dataset.id; if (vus.includes(id)) vus = vus.filter(x => x !== id); else vus = [...vus, id].slice(-C.length); rendre(); });
+}
+
+(async () => {
+  try { toutes = (await S.liste()).filter(s => !s.manuel && S.aVent(s.sport)); } catch (e) { $('etat').textContent = 'Lecture impossible : ' + e.message; return; }
+  const l = toutes.filter(s => Vent.courant(s.id)); sansVent = toutes.length - l.length; aFaire = l.length; let d = 0;
+  for (const s of l) {
+    try { const p = await P.deSeance(s); if (p) PP.set(s.id, p); } catch (e) { console.warn('polaire', s.id, e); }
+    fini++; if (Date.now() - d > 1500) { d = Date.now(); vus = null; rendre(); await new Promise(ok => setTimeout(ok)); }
+  }
+  enCours = false; vus = null; rendre();
+})();
+</script>
+</body>
+</html>
