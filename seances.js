@@ -179,6 +179,14 @@ const Seances = (() => {
     for (const x of srcs) { const c = meta().corr[x] || {}; for (const m of (terreDe(x) || {}).m || []) if ((c.a == null || m.a >= c.a) && (c.b == null || m.b <= c.b) && !out.some(o => m.a < o.b && m.b > o.a)) out.push(m); }
     return out.sort((x, y) => x.a - y.a);
   }
+  // e.sansMarche : true = toutes écartées, sinon liste [[t0, t1]…] des écartées (reconnues par recouvrement : elles restent écartées si le calcul bouge un peu)
+  const marcheEcartee = (m, non) => non === true || (Array.isArray(non) && non.some(([a, b]) => m.a < b && m.b > a));
+  // écarter ou rétablir une marche (m absent : toutes) ; met à jour la séance affichée
+  function ecarterMarche(s, m, non) {
+    const t = marchesDe(s.sources), hors = t.filter(x => !m || x.a === m.a ? non : marcheEcartee(x, s.sansMarche));
+    s.sansMarche = hors.length ? hors.map(x => [x.a, x.b]) : false; s.marches = t.filter(x => !marcheEcartee(x, s.sansMarche));
+    modifier(s.id, { sansMarche: s.sansMarche });
+  }
   function corrDe(srcs) {
     const l = srcs.map(x => meta().corr[x]).filter(Boolean), un = k => { const c = l.find(x => x[k] != null); return c ? c[k] : null; };
     return { a: un('a'), b: un('b'), v2s: un('v2s'), faux: [...new Map(l.flatMap(c => c.faux || []).map(f => [f.join(), f])).values()].sort((x, y) => x[0] - y[0]) };
@@ -492,7 +500,7 @@ const Seances = (() => {
     const s = { id, t0Brut: Math.min(...R.map(r => r.t0Brut || r.t0)), sources: membres.map(x => x.src), groupe: membres.length > 1, t0: R[0].t0, t1: R[R.length - 1].t1, duree: sm('duree'), dist: sm('dist'),
       vInst: mx('vInst'), v2s: mx('v2s'), v100: mx('v100'), v250: mx('v250'), v500: mx('v500'), v1852: mx('v1852'), nSauts: sm('nSauts'), hMax: mx('hMax'), tTerre: sm('tTerre'),
       hist: R.some(r => r.hist) ? Array.from({ length: 17 }, (_, k) => R.reduce((a, r) => a + (r.hist ? r.hist[k] : 0), 0)) : null,
-      marches: e.sansMarche ? [] : marchesDe(membres.map(x => x.src)), sansMarche: !!e.sansMarche, trie: membres.some(x => (terreDe(x.src) || {}).l),
+      marches: marchesDe(membres.map(x => x.src)).filter(x => !marcheEcartee(x, e.sansMarche)), sansMarche: e.sansMarche || false, trie: membres.some(x => (terreDe(x.src) || {}).l),
       trace: R.flatMap(r => r.trace || []), traces: R.map(r => r.trace || []), type: R[0].type, profil: R[0].profil, manuel: R.every(r => r.manuel),
       sport: e.sport !== undefined ? e.sport : sportDe(membres[0]) || sportDuNom(R[0].sportNom), sportNom: R[0].sportAuto ? '' : R[0].sportNom || '', commentaire: e.commentaire || R.map(r => r.description).filter(Boolean).join(' / '), lieu: e.lieu || R[0].lieu || '',
       // nom saisi : seulement s'il diffère du port proposé avant le 16/12/2026 (la fiche Modifier enregistrait le nom affiché)
@@ -526,6 +534,9 @@ const Seances = (() => {
     for (const s of l) for (const [k, v] of Object.entries(m.seances[s.id] || {})) {
       if (k === 'matos') e.matos = Object.assign({}, v || {}, e.matos || {}); else if (e[k] === undefined || e[k] === '') e[k] = v;
     }
+    // walks of shame écartées : celles de toutes les séances regroupées
+    const hors = l.map(s => [s, (m.seances[s.id] || {}).sansMarche]).filter(([, h]) => h);
+    if (hors.length) e.sansMarche = hors.flatMap(([s, h]) => h === true ? marchesDe(s.sources).map(x => [x.a, x.b]) : h);
     m.seances[g] = e;
     try { const v = l.map(s => localStorage.getItem('radar.vent.' + s.id)).find(Boolean); if (v && !localStorage.getItem('radar.vent.' + g)) localStorage.setItem('radar.vent.' + g, v); } catch {}
     setMeta(m); return g;
@@ -584,5 +595,5 @@ const Seances = (() => {
 
   return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, partDepl, vMoy, vit, dist, duree, fr, sports, setSports, sport, aVent, seuilMan, setSeuilManNd, bornerSeuilMan, proposerVent, SPORTS_DEFAUT, PALETTE,
     nid, quiver, setQuiver, categories, pourSport, coutMatos, fusionnerMatos, matosDe, matosTexte,
-    terreDe, sigTerre, terreAFaire, setTerre, marchesDe, corriger, corrDe, setCorr, vSaisie, liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, importer, dezipper, blocsResume, setBlocsResume, compte, bilanDe, retenirSport, sportDuTitre, sources, titrer, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
+    terreDe, sigTerre, terreAFaire, setTerre, marchesDe, marcheEcartee, ecarterMarche, corriger, corrDe, setCorr, vSaisie, liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, importer, dezipper, blocsResume, setBlocsResume, compte, bilanDe, retenirSport, sportDuTitre, sources, titrer, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cacheLire, cacheEcrire };
 })();

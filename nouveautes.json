@@ -2,6 +2,14 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 128,
+      "date": "2026-12-25",
+      "titre": "Walk of shame : écarter une marche à la fois",
+      "points": [
+        "Quand une séance compte plusieurs walks of shame, chacune a sa ligne dans le résumé (heures, distance, durée) et son bouton « Écarter », puis « Rétablir »."
+      ]
+    },
+    {
       "id": 127,
       "date": "2026-12-25",
       "titre": "Trier et comparer les séances",
