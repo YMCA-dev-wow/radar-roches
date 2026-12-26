@@ -46,13 +46,15 @@ const Seances = (() => {
     if (/wing|windfoil|kitefoil|\bpw\b/.test(n) || (/foil/.test(n) && /kite|wind|vent|planche|pav/.test(n))) return 5;
     if (/kite|wind|planche|\bpav\b/.test(n)) return 3;
     return /d[ée]riveur|voil|catamaran|\bcata|laser|optimist|bateau|char/.test(n) ? 1.5 : null; };
+  // sports où l'on pompe vers le large pour reprendre une vague (reconnexions, annoter.html) : proposé d'après le nom, modifiable
+  const proposerReco = nom => /sup ?-?foil|surf ?-?f?oil|beach ?-?start/i.test(nom || '') && !/kite|wing|wind/i.test(String(nom).replace(/down ?wind/ig, ''));
   const PALETTE = ['#1aad54', '#5b6cff', '#e8389a', '#0aa3bd', '#a855f7', '#c08a0c', '#0fa596', '#1e88e5', '#b9702a', '#9a9a10', '#8a8a8a'];
   // anciennes couleurs pastel (avant le 16/11) : remplacées par les nouvelles dans une liste déjà enregistrée
   const PASTEL = ['#5ee6d6', '#6c8cff', '#a9b8ff', '#f2a3d3', '#d9b8f0', '#b8c97a', '#7fd1a8', '#d9c58f', '#9fb7c4', '#8a9aa0', '#e7b38a'];
   // liste triée par ordre alphabétique, « Autre » à la fin
   const trier = l => l.slice().sort((a, b) => (a.id === 'autre') - (b.id === 'autre') || a.nom.localeCompare(b.nom, 'fr'));
   // champs « vent » et « seuilMan » complétés pour une liste enregistrée avant leur arrivée (22/12/2026)
-  const avecVent = s => { if (s.vent !== undefined && s.seuilMan) return { ...s };
+  const avecVent = s0 => { const s = { ...s0, reco: s0.reco ?? proposerReco(s0.nom) }; if (s.vent !== undefined && s.seuilMan) return s;
     const d = SPORTS_DEFAUT.some(x => x.id === s.id) ? VENT_DEFAUT[s.id] || null : proposerVent(s.nom); return { ...s, vent: s.vent ?? d != null, seuilMan: s.seuilMan || d || 3 }; };
   function sports() {
     const l = lireLS('sports', null);
@@ -62,6 +64,7 @@ const Seances = (() => {
   }
   const setSports = l => ecrireLS('sports', trier(l));
   const sport = id => sports().find(s => s.id === id) || null;
+  const aReco = id => !!(sport(id) || {}).reco;
   const aVent = id => !!(sport(id) || {}).vent;
   const seuilMan = id => ((sport(id) || {}).seuilMan || 3) / 1.94384;   // m/s
   const bornerSeuilMan = v => Math.max(0.5, Math.min(12, Math.round(v * 2) / 2));
@@ -637,7 +640,7 @@ const Seances = (() => {
   const titre = s => (sport(s.sport) || {}).nom || 'Séance';
   const couleur = s => (sport(s.sport) || {}).c || '#8a9aa0';
 
-  return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, partDepl, vMoy, vit, dist, duree, fr, sports, setSports, sport, aVent, seuilMan, setSeuilManNd, bornerSeuilMan, proposerVent, SPORTS_DEFAUT, PALETTE,
+  return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, partDepl, vMoy, vit, dist, duree, fr, sports, setSports, sport, aVent, aReco, proposerReco, seuilMan, setSeuilManNd, bornerSeuilMan, proposerVent, SPORTS_DEFAUT, PALETTE,
     nid, quiver, setQuiver, categories, pourSport, coutMatos, fusionnerMatos, matosDe, matosTexte,
     terreDe, sigTerre, terreAFaire, setTerre, marchesDe, marcheEcartee, ecarterMarche, majMarches, corriger, corrDe, setCorr, vSaisie, liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, importer, dezipper, collegues, ajouterCollegue, modifierCollegue, supprimerCollegue, blocsResume, setBlocsResume, compte, bilanDe, retenirSport, sportDuTitre, sources, titrer, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cachePrefixe, poidsMagasin, viderCalculs, cacheLire, cacheEcrire };
 })();

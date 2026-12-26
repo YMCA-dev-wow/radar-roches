@@ -74,6 +74,18 @@ const Vagues = (() => {
     const av = R.filter(g => g.vagues.length && !g.courte), nb = av.reduce((q, g) => q + g.vagues.length, 0);
     return { version: VERSION, cap: S.cap, net: S.net, glisses: R, takeoffs: av.length, vagues: nb, reconnectees: nb - av.length, courtes: R.filter(g => g.courte).length, chaine: Math.max(0, ...av.map(g => g.vagues.length)) };
   }
-  return { VERSION, DEF, detecter };
+  // Sports à voile légère (wing, parawing) : bords au portant assez longs pour être un surf. ventA(t) → { dir } (d'où vient le vent).
+  // Seuils tirés des annotations de fin 2026 : 80 % des surfs retrouvés, 7 détections sur 10 justes, à confirmer à la main.
+  function portants(P, ventA, opt) {
+    const o = { angle: 115, vit: 15, trouS: 3, dureeMin: 15, ...opt }; if (!P || P.length < 30) return [];
+    const A = secondes(P), n = A.length - 1, R = []; let a = -1, z = -1;
+    const clore = () => { if (a >= 0 && z - a >= o.dureeMin) R.push({ t0: A[a].t, t1: A[z].t }); a = -1; };
+    for (let s = 0; s <= n; s++) {
+      const u = A[Math.max(0, s - 3)], w = A[Math.min(n, s + 3)], W = A[s].v > o.vit && !A[s].trou ? ventA(A[s].t) : null;
+      if (W && Math.abs(d180(Math.atan2(w.x - u.x, w.y - u.y) / rad - W.dir)) > o.angle) { if (a < 0) a = s; z = s; } else if (a >= 0 && s - z > o.trouS) clore();
+    }
+    clore(); return R;
+  }
+  return { VERSION, DEF, detecter, portants };
 })();
 if (typeof module !== 'undefined') module.exports = Vagues;

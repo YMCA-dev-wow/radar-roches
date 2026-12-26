@@ -1644,6 +1644,7 @@ async function chargerVagues() {
     if (s === seanceCourante) { vagS = m || null; majPastilleVagues(); }
   } catch (e) { console.warn('vagues', e); }
 }
+// sans direction connue : dessin de vagues, sinon boussole (roseSVG)
 const VAGUE_SVG = '<svg viewBox="0 0 38 38" width="38" height="38"><circle cx="19" cy="19" r="17" fill="#0b2024" stroke="#1f5a57"/><path d="M7 17 q3 -5 6 0 t6 0 t6 0 t6 0 M7 24 q3 -5 6 0 t6 0 t6 0 t6 0" fill="none" stroke="#5ee6d6" stroke-width="2.2" stroke-linecap="round"/></svg>';
 const MASQUER = '<button class="mas" title="Masquer" aria-label="Masquer">✕</button>';
 // chaque pastille affichée ou repliée en bouton rond : choix gardé d'une séance à l'autre
@@ -1652,8 +1653,8 @@ function voirPastille(k, v) { past[k] = v; Seances.setPref(k === 'vent' ? 'fiche
 function majPastilleVagues() {
   const l = MeteoSeances.vagues(vagS), [a, b] = l;
   $('vagP').hidden = !a || !past.vag; $('vagR').hidden = !a || past.vag; if (!a) return;
-  $('vagR').innerHTML = VAGUE_SVG;
-  $('vagP').innerHTML = VAGUE_SVG + `<div><b>${MeteoSeances.court(a)}</b><small>${a.d != null ? Vent.cardinal(a.d) + ' ' + a.d + '° ' : ''}<span class="srcV">${a.nom}</span></small>${b ? `<small>${b.nom.toLowerCase()} ${MeteoSeances.court(b)}</small>` : ''}</div>` + MASQUER;
+  const rose = a.d != null ? roseSVG(a.d, 38, true) : VAGUE_SVG; $('vagR').innerHTML = rose;
+  $('vagP').innerHTML = rose + `<div><b>${MeteoSeances.court(a)}</b><small>${a.d != null ? Vent.cardinal(a.d) + ' ' + a.d + '° ' : ''}<span class="srcV">${a.nom}</span></small>${b ? `<small>${b.nom.toLowerCase()} ${MeteoSeances.court(b)}</small>` : ''}</div>` + MASQUER;
 }
 // après chaque changement de vent : allures de chaque point, pastille, trace, résumé
 function majVent() {
@@ -1664,8 +1665,8 @@ function majVent() {
   if (!ventCourant && modeTrace === 'allure') modeTrace = 'vitesse';
   majPastilleVent(); if (pts.length && pts[0].W != null) dessinerTrace(); majLegendeC(); majResume(); dessinerFrise();
 }
-const roseSVG = (deg, taille = 38) => `<svg viewBox="0 0 38 38" width="${taille}" height="${taille}"><circle cx="19" cy="19" r="17" fill="#0b2024" stroke="#1f5a57"/><text x="19" y="8" fill="#7fb8b2" font-size="6" text-anchor="middle">N</text>
-  <g transform="rotate(${deg} 19 19)"><line x1="19" y1="8" x2="19" y2="30" stroke="#5ee6d6" stroke-width="2.4"/><path d="M19 31 L14 23 L24 23Z" fill="#5ee6d6"/></g></svg>`; // flèche : où va le vent
+const roseSVG = (deg, taille = 38, houle) => `<svg viewBox="0 0 38 38" width="${taille}" height="${taille}"><circle cx="19" cy="19" r="17" fill="#0b2024" stroke="#1f5a57"/><text x="19" y="8" fill="#7fb8b2" font-size="6" text-anchor="middle">N</text>
+  <g transform="rotate(${deg} 19 19)">${houle ? '<path d="M19 7 q4.5 2.7 0 5.4 t0 5.4 t0 5.4" fill="none" stroke="#8fb4ff" stroke-width="2.4" stroke-linecap="round"/>' : '<line x1="19" y1="8" x2="19" y2="30" stroke="#5ee6d6" stroke-width="2.4"/>'}<path d="M19 31 L14 23 L24 23Z" fill="${houle ? '#8fb4ff' : '#5ee6d6'}"/></g></svg>`; // flèche : où va le vent ; ondulée et bleue : où vont les vagues
 function majPastilleVent() {
   const el = $('ventP'), rond = $('ventR');
   if (!pts.length || !idVent || (!ventCourant && ventCherche)) { el.hidden = rond.hidden = true; return; }

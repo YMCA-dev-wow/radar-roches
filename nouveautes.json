@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 135,
+      "date": "2026-12-26",
+      "titre": "Valider les vagues détectées, boussole de houle",
+      "points": [
+        "Annoter les vagues (essai) : les vagues détectées défilent une à une, à valider d'un bouton. En surf : take-off réussi ou essai raté. En wing et parawing : vague de bord ou surf downwind.",
+        "Reconnexions en surfoil, SUP foil et beachstart : chaque instant proposé se confirme, se décale ou se refuse. Sports concernés à choisir dans Plus → Réglages généraux.",
+        "Carte de la séance : une boussole montre où vont les vagues, comme pour le vent."
+      ]
+    },
+    {
       "id": 134,
       "date": "2026-12-26",
       "titre": "Polaires : trois modes, vent et explications",

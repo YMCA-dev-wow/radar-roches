@@ -25,7 +25,7 @@
   canvas { display: block; width: 100%; touch-action: none; } #vue { height: 34px; } #det { height: 138px; }
   #act { padding: 6px 10px 10px; } .rang { display: flex; gap: 6px; margin-top: 6px; } .rang button { flex: 1; justify-content: center; padding: 10px 4px; min-height: 46px; font-size: 14px; white-space: nowrap; }
   .rang .pt { flex: 0 0 46px; font-size: 17px; } #info { font-size: 13px; color: var(--mu); min-height: 20px; font-variant-numeric: tabular-nums; } #info b { color: var(--tx); }
-  .vague { background: #22c55e !important; color: #04210f !important; } .houle { background: #c084fc !important; color: #1f0637 !important; } .non { background: #f0596b !important; color: #2b0309 !important; } .doute { background: #f5b83d !important; color: #2b1c00 !important; }
+  .vague { background: #22c55e !important; color: #04210f !important; } .houle { background: #c084fc !important; color: #1f0637 !important; } .non { background: #f0596b !important; color: #2b0309 !important; } .doute { background: #f5b83d !important; color: #2b1c00 !important; } .essai { background: #fb923c !important; color: #2d1200 !important; }
   .rang.types button { border-color: transparent; font-weight: 600; } .rang.types button:disabled { opacity: .35; }
   #act select, #act input[type=text] { flex: 1; min-width: 0; } label.cpl { display: flex; gap: 10px; align-items: center; padding: 10px 0; }
 </style>
@@ -45,17 +45,20 @@
 <script src="fonds.js"></script>
 <script src="traces.js"></script>
 <script src="seances.js"></script>
+<script src="vent.js"></script>
 <script src="vagues.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), S = Seances, CLE = 'radar.annot', esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const TYPES = { vague: 'Vague de bord', houle: 'Surf downwind', non: 'Pas une vague', doute: 'Pas sûr' }, COUL = { vague: '#22c55e', houle: '#c084fc', non: '#f0596b', doute: '#f5b83d' };
+const TYPES = { vague: 'Vague de bord', essai: 'Essai raté', houle: 'Surf downwind', non: 'Pas une vague', doute: 'Pas sûr' }, COUL = { vague: '#22c55e', essai: '#fb923c', houle: '#c084fc', non: '#f0596b', doute: '#f5b83d' };
 const AILES = ['Aile : ?', 'En drapeau, tenue à une main', 'Rangée ou repliée', 'Tirée, je la gardais gonflée', 'Un mélange'];
 const estPW = n => /para/i.test(n), estWing = n => /wing/i.test(n) && !estPW(n), estSurf = n => /surf|sup|foil|beach|dock|prone|downwind/i.test(n) && !/wing|kite|wind[ -]?(surf|foil)/i.test(n), propose = n => estSurf(n) && !/prone|^downwind/i.test(n);
 const FILTRES = [['pw', 'Parawing', estPW], ['wing', 'Wing', estWing], ['surf', 'Surf et foil', estSurf], ['tout', 'Toutes', () => true], ['fait', 'Annotées', null]];
 let D; try { D = JSON.parse(localStorage.getItem(CLE)); } catch {} D = D && D.seances ? D : { seances: {}, envoye: 0, modif: 0, dernier: null, filtre: 'pw' };
 let LISTE = [], s = null, P = [], R = null, cur = 0, duree = 240000, deb = null, sel = null, choix = -1, hist = [], lect = 0, vm = 8, repris = null;   // repris : annotation dont on refait les bords
-const nom = x => S.sport(x.sport).nom || '', fiche = () => D.seances[s.id] || (D.seances[s.id] = { debut: P[0].t, complete: false, cap: null, annotations: [] });
+let DET = [], W = null, large = false, val = null, rec = null;   // détections, vent, tout revoir, détection en cours de validation, annotation dont on valide les reconnexions
+const nom = x => (S.sport(x.sport) || {}).nom || '', aReco = x => S.aReco(x.sport), surfe = x => estSurf(nom(x)) || aReco(x), libelle = a => a.type === 'vague' && s && surfe(s) ? 'Take-off réussi' : TYPES[a.type];
+const fiche = () => D.seances[s.id] || (D.seances[s.id] = { debut: P[0].t, complete: false, cap: null, annotations: [] });
 const lireF = id => D.seances[id] || { annotations: [] };
 const hms = t => new Date(t).toLocaleTimeString('fr-FR'), dur = ms => { const x = Math.round(ms / 1000); return x < 60 ? x + ' s' : Math.floor(x / 60) + ' min ' + String(x % 60).padStart(2, '0'); };
 const jour = t => new Date(t).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
@@ -66,7 +69,7 @@ function etat() { const n = Object.values(D.seances).reduce((q, f) => q + f.anno
 function liste() {
   $('chips').innerHTML = FILTRES.map(([k, t]) => `<button data-f="${k}" class="${D.filtre === k ? 'on' : ''}">${t}</button>`).join('');
   const f = FILTRES.find(x => x[0] === D.filtre) || FILTRES[0], L = LISTE.filter(x => { const a = lireF(x.id); if (f[0] === 'fait') return a.annotations.length || a.complete; return f[2](nom(x)) && (!$('sug').checked || /vague|surf|houle|bump|onde|downwind|\bDW\b|reconn/i.test(x.commentaire || '')); });
-  const ligne = (x, rep) => { const a = lireF(x.id), n = a.annotations.length; return `<button class="s${rep ? ' rep' : ''}" data-s="${esc(x.id)}"><i>${a.complete ? '✓ ' : ''}${n || ''}</i><b>${rep ? 'Reprendre : ' : ''}${jour(x.t0)}</b> · ${esc(nom(x))}<small>${esc([x.lieu, x.commentaire].filter(Boolean).join(' · '))}</small></button>`; };
+  const ligne = (x, rep) => { const a = lireF(x.id), n = a.annotations.length, rc = aReco(x) && a.annotations.some(y => y.type === 'vague' && !y.recoVue); return `<button class="s${rep ? ' rep' : ''}" data-s="${esc(x.id)}"><i>${a.complete ? '✓ ' : ''}${n || ''}</i><b>${rep ? 'Reprendre : ' : ''}${jour(x.t0)}</b> · ${esc(nom(x))}<small>${rc ? '<b style="color:var(--ac);display:inline">Reconnexions à valider</b> · ' : ''}${esc([x.lieu, x.commentaire].filter(Boolean).join(' · '))}</small></button>`; };
   const d = D.dernier && LISTE.find(x => x.id === D.dernier.id), n = Object.values(D.seances).some(a => a.annotations.length);
   $('res').innerHTML = (d ? ligne(d, 1) : '') + (n ? '<button class="prim" id="env" style="width:100%;margin:2px 0 10px">Envoyer mes annotations</button>' : '') + (L.map(x => ligne(x)).join('') || '<p class="sub">Aucune séance ici.</p>') + '<button id="imp" style="width:100%;justify-content:center;margin-top:8px">Reprendre un fichier d\'annotations</button>';
   if ($('env')) $('env').onclick = envoyer; $('imp').onclick = () => $('fic').click();
@@ -89,17 +92,48 @@ async function ouvrir(id) {
   const x = LISTE.find(q => q.id === id); if (!x) return;
   if (typeof L === 'undefined') return alert('La carte a besoin de réseau pour se charger. Réessaie une fois connecté.');
   let pts; try { pts = await points(x); if (pts.length < 30) throw new Error('trace trop courte'); } catch (e) { return alert('Lecture impossible : ' + e.message); }
-  s = x; P = pts; sel = deb = repris = null; choix = -1; hist = [];
+  s = x; P = pts; sel = deb = repris = null; choix = -1; hist = []; W = val = rec = null; large = false;
   $('ed').hidden = false; if (!carte) creerCarte(); carte.invalidateSize();
   $('titre').textContent = `${nom(x)} · ${jour(x.t0)}`; $('sous').textContent = [x.lieu, x.commentaire].filter(Boolean).join(' · ');
   const v = P.map(p => p.v).sort((a, b) => a - b); vm = Math.max(5, Math.min(v[Math.floor(v.length * .995)] * 1.25, v[v.length - 1] * 1.05));
   calcul(); gF.clearLayers(); L.polyline(P.map(p => [p.lat, p.lon]), { color: '#fff', weight: 1.2, opacity: .45, interactive: false }).addTo(gF);
   carte.fitBounds(P.map(p => [p.lat, p.lon]), { padding: [20, 20], animate: false });
   const rep = D.dernier && D.dernier.id === id; duree = rep && D.dernier.duree || 240000; cur = rep ? D.dernier.cur : (P.find(p => p.v > 2.8) || P[0]).t;
-  if (history.state !== 'ed') history.pushState('ed', ''); tout();
+  if (history.state !== 'ed') history.pushState('ed', ''); tout(); commencer(); await chercherVent();
 }
-const calcul = () => { R = propose(nom(s)) ? Vagues.detecter(P, nom(s), { cap: lireF(s.id).cap }) : null; };
-const props = () => R ? R.glisses.filter(g => !g.courte).flatMap(g => g.vagues) : [];
+// wing et parawing : les détections ont besoin du vent (gardé sur le téléphone, sinon demandé une fois)
+async function chercherVent() {
+  const x = s; if (surfe(x) || !(estPW(nom(x)) || estWing(nom(x)))) return;
+  W = Vent.courant(x.id); if (!W && navigator.onLine) { try { await Vent.arome(x.id, P, P[0].t, P[P.length - 1].t); } catch (e) { console.warn('vent', e); } if (s !== x) return; W = Vent.courant(x.id); }
+  if (!W) return; calcul(); if (deb == null && !sel && choix < 0) commencer(); tout();
+}
+const calcul = () => {
+  R = propose(nom(s)) || aReco(s) ? Vagues.detecter(P, nom(s) + (aReco(s) ? ' foil' : ''), { cap: lireF(s.id).cap }) : null;
+  DET = R ? R.glisses.filter(g => g.t1 - g.t0 >= (large ? 8000 : 15000)) : W ? Vagues.portants(P, t => Vent.a(W, t), large ? { dureeMin: 10 } : {}) : [];
+};
+const props = () => DET, commun = (a, b) => Math.min(a.t1, b.t1) - Math.max(a.t0, b.t0);
+
+// ---------- validation des détections ----------
+// Séance déjà complète : ce qui n'est pas marqué a été écarté, il ne reste que les reconnexions (sauf « tout revoir »).
+function aValider() {
+  const f = lireF(s.id), l = !f.complete || large ? DET.filter(g => !f.annotations.some(a => commun(a, g) > .3 * Math.min(a.t1 - a.t0, g.t1 - g.t0))) : [];
+  if (aReco(s)) l.push(...f.annotations.filter(a => a.type === 'vague' && !a.recoVue)); return l.slice().sort((a, b) => a.t0 - b.t0);
+}
+function cadrer(x) { duree = Math.max(45000, (x.t1 - x.t0) * 1.6); carte.fitBounds(P.slice(idx(x.t0), idx(x.t1) + 1).map(p => [p.lat, p.lon]), { padding: [30, 30], maxZoom: 18, animate: false }); }
+function viser(x) { arret(); cancelAnimationFrame(elan); val = { t0: x.t0, t1: x.t1 }; sel = deb = repris = rec = null; choix = -1; if (x.type) return ouvrirReco(x); sel = [x.t0, x.t1, 1]; cur = (x.t0 + x.t1) / 2; cadrer(x); tout(); }
+function commencer() { const l = aValider(); if (l.length) viser(l[0]); }
+function suivant(sens = 1) { const l = aValider(), t = val && val.t0 || 0; sel = deb = rec = null; choix = -1; if (!l.length) { arret(); val = { fin: true }; return tout(); } viser(sens > 0 ? l.find(x => x.t0 > t) || l[0] : [...l].reverse().find(x => x.t0 < t) || l[l.length - 1]); }
+// a.prop : reconnexions proposées déjà jugées [{ t, r }] (r : instant retenu, null si refusée) ; a.reco : reconnexions retenues
+const enAttente = a => R ? R.glisses.flatMap(g => g.vagues.slice(1)).map(v => v.t0).filter(t => t > a.t0 && t < a.t1 && !(a.prop || []).some(p => Math.abs(p.t - t) < 2000)) : [];
+function ouvrirReco(a) { sel = deb = null; choix = -1; cadrer(a); rec = a; const q = enAttente(a)[0]; cur = q ?? (a.t0 + a.t1) / 2; tout(); }
+function actionReco(k) {
+  const a = rec, q = enAttente(a)[0], t = Math.round(Math.max(a.t0, Math.min(a.t1, cur)));
+  if (k === 'fini') { memo(); a.reco = a.reco || []; a.recoVue = true; rec = null; garder(); return val ? suivant() : tout(); }
+  memo(); a.reco = a.reco || []; a.prop = a.prop || [];
+  if (k === 'oui') { a.prop.push({ t: q, r: t }); a.reco.push(t); } else if (k === 'nonr') a.prop.push({ t: q, r: null }); else if (k === 'ici') a.reco.push(t); else if (k === 'enlever') a.reco.splice(proche(a), 1);
+  a.reco.sort((x, y) => x - y); garder(); const n = enAttente(a)[0]; if (n != null) cur = n; tout();
+}
+const proche = a => (a.reco || []).findIndex(t => Math.abs(t - cur) < Math.max(1500, duree * .02));
 const noter = () => { D.dernier = { id: s.id, cur, duree }; garder(false); };
 function fermer() { arret(); noter(); $('ed').hidden = true; s = null; liste(); }
 addEventListener('popstate', () => { if ($('feuille').classList.contains('on')) { $('feuille').classList.remove('on'); if (s) history.pushState('ed', ''); } else if (s) fermer(); });
@@ -113,8 +147,11 @@ function tracer() {   // carte : fenêtre affichée en couleur, le reste en blan
   cancelAnimationFrame(prevu); prevu = requestAnimationFrame(() => {
     if (!s) return; gT.clearLayers(); const T0 = cur - duree / 2, T1 = cur + duree / 2, b = idx(T1); let i = idx(T0);
     const bout = (a, c, k) => { if (a[1] < T0 || a[0] > T1) return; const l = P.slice(idx(a[0]), idx(a[1]) + 1).map(p => [p.lat, p.lon]); if (l.length > 1) L.polyline(l, { color: c, weight: 10, opacity: k, interactive: false }).addTo(gT); };
-    for (const w of props()) bout([w.t0, w.t1], '#7aa2ff', .5); for (const a of lireF(s.id).annotations) bout([a.t0, a.t1], COUL[a.type], .7); if (portion()) bout(portion(), '#fff', .7);
+    for (const w of props()) bout([w.t0, w.t1], '#7aa2ff', .5); for (const a of lireF(s.id).annotations) bout([a.t0, a.t1], COUL[a.type], .7);
+    const rond = (t, plein) => { if (t < T0 || t > T1) return; const p = P[idx(t)]; L.circleMarker([p.lat, p.lon], { radius: 6, color: plein ? '#04210f' : '#fff', weight: 2, dashArray: plein ? null : '3 3', fillColor: '#fff', fillOpacity: plein ? 1 : .15, interactive: false }).addTo(gT); };
+    if (portion()) bout(portion(), '#fff', .7);
     while (i < b) { const c = teinte(P[i].v), l = [[P[i].lat, P[i].lon]]; let j = i; do { j++; l.push([P[j].lat, P[j].lon]); } while (j < b && teinte(P[j].v) === c); L.polyline(l, { color: c, weight: 3.5, interactive: false }).addTo(gT); i = j; }
+    for (const a of lireF(s.id).annotations) for (const t of a.reco || []) rond(t, true); if (rec) for (const t of enAttente(rec)) rond(t, false);
   });
 }
 function marque() { const p = P[idx(cur)], q = [p.lat, p.lon]; mq.setLatLng(q); if (!carte.getBounds().pad(-.08).contains(q)) carte.panTo(q, { animate: false }); }
@@ -124,40 +161,57 @@ function dessiner() {
   const T0 = P[0].t, T1 = P[P.length - 1].t, an = lireF(s.id).annotations;
   { const [x, w, h] = toile($('vue')), X = t => (t - T0) / (T1 - T0) * w; x.strokeStyle = '#5b8f8a'; courbe(x, T0, T1, w, 3, h - 10); for (const a of an) { x.fillStyle = COUL[a.type]; x.fillRect(X(a.t0), h - 6, Math.max(3, X(a.t1) - X(a.t0)), 6); } x.fillStyle = '#5ee6d633'; const a = X(cur - duree / 2), l = Math.max(6, X(cur + duree / 2) - a); x.fillRect(a, 0, l, h); x.strokeStyle = '#5ee6d6'; x.strokeRect(a + .5, .5, l - 1, h - 1); }
   const [x, w, h] = toile($('det')), a0 = cur - duree / 2, a1 = cur + duree / 2, X = t => (t - a0) / duree * w, y0 = 30, hc = h - y0 - 16; x.font = '11px system-ui';
-  if (R) { for (const g of R.glisses) { x.fillStyle = '#7aa2ff1c'; x.fillRect(X(g.t0), y0, X(g.t1) - X(g.t0), hc); } for (const v of props()) { x.fillStyle = '#7aa2ff88'; x.fillRect(X(v.t0), 15, X(v.t1) - X(v.t0), 14); } }
+  for (const v of props()) { x.fillStyle = '#7aa2ff1c'; x.fillRect(X(v.t0), y0, X(v.t1) - X(v.t0), hc); x.fillStyle = '#7aa2ff88'; x.fillRect(X(v.t0), 15, X(v.t1) - X(v.t0), 14); }
   an.forEach((a, i) => { const p = X(a.t0), l = X(a.t1) - p; x.fillStyle = COUL[a.type] + (i === choix ? '77' : '33'); x.fillRect(p, y0, l, hc); x.fillStyle = COUL[a.type]; x.fillRect(p, 0, Math.max(3, l), 14); });
   const z = portion(); if (z) { x.fillStyle = '#ffffff30'; x.fillRect(X(z[0]), 0, X(z[1]) - X(z[0]), y0 + hc); } if (deb != null || sel) { x.fillStyle = '#fff'; for (const t of sel || [deb]) x.fillRect(X(t) - 1, 0, 2, y0 + hc); }
+  { const trait = (t, plein) => { x.strokeStyle = '#fff'; x.lineWidth = 2; x.setLineDash(plein ? [] : [4, 4]); x.beginPath(); x.moveTo(X(t), 20); x.lineTo(X(t), y0 + hc); x.stroke(); x.setLineDash([]); x.beginPath(); x.arc(X(t), 21, 5, 0, 7); x.fillStyle = plein ? '#fff' : '#0b2024'; x.fill(); x.stroke(); }; for (const a of an) for (const t of a.reco || []) trait(t, true); if (rec) for (const t of enAttente(rec)) trait(t, false); }
   x.strokeStyle = '#d6f3f1'; x.lineWidth = 1.6; courbe(x, a0, a1, w, y0, hc);
   x.fillStyle = '#7fb8b2'; for (const v of [10, 20, 30, 40]) if (v < vm * 3.6) { const y = y0 + hc - v / vm / 3.6 * hc; x.fillText(v, 3, y - 2); x.fillRect(0, y, w, .4); }
   const pas = [5, 10, 30, 60, 120, 300, 600, 1200, 1800].find(k => duree / 1000 / k < 6) * 1000 || 3600000; for (let t = Math.ceil(a0 / pas) * pas; t < a1; t += pas) { x.fillRect(X(t), y0 + hc, 1, 4); x.fillText(hms(t).slice(0, pas < 60000 ? 8 : 5), X(t) + 3, h - 3); }
   x.fillStyle = '#0ea5e9'; x.fillRect(w / 2 - 1, 0, 2.5, y0 + hc); x.beginPath(); x.moveTo(w / 2 - 6, 0); x.lineTo(w / 2 + 6, 0); x.lineTo(w / 2, 8); x.fill();
 }
-function info() { const e = $('info'); if (!e) return; const p = P[idx(cur)], z = portion(); if (z) { const m = mesure(z[0], z[1]); e.innerHTML = `<b>${dur(z[1] - z[0])}</b> · ${m.d} m · max ${String(m.vmax).replace('.', ',')} km/h · cap ${m.cap}°`; } else e.innerHTML = `<b>${hms(cur)}</b> · ${(p.v * 3.6).toFixed(1).replace('.', ',')} km/h${deb == null ? ' · place le trait bleu sur le début' : ''}`; for (const b of document.querySelectorAll('.types button')) b.disabled = !z || z[1] - z[0] < 2000; }
+function info() { const e = $('info'); if (!e) return;
+  if (rec) { const q = enAttente(rec), n = (rec.reco || []).length; e.innerHTML = `<b>${hms(cur)}</b> · ${q.length ? `reconnexion proposée, encore ${q.length} à valider` : n ? `${n} reconnexion${n > 1 ? 's' : ''}` : 'aucune reconnexion'}`; const b = $('act').querySelector('[data-a=enlever]'); if (b) b.disabled = proche(rec) < 0; return; }
+  if (val && sel) { const l = aValider(), k = l.findIndex(y => y.t0 === val.t0), m = mesure(sel[0], sel[1]); e.innerHTML = `<b>Détection ${k + 1} sur ${l.length}</b> · ${hms(sel[0])} · ${dur(sel[1] - sel[0])} · ${m.d} m · max ${String(m.vmax).replace('.', ',')} km/h`; return; }
+  const p = P[idx(cur)], z = portion(); if (z) { const m = mesure(z[0], z[1]); e.innerHTML = `<b>${dur(z[1] - z[0])}</b> · ${m.d} m · max ${String(m.vmax).replace('.', ',')} km/h · cap ${m.cap}°`; } else e.innerHTML = `<b>${hms(cur)}</b> · ${(p.v * 3.6).toFixed(1).replace('.', ',')} km/h${deb == null ? ' · place le trait bleu sur le début' : ''}`; for (const b of document.querySelectorAll('.types button')) b.disabled = !z || z[1] - z[0] < 2000; }
+const OUTILS = () => `<button class="pt" data-a="lire" title="Lecture">${lect ? '❚❚' : '▶'}</button><button class="pt" data-a="z-" title="Voir plus large">−</button><button class="pt" data-a="z+" title="Zoomer">+</button>`;
+const bType = (k, t) => `<button class="${k}" data-t="${k}">${t || TYPES[k]}</button>`;
 function actions() {
+  if (rec) { const q = enAttente(rec).length; $('act').innerHTML = `<div id="info"></div><div class="rang"><button class="pt" data-a="m1" title="Une seconde avant">‹</button><button class="pt" data-a="p1" title="Une seconde après">›</button>${OUTILS()}<button data-a="${val ? 'passer' : 'quitter'}">${val ? 'Passer' : 'Fermer'}</button></div>` +
+    (q ? '<div class="rang types"><button class="vague" data-r="oui">Oui, reconnexion ici</button><button class="non" data-r="nonr">Non</button></div>' : '<div class="rang"><button data-r="ici">Ajouter ici</button><button data-r="enlever" data-a="enlever">Enlever</button><button class="prim" data-r="fini">Terminé</button></div>') +
+    `<div class="sub" style="margin-top:6px">${q ? 'Fais défiler la courbe si elle est décalée, puis « Oui ».' : 'Il en manque une ? Mets-y le trait bleu, puis « Ajouter ici ».'}</div>`; return info(); }
+  if (val && val.fin) { const c = lireF(s.id).complete; $('act').innerHTML = `<div class="sub"><b style="color:var(--ok)">Tout est validé pour cette séance.</b>${c ? '' : ' S\'il manque une vague, marque-la à la main ; sinon, indique que tout y est.'}</div><div class="rang"><button data-a="main">Marquer à la main</button>${c ? '<button class="prim" data-a="liste">Autre séance</button>' : '<button class="prim" data-a="complet">Tout y est</button>'}</div>`; return; }
+  if (val && sel) { $('act').innerHTML = `<div id="info"></div><div class="rang"><button class="pt" data-a="prec" title="Détection précédente">‹</button><button class="pt" data-a="passer" title="Détection suivante">›</button>${OUTILS()}<button data-a="main">À la main</button></div>` + (surfe(s) ? `<div class="rang types">${bType('vague', 'Take-off réussi')}${bType('essai')}</div>` : `<div class="rang types">${bType('vague')}${bType('houle')}</div>`) + `<div class="rang types">${bType('non')}${bType('doute')}</div>`; return info(); }
   const an = lireF(s.id).annotations, a = an[choix];
-  if (a) { $('act').innerHTML = `<div id="fInfo" class="sub"><b style="color:${COUL[a.type]}">${TYPES[a.type]}</b> · ${hms(a.t0)} · ${dur(a.t1 - a.t0)} · ${a.d} m · cap ${a.cap}°</div><div class="rang">${!estSurf(nom(s)) && a.type !== 'non' ? `<select id="aile">${AILES.map((t, i) => `<option value="${i}"${i === a.aile ? ' selected' : ''}>${t}</option>`).join('')}</select>` : ''}<input type="text" id="rem" placeholder="Remarque" value="${esc(a.note)}"></div><div class="rang"><button data-a="bords">Refaire les bords</button><button data-a="eff" class="danger">Effacer</button><button data-a="ok" class="prim">OK</button></div>`;
+  if (a) { $('act').innerHTML = `<div id="fInfo" class="sub"><b style="color:${COUL[a.type]}">${libelle(a)}</b> · ${hms(a.t0)} · ${dur(a.t1 - a.t0)} · ${a.d} m · cap ${a.cap}°</div><div class="rang">${!surfe(s) && a.type !== 'non' ? `<select id="aile">${AILES.map((t, i) => `<option value="${i}"${i === a.aile ? ' selected' : ''}>${t}</option>`).join('')}</select>` : ''}<input type="text" id="rem" placeholder="Remarque" value="${esc(a.note)}"></div><div class="rang"><button data-a="bords">Refaire les bords</button><button data-a="eff" class="danger">Effacer</button>${aReco(s) && a.type === 'vague' ? `<button data-a="reco">Reconnexions${a.recoVue ? ' (' + (a.reco || []).length + ')' : ''}</button>` : ''}<button data-a="ok" class="prim">OK</button></div>`;
     if ($('aile')) $('aile').onchange = e => { memo(); fiche().annotations[choix].aile = +e.target.value; garder(); }; $('rem').onchange = e => { memo(); fiche().annotations[choix].note = e.target.value; garder(); }; return; }
-  $('act').innerHTML = `<div id="info"></div><div class="rang"><button class="pt" data-a="m1" title="Une seconde avant">‹</button><button data-a="deb" class="${deb == null && !sel ? 'prim' : ''}">${deb == null && !sel ? 'Début ici' : 'Abandonner'}</button><button class="pt" data-a="p1" title="Une seconde après">›</button><button class="pt" data-a="lire" title="Lecture">${lect ? '❚❚' : '▶'}</button><button class="pt" data-a="z-" title="Voir plus large">−</button><button class="pt" data-a="z+" title="Zoomer">+</button></div>
-    <div class="rang types"><button class="vague" data-t="vague">Vague de bord</button><button class="houle" data-t="houle">Surf downwind</button></div><div class="rang types"><button class="non" data-t="non">Pas une vague</button><button class="doute" data-t="doute">Pas sûr</button></div>`; info();
+  const nv = aValider().length;
+  $('act').innerHTML = `${nv ? `<button data-a="valider" style="width:100%;justify-content:center;margin-bottom:6px;color:var(--ac)">Valider les détections (${nv})</button>` : ''}<div id="info"></div><div class="rang"><button class="pt" data-a="m1" title="Une seconde avant">‹</button><button data-a="deb" class="${deb == null && !sel ? 'prim' : ''}">${deb == null && !sel ? 'Début ici' : 'Abandonner'}</button><button class="pt" data-a="p1" title="Une seconde après">›</button><button class="pt" data-a="lire" title="Lecture">${lect ? '❚❚' : '▶'}</button><button class="pt" data-a="z-" title="Voir plus large">−</button><button class="pt" data-a="z+" title="Zoomer">+</button></div>
+    <div class="rang types">${surfe(s) ? bType('vague', 'Take-off réussi') + bType('essai') + bType('houle', 'Downwind') : bType('vague') + bType('houle')}</div><div class="rang types"><button class="non" data-t="non">Pas une vague</button><button class="doute" data-t="doute">Pas sûr</button></div>`; info();
 }
 function tout() { if (!s) return; actions(); dessiner(); tracer(); marque(); }
 const borner = t => Math.max(P[0].t, Math.min(P[P.length - 1].t, t));
 function aller(t) { cancelAnimationFrame(elan); cur = borner(t); choix < 0 ? info() : (choix = -1, actions()); dessiner(); marque(); tracer(); }
 function zoom(k) { duree = Math.max(20000, Math.min(P[P.length - 1].t - P[0].t, duree * k)); dessiner(); tracer(); }
 const memo = () => { hist.push(JSON.stringify(D.seances[s.id] || null)); if (hist.length > 40) hist.shift(); };
-function annoter(type) { const z = portion(); if (!z) return; memo(); const a = { t0: Math.round(z[0]), t1: Math.round(z[1]), type, aile: 0, note: '', source: sel && sel[2] ? 'proposée' : 'main', ...mesure(z[0], z[1]) }, l = fiche().annotations; if (repris) { const i = l.findIndex(x => x.t0 === repris.t0 && x.t1 === repris.t1 && x.type === repris.type); if (i >= 0) l.splice(i, 1); a.aile = repris.aile; a.note = repris.note; repris = null; } l.push(a); l.sort((x, y) => x.t0 - y.t0); sel = deb = null; choix = estSurf(nom(s)) || type === 'non' ? -1 : l.indexOf(a); garder(); noter(); tout(); if (navigator.vibrate) navigator.vibrate(20); }
+function annoter(type) { const z = portion(); if (!z) return; memo(); const a = { t0: Math.round(z[0]), t1: Math.round(z[1]), type, aile: 0, note: '', source: sel && sel[2] ? 'proposée' : 'main', ...mesure(z[0], z[1]) }, l = fiche().annotations; if (repris) { const i = l.findIndex(x => x.t0 === repris.t0 && x.t1 === repris.t1 && x.type === repris.type); if (i >= 0) l.splice(i, 1); for (const k of ['aile', 'note', 'reco', 'prop', 'recoVue']) if (repris[k] !== undefined) a[k] = repris[k]; if (a.reco) a.reco = a.reco.filter(t => t >= a.t0 && t <= a.t1); repris = null; }
+  if (val && !surfe(s) && type !== 'non') a.aile = (l.filter(x => x.aile).pop() || {}).aile || 0;   // même tenue d'aile que la vague précédente : modifiable en touchant l'annotation
+  l.push(a); l.sort((x, y) => x.t0 - y.t0); sel = deb = null; choix = surfe(s) || type === 'non' || val && a.aile ? -1 : l.indexOf(a); garder(); noter(); if (navigator.vibrate) navigator.vibrate(20); if (type === 'vague' && aReco(s) && !a.recoVue) return ouvrirReco(a); if (val && choix < 0) return suivant(); tout(); }
 function arret() { if (lect) { clearInterval(lect); lect = 0; } }
 $('act').onclick = e => {
-  const b = e.target.closest('button'); if (!b) return; cancelAnimationFrame(elan); if (b.dataset.t) return annoter(b.dataset.t); const k = b.dataset.a;
+  const b = e.target.closest('button'); if (!b) return; cancelAnimationFrame(elan); if (b.dataset.r) return actionReco(b.dataset.r); if (b.dataset.t) return annoter(b.dataset.t); const k = b.dataset.a;
+  if (k === 'passer' || k === 'prec') return suivant(k === 'prec' ? -1 : 1); if (k === 'valider') { val = null; return commencer(); } if (k === 'liste') return history.back(); if (k === 'quitter') { rec = null; return tout(); }
+  if (k === 'main' || k === 'complet') { if (k === 'complet') { memo(); fiche().complete = true; garder(); } val = sel = rec = null; return k === 'complet' ? history.back() : tout(); }
+  if (k === 'reco') return ouvrirReco(fiche().annotations[choix]);
   if (k === 'deb') { if (deb != null || sel) sel = deb = repris = null; else deb = cur; tout(); }
   else if (k === 'm1' || k === 'p1') aller(cur + (k === 'm1' ? -1000 : 1000));
   else if (k === 'z-' || k === 'z+') zoom(k === 'z-' ? 1.6 : 1 / 1.6);
   else if (k === 'lire') { if (lect) arret(); else lect = setInterval(() => { if (cur >= P[P.length - 1].t) { arret(); return actions(); } cur = borner(cur + 500); info(); dessiner(); marque(); if (Math.round(cur / 500) % 8 === 0) tracer(); }, 50); actions(); }
-  else if (k === 'ok') { choix = -1; tout(); }
+  else if (k === 'ok') { choix = -1; if (val) return suivant(); tout(); }
   else if (k === 'eff') { memo(); fiche().annotations.splice(choix, 1); choix = -1; garder(); tout(); }
   else if (k === 'bords') { const a = repris = fiche().annotations[choix]; choix = -1; deb = a.t0; cur = borner(a.t1); tout(); }
 };
-$('annuler').onclick = () => { if (!hist.length) return; const f = JSON.parse(hist.pop()); if (f) D.seances[s.id] = f; else delete D.seances[s.id]; sel = deb = repris = null; choix = -1; garder(); calcul(); tout(); };
+$('annuler').onclick = () => { if (!hist.length) return; const avant = new Set(aValider().map(y => y.t0)), f = JSON.parse(hist.pop()); if (f) D.seances[s.id] = f; else delete D.seances[s.id]; sel = deb = repris = rec = null; choix = -1; garder(); calcul(); if (val) { const t = val.t0; val = null; const l = aValider(), x = l.find(y => !avant.has(y.t0)) || l.find(y => y.t0 === t) || l[0]; if (x) return viser(x); } tout(); };
 
 // courbe : un doigt fait défiler, deux doigts zooment, un appui choisit une annotation ou une vague proposée
 const doigts = new Map(); let geste = null, elan = 0;
@@ -167,7 +221,7 @@ $('det').onpointermove = e => { if (!doigts.has(e.pointerId) || !geste) return; 
   else { const dx = e.offsetX - geste.x; if (Math.abs(dx) > 6) geste.bouge = 1; if (!geste.bouge) return; const n = performance.now(); geste.v = (e.offsetX - av) / Math.max(1, n - geste.tv); geste.tv = n; if (choix >= 0) { choix = -1; actions(); } cur = borner(geste.c - dx / w * duree); info(); marque(); }
   dessiner(); tracer(); };
 $('det').onpointerup = $('det').onpointercancel = e => { if (!doigts.delete(e.pointerId) || !geste) return; const g = geste; if (g.pince) { if (!doigts.size) geste = null; return; } geste = null;
-  if (!g.bouge && e.type === 'pointerup') { const t = cur - duree / 2 + e.offsetX / $('det').clientWidth * duree, i = lireF(s.id).annotations.findIndex(a => t >= a.t0 && t <= a.t1); if (deb != null) return aller(t); if (i >= 0) { choix = i; sel = null; return tout(); } const w = props().find(v => t >= v.t0 && t <= v.t1); choix = -1; sel = w ? [w.t0, w.t1, 1] : null; if (!w) cur = borner(t); return tout(); }
+  if (!g.bouge && e.type === 'pointerup') { const t = cur - duree / 2 + e.offsetX / $('det').clientWidth * duree, i = lireF(s.id).annotations.findIndex(a => t >= a.t0 && t <= a.t1); if (deb != null || rec) return aller(t); if (val) { const y = aValider().find(v => t >= v.t0 && t <= v.t1); return y ? viser(y) : aller(t); } if (i >= 0) { choix = i; sel = null; return tout(); } const w = props().find(v => t >= v.t0 && t <= v.t1); choix = -1; sel = w ? [w.t0, w.t1, 1] : null; if (!w) cur = borner(t); return tout(); }
   let v = performance.now() - g.tv > 60 ? 0 : Math.max(-2.5, Math.min(2.5, g.v)); const w = $('det').clientWidth; let n = performance.now(); const pas = () => { const m = performance.now(), dt = m - n; n = m; v *= Math.exp(-dt / 260); if (Math.abs(v) < .03 || !s) return; cur = borner(cur - v * dt / w * duree); info(); dessiner(); marque(); tracer(); elan = requestAnimationFrame(pas); }; elan = requestAnimationFrame(pas); };
 { const v = $('vue'), va = e => aller(P[0].t + e.offsetX / v.clientWidth * (P[P.length - 1].t - P[0].t)); v.onpointerdown = e => { cancelAnimationFrame(elan); arret(); try { v.setPointerCapture(e.pointerId); } catch {} v.b = 1; va(e); }; v.onpointermove = e => v.b && va(e); v.onpointerup = v.onpointercancel = () => { v.b = 0; }; }
 addEventListener('resize', () => { if (s) { carte.invalidateSize(); dessiner(); } });
@@ -176,12 +230,13 @@ addEventListener('resize', () => { if (s) { carte.invalidateSize(); dessiner(); 
 const feuille = h => { $('fin').innerHTML = h; $('feuille').classList.add('on'); for (const b of $('fin').querySelectorAll('.fermer')) b.onclick = () => $('feuille').classList.remove('on'); };
 $('feuille').onclick = e => { if (e.target === $('feuille')) $('feuille').classList.remove('on'); };
 $('plus').onclick = () => { const f = lireF(s.id); feuille(`<h2 style="margin-top:0">Cette séance</h2><p class="sub">${esc(s.commentaire || 'Pas de commentaire.')}</p><label class="cpl"><input type="checkbox" id="cpl"${f.complete ? ' checked' : ''}> Toutes les vagues de la séance sont marquées</label>` +
+  (DET.length || R || W ? `<label class="cpl"><input type="checkbox" id="lrg"${large ? ' checked' : ''}> Revoir toutes les détections, même courtes ou laissées de côté</label>` : '') +
   (R ? `<div class="ligne"><span>Les vagues vont vers<small>cap en degrés ; vide = automatique</small></span><input type="number" id="cap" min="0" max="359" value="${f.cap ?? (R.cap == null ? '' : Math.round(R.cap))}"></div><p class="sub">Prototype : ${R.takeoffs} take-offs, ${R.vagues} vagues dont ${R.reconnectees} reconnectées, ${R.courtes} essais de moins de 15 s.</p>` : '') + '<button id="ent" style="width:100%;justify-content:center;margin-top:8px">Voir toute la trace</button><button class="prim fermer" style="width:100%;margin-top:8px">Fermer</button>');
-  $('cpl').onchange = e => { memo(); fiche().complete = e.target.checked; garder(); }; if ($('cap')) $('cap').onchange = e => { memo(); fiche().cap = e.target.value === '' ? null : (+e.target.value % 360 + 360) % 360; garder(); calcul(); tout(); }; $('ent').onclick = () => { $('feuille').classList.remove('on'); carte.fitBounds(P.map(p => [p.lat, p.lon]), { padding: [20, 20] }); }; };
-const AIDE = '<h2 style="margin-top:0">Marquer une vague</h2><ol style="padding-left:20px;margin:0"><li>Fais défiler la courbe de vitesse, ou touche la trace sur la carte, pour amener le trait bleu au début de la vague.</li><li>Touche « Début ici ».</li><li>Fais défiler jusqu\'à la fin, puis touche le type.</li></ol><p><b style="color:#22c55e">Vague de bord</b> : elle va casser sur le rivage.<br><b style="color:#c084fc">Surf downwind</b> : houle ou bosses surfées au large.<br><b style="color:#f0596b">Pas une vague</b> : par exemple un bord au portant sans rien surfer. Ces contre-exemples comptent autant que les vagues.</p><p class="sub">Deux doigts zooment la courbe. Les flèches déplacent d\'une seconde. En surf, le prototype propose des vagues en bleu clair : touche-en une, puis valide ou refuse. Tout est gardé sur le téléphone et la séance reprend où elle en était.</p><button class="prim fermer" style="width:100%">Compris</button>';
+  if ($('lrg')) $('lrg').onchange = e => { large = e.target.checked; calcul(); val = null; if (large) commencer(); tout(); }; $('cpl').onchange = e => { memo(); fiche().complete = e.target.checked; garder(); }; if ($('cap')) $('cap').onchange = e => { memo(); fiche().cap = e.target.value === '' ? null : (+e.target.value % 360 + 360) % 360; garder(); calcul(); tout(); }; $('ent').onclick = () => { $('feuille').classList.remove('on'); carte.fitBounds(P.map(p => [p.lat, p.lon]), { padding: [20, 20] }); }; };
+const AIDE = '<h2 style="margin-top:0">Valider les vagues détectées</h2><p>À l\'ouverture d\'une séance, l\'appli montre une à une les vagues qu\'elle croit voir : réponds avec les boutons de couleur, ou passe avec ›.</p><p><b style="color:#22c55e">Take-off réussi</b> : tu as surfé au moins une vague.<br><b style="color:#fb923c">Essai raté</b> : tu es parti, sans vraie vague.</p><p><b>Reconnexions</b> (surfoil, SUP foil, beachstart) : le retour au large en pompant, puis la vague suivante. Chaque instant proposé se confirme, se décale ou se refuse. Les sports concernés se choisissent dans Plus → Réglages généraux.</p><h2>Marquer une vague à la main</h2><ol style="padding-left:20px;margin:0"><li>Fais défiler la courbe de vitesse, ou touche la trace sur la carte, pour amener le trait bleu au début de la vague.</li><li>Touche « Début ici ».</li><li>Fais défiler jusqu\'à la fin, puis touche le type.</li></ol><p><b style="color:#22c55e">Vague de bord</b> : elle va casser sur le rivage.<br><b style="color:#c084fc">Surf downwind</b> : houle ou bosses surfées au large.<br><b style="color:#f0596b">Pas une vague</b> : par exemple un bord au portant sans rien surfer. Ces contre-exemples comptent autant que les vagues.</p><p class="sub">Deux doigts zooment la courbe. Les flèches déplacent d\'une seconde. Les vagues détectées sont en bleu clair. Tout est gardé sur le téléphone et la séance reprend où elle en était.</p><button class="prim fermer" style="width:100%">Compris</button>';
 $('aide').onclick = () => feuille(AIDE);
 function coder(l) { const B = new Uint8Array(l.length * 7), V = new DataView(B.buffer), g = x => Math.max(-32767, Math.min(32767, x)); let la = Math.round(l[0].lat * 1e6), lo = Math.round(l[0].lon * 1e6), t = l[0].t; const r = { n: l.length, la, lo }; l.forEach((p, i) => { const k = i * 7, dt = Math.min(65535, Math.round((p.t - t) / 100)), a = g(Math.round(p.lat * 1e6) - la), o = g(Math.round(p.lon * 1e6) - lo); V.setUint16(k, dt, true); V.setInt16(k + 2, a, true); V.setInt16(k + 4, o, true); B[k + 6] = Math.min(255, Math.round(p.v * 10)); t += dt * 100; la += a; lo += o; }); let b = ''; for (let i = 0; i < B.length; i += 0x8000) b += String.fromCharCode.apply(null, B.subarray(i, i + 0x8000)); return { ...r, d: btoa(b) }; }
-async function donnees() { const L = []; for (const [id, f] of Object.entries(D.seances)) { if (!f.annotations.length && !f.complete) continue; const x = LISTE.find(q => q.id === id); let trace = null; try { trace = x && coder(await points(x)); } catch {} L.push({ id, debut: f.debut, date: new Date(f.debut).toISOString(), fichier: x ? x.sources.join('+') : null, sport: x ? nom(x) : null, lieu: x && x.lieu, commentaire: x && x.commentaire, cap: f.cap, complete: f.complete, annotations: f.annotations.map(a => ({ ...a, aile: a.aile ? AILES[a.aile] : null })), trace }); } return { format: 'annotations-vagues', version: 1, detecteur: Vagues.VERSION, origine: 'telephone', exporte: new Date().toISOString(), seances: L }; }
+async function donnees() { const L = []; for (const [id, f] of Object.entries(D.seances)) { if (!f.annotations.length && !f.complete) continue; const x = LISTE.find(q => q.id === id); let trace = null; try { trace = x && coder(await points(x)); } catch {} L.push({ id, debut: f.debut, date: new Date(f.debut).toISOString(), fichier: x ? x.sources.join('+') : null, sport: x ? nom(x) : null, lieu: x && x.lieu, commentaire: x && x.commentaire, cap: f.cap, complete: f.complete, annotations: f.annotations.map(a => ({ ...a, aile: a.aile ? AILES[a.aile] : null })), trace }); } return { format: 'annotations-vagues', version: 2, detecteur: Vagues.VERSION, origine: 'telephone', exporte: new Date().toISOString(), seances: L }; }
 async function envoyer() { const b = $('env'); b.disabled = true; b.textContent = 'Préparation…'; const m = Date.now(); try { const x = await donnees(); await S.exporter('annotations_vagues_' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.json', JSON.stringify(x), 'application/json'); D.envoye = m; garder(false); } catch (e) { alert('Envoi impossible : ' + e.message); } liste(); }
 $('fic').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const x = JSON.parse(await f.text()); if (x.format !== 'annotations-vagues') throw 0; let n = 0, ko = 0; for (const q of x.seances) { const y = LISTE.find(l => l.id === q.id) || LISTE.find(l => Math.abs(l.t0 - q.debut) < 5000); if (!y) { ko++; continue; } const c = D.seances[y.id] || (D.seances[y.id] = { debut: q.debut, complete: false, cap: null, annotations: [] }); c.complete = c.complete || !!q.complete; c.cap = c.cap ?? q.cap ?? null; for (const a of q.annotations) if (!c.annotations.some(b => b.t0 < a.t1 && b.t1 > a.t0)) { c.annotations.push({ ...a, aile: Math.max(0, AILES.indexOf(a.aile)) }); n++; } c.annotations.sort((a, b) => a.t0 - b.t0); } garder(); liste(); alert(`${n} annotation(s) reprise(s).` + (ko ? ` ${ko} séance(s) absente(s) de ce téléphone.` : '')); } catch { alert("Ce fichier n'est pas un fichier d'annotations."); } };
 
