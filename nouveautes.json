@@ -2,6 +2,15 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 137,
+      "date": "2026-12-27",
+      "titre": "Foils à compléter et image de séance : corrections",
+      "points": [
+        "Mon matos → Compléter : les foils proposés d'après la vitesse ne sont plus cochés d'avance, car la vitesse se trompe souvent.",
+        "Partager en image : une longue liste de matos n'est plus coupée au bout de deux lignes."
+      ]
+    },
+    {
       "id": 136,
       "date": "2026-12-27",
       "titre": "Séance en image, favoris et recherche, foils à compléter",

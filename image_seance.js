@@ -39,7 +39,7 @@ const ImageSeance = (() => {
     const M = man && !s.manuel ? Manoeuvres.bilan(man, S.seuilMan(s.sport)) : null; for (const [k, l] of [['jibe', 'Jibes réussis'], ['tack', 'Tacks réussis']]) if (M && M[k] && M[k].n) I.push([l, `${M[k].ok} sur ${M[k].n}`]);
     if (!s.manuel && s.v500) I.push(['Max sur 500 m', vU(s.v500)]);
     const cases = I.slice(0, 4), matos = o.matos ? S.matosDe(s).map(x => x.item.nom).join(' · ') : '';
-    g0.font = '32px system-ui'; const com = o.com && s.commentaire ? lignesDe(g0, s.commentaire, 940, 5) : [], mat = matos ? lignesDe(g0, matos, 940, 2) : [];
+    g0.font = '32px system-ui'; const com = o.com && s.commentaire ? lignesDe(g0, s.commentaire, 940, 5) : [], mat = matos ? lignesDe(g0, matos, 940, 4) : [];
     const yC = 230, hC = 560, yT = yC + hC + 140, yI = yT + 145, yM = yI + Math.ceil(cases.length / 2) * 98, H = Math.max(1080, yM + (mat.length ? 44 + mat.length * 42 + 18 : 0) + (com.length ? 44 + com.length * 42 + 18 : 0) + 10);
     cv.width = W; cv.height = H; const g = g0, gr = g.createLinearGradient(0, 0, W * .6, H);
     gr.addColorStop(0, '#0f4744'); gr.addColorStop(.55, '#0a1f27'); gr.addColorStop(1, '#071318'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
