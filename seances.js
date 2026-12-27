@@ -541,7 +541,7 @@ const Seances = (() => {
       trace: R.flatMap(r => r.trace || []), traces: R.map(r => r.trace || []), type: R[0].type, profil: R[0].profil, manuel: R.every(r => r.manuel),
       sport: e.sport !== undefined ? e.sport : sportDe(membres[0]) || sportDuNom(R[0].sportNom), sportNom: R[0].sportAuto ? '' : R[0].sportNom || '', commentaire: e.commentaire || R.map(r => r.description).filter(Boolean).join(' / '), lieu: e.lieu || R[0].lieu || '',
       // nom saisi : seulement s'il diffère du port proposé avant le 16/12/2026 (la fiche Modifier enregistrait le nom affiché)
-      lieuSaisi: e.lieu && e.lieu !== R[0].lieu ? e.lieu : null, lieuAuto: R[0].lieu || '', matos: e.matos || null };
+      lieuSaisi: e.lieu && e.lieu !== R[0].lieu ? e.lieu : null, lieuAuto: R[0].lieu || '', matos: e.matos || null, matosProp: e.matosProp || null, favori: !!e.favori };
     if (f) {
       for (const k of ['t0', 't1', 'duree', 'dist', 'vInst', 'v2s', 'v100', 'v250', 'v500', 'v1852', 'nSauts', 'hMax', 'trace', 'hist', 'histD']) s[k] = f[k];
       s.tTerre = f.tTerre || 0;

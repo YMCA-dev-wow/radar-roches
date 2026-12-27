@@ -381,7 +381,7 @@ const Annee = (() => {
     g.fillStyle = '#7fb8b2'; g.font = '32px system-ui'; g.fillText('Radar roches', 70, 185);
     // QR code du site (présentation et téléchargement de l'appli), en haut à droite
     const qr = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'qr_site.png'; });
-    if (qr) { g.save(); g.imageSmoothingEnabled = false; g.beginPath(); g.roundRect(862, 46, 148, 148, 12); g.clip(); g.drawImage(qr, 862, 46, 148, 148); /* 37 modules × 4 px */ g.restore(); }
+    if (qr) { g.save(); g.imageSmoothingQuality = 'high'; g.beginPath(); g.roundRect(846, 40, 164, 164, 12); g.clip(); g.drawImage(qr, 846, 40, 164, 164); /* 41 modules × 4 px */ g.restore(); }
     // traces du spot favori
     const tmp = document.createElement('canvas'); await dessinerCarte(tmp, C.groupes[0] || { ss: C.ss }, { W: 940, H: 420, traces: 'rgba(94,230,214,.35)' });
     g.save(); g.beginPath(); g.roundRect(70, 230, 940, 420, 30); g.clip(); g.drawImage(tmp, 70, 230); g.restore();

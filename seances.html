@@ -36,6 +36,7 @@
   .barreSel button { flex: 1; justify-content: center; }
   .barreSel button { font-size: 13px; padding: 10px 4px; white-space: nowrap; } #bComp { flex: 1.25; }
   .filtreListe { margin-bottom: 8px; }
+  .cherche { margin: 0 0 8px; } .cherche input { width: 100%; } .carteS mark { background: #5ee6d640; color: inherit; border-radius: 3px; } .etoile { color: #ffd60a; margin-left: 5px; }
   .ligneTri { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: flex-start; }
   .ligneTri details.filtres { margin: 0; flex: 1 1 auto; } .ligneTri details[open] { flex-basis: 100%; }
   .btnTri { flex: 1 1 auto; background: var(--p1); padding: 8px 11px; font-size: 13px; min-height: 38px; } .btnTri.f { flex: none; } .btnTri.on { border-color: var(--ac); color: var(--ac); }
@@ -148,7 +149,8 @@
     <div id="garminZ"></div>
     <!-- pas de « accept » : Android ne connaît pas .fit et grisait ces fichiers dès qu'un type connu (.zip) était demandé ; tri fait par S.importer -->
     <input type="file" id="fichier" multiple hidden>
-    <div class="ligneTri"><button class="btnTri f" id="lFiltres">Filtres</button><button class="btnTri" data-tri></button></div>
+    <div class="cherche"><input type="search" id="lTxt" placeholder="Chercher : commentaire, spot, matos" enterkeyhint="search"></div>
+    <div class="ligneTri"><button class="btnTri f" id="lFav">★ Favoris</button><button class="btnTri f" id="lFiltres">Filtres</button><button class="btnTri" data-tri></button></div>
     <div class="filtreListe" id="filtreListe" hidden></div>
     <div class="filtreListe" id="fmListe" hidden></div>
     <div id="liste"></div>
@@ -180,6 +182,8 @@
   <section id="vRecap" hidden>
     <div id="anBan"></div>
     <div class="ligneTri"><details class="filtres" id="rFiltres"><summary id="rResume">Filtres</summary>
+      <div class="cherche"><input type="search" id="rTxt" placeholder="Chercher : commentaire, spot, matos" enterkeyhint="search"></div>
+      <label class="sansM"><input type="checkbox" id="rFav"> ★ Favoris seulement</label>
       <div class="chipsSport" id="rSports"></div>
       <div class="grilleF">
         <span>Dates</span><input type="date" id="rDu"><input type="date" id="rAu">
@@ -211,7 +215,7 @@
 </div>
 <div class="voileJ" id="voileJ" hidden></div>
 <div class="voletJ" id="voletJ" hidden><div class="poigneeJ"></div><div class="groupe" id="voletT"></div><div id="voletL"></div></div>
-<div class="barreSel" id="barreSel" hidden><button id="bComp" class="prim">Comparer</button><button id="bRegr">Regrouper</button><button id="bSupp" class="danger">Supprimer</button><button id="bAnnul">Annuler</button></div>
+<div class="barreSel" id="barreSel" hidden><button id="bComp" class="prim">Comparer</button><button id="bFavS">★</button><button id="bRegr">Regrouper</button><button id="bSupp" class="danger">Supprimer</button><button id="bAnnul">Annuler</button></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="traces.js"></script>
@@ -269,6 +273,13 @@ function vignette(s, taille = 76) {
   const d = (s.traces || [pts]).map(tr => tr.map((p, i) => (i ? 'L' : 'M') + X(p) + ' ' + Y(p)).join('')).join('');
   return `<svg class="vign" data-vign="${String(s.id).replace(/"/g, '&quot;')}" data-t="${taille}" style="width:${taille}px;height:${taille}px" viewBox="0 0 76 76">${dc ? `<path d="${dc}" fill="none" stroke="#7fa6b0" stroke-width="1" stroke-linejoin="round"/>` : ''}<path d="${d}" fill="none" stroke="var(--ac)" stroke-width="2" stroke-linejoin="round"/></svg>`;
 }
+// mot cherché : extrait autour de la première trouvaille, mots surlignés
+function surligner(el, txt) {
+  const M = motsTxt(), car = [...txt], pl = car.map(x => sansAcc(x)), pos = []; let t = ''; pl.forEach((x, i) => { for (let k = 0; k < x.length; k++) pos.push(i); t += x; });
+  const Z = []; for (const m of M) { let i = -1; while ((i = t.indexOf(m, i + 1)) >= 0) Z.push([pos[i], pos[i + m.length - 1] + 1]); } if (!Z.length) return; Z.sort((a, b) => a[0] - b[0]);
+  const d = Z[0][0] > 45 ? Z[0][0] - 25 : 0; el.textContent = d ? '…' : ''; let k = d;
+  for (const [a, b] of Z) { if (a < k) continue; const m = document.createElement('mark'); m.textContent = car.slice(a, b).join(''); el.append(car.slice(k, a).join(''), m); k = b; } el.append(car.slice(k).join(''));
+}
 function carteSeance(s, petite = false, rang = 0) {
   const el = document.createElement('div'); el.className = 'carteS';
   const d = new Date(s.t0), v = S.vit(s.manuel ? (s.duree > 0 ? s.dist / (s.duree / 1000) : 0) : s.v2s), di = S.dist(s.dist);
@@ -282,6 +293,8 @@ function carteSeance(s, petite = false, rang = 0) {
     `<div class="info"><div class="t"><span class="nomS"></span><small>${quand}</small></div><div class="c"></div>
      <div class="chiffres"><span><b>${S.duree(s.duree)}</b><small>durée</small></span><span><b>${di.n}</b><small>${di.u}</small></span><span><b>${s.manuel && !s.dist ? '–' : v.n}</b><small>${v.u} ${s.manuel ? 'moy.' : 'max'}</small></span>${s.manuel ? '<span class="tagM">manuelle</span>' : ''}${s.nSauts ? `<span><b>${s.nSauts}</b><small>saut${s.nSauts > 1 ? 's' : ''}</small></span>` : ''}</div></div>`;
   el.querySelector('.nomS').textContent = S.titre(s); el.querySelector('.c').textContent = rang ? [d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }), s.lieu, tri.k !== 'duree' && S.duree(s.duree)].filter(Boolean).join(' · ') : c || ' ';
+  if (s.favori) { const e = document.createElement('span'); e.className = 'etoile'; e.textContent = '★'; el.querySelector('.nomS').append(e); }
+  if (!rang && !petite && motsTxt().length) surligner(el.querySelector('.c'), c);
   el.dataset.id = s.id; if (!rang) ventCarte(el, s);
   // appui long (0,5 s) : passe en sélection avec cette séance ; ensuite, un appui coche ou décoche
   let minuteur = null, long = false, x0 = 0, y0 = 0;
@@ -375,7 +388,7 @@ function rendreListe() {
   const l = $('liste'); l.innerHTML = '';
   let ss = filtrees();   // tous les filtres du récap
   if (filtreListe) ss = ss.filter(filtreListe.f);
-  puceFiltres('fmListe', rendreListe); $('lFiltres').classList.toggle('on', !!libFiltres());
+  majTxt(); puceFiltres('fmListe', rendreListe); $('lFiltres').classList.toggle('on', !!libFiltres(true));
   $('filtreListe').hidden = !filtreListe;
   if (filtreListe) { $('filtreListe').innerHTML = '<span class="chip"></span>'; const c = $('filtreListe').firstChild; c.textContent = 'Filtre : ' + filtreListe.lib + '  ✕'; c.style.cursor = 'pointer'; c.onclick = () => { filtreListe = null; rendreListe(); }; }
   if (!ss.length && toutes.length) l.innerHTML = '<div class="sub" style="padding:8px 2px">Aucune séance avec ces filtres.</div>';
@@ -450,11 +463,13 @@ function majBarreSel() {
   $('barreSel').hidden = !selMode;
   $('bComp').disabled = choisies.size < 2; $('bComp').textContent = 'Comparer' + (choisies.size > 1 ? ` (${choisies.size})` : '');
   $('bRegr').disabled = choisies.size < 2; $('bRegr').textContent = 'Regrouper';
+  { const l = toutes.filter(s => choisies.has(s.id)), t = l.length && l.every(s => s.favori); $('bFavS').disabled = !l.length; $('bFavS').textContent = t ? '☆' : '★'; $('bFavS').title = t ? 'Retirer des favoris' : 'Mettre en favori'; }
   $('bSupp').disabled = !choisies.size; $('bSupp').textContent = 'Supprimer';
 }
 function modeSel(on, premier) { selMode = on; choisies.clear(); if (on && premier) choisies.add(premier); $('bSel').classList.toggle('on', on); if (on && vue !== 'liste') changerVue('liste'); rendreListe(); majBarreSel(); }
 $('bSel').onclick = () => modeSel(!selMode);
 $('bAnnul').onclick = () => modeSel(false);
+$('bFavS').onclick = () => { const l = toutes.filter(s => choisies.has(s.id)), v = !l.every(s => s.favori); for (const s of l) { s.favori = v; S.modifier(s.id, { favori: v }); } modeSel(false); };
 $('bComp').onclick = () => {
   const l = [...choisies]; try { sessionStorage.setItem('seances.sel', JSON.stringify(l)); } catch {}
   location.href = 'comparer.html?' + l.map(id => 'id=' + encodeURIComponent(id)).join('&');
@@ -662,7 +677,7 @@ $('cDu').onchange = $('cAu').onchange = rendreCarte;
 $('cFonds').onclick = () => { $('fondsPan').hidden = !$('fondsPan').hidden; };
 
 // ---------- récapitulatif ----------
-const RF_DEF = { sports: [], du: '', au: '', dmin: '', dmax: '', tmin: '', tmax: '', groupe: 'mois', matos: {}, sansMatos: false, incomplet: false, wos: '', mvmin: '', mvmax: '', homin: '', homax: '', pemin: '', pemax: '' };
+const RF_DEF = { sports: [], du: '', au: '', dmin: '', dmax: '', tmin: '', tmax: '', groupe: 'mois', txt: '', fav: false, matos: {}, sansMatos: false, incomplet: false, wos: '', mvmin: '', mvmax: '', homin: '', homax: '', pemin: '', pemax: '' };
 // état de la mer : [clés du filtre, critère, nom, unité] ; une séance sans prévision ne passe pas le filtre
 const MER = [['mvmin', 'mvmax', 'mervent', 'mer du vent', 'm'], ['homin', 'homax', 'houle', 'houle', 'm'], ['pemin', 'pemax', 'houlep', 'période de houle', 's']];
 const CHAMPS = [['du', 'rDu'], ['au', 'rAu'], ['dmin', 'rDmin'], ['dmax', 'rDmax'], ['tmin', 'rTmin'], ['tmax', 'rTmax'], ['mvmin', 'rMmin'], ['mvmax', 'rMmax'], ['homin', 'rHmin'], ['homax', 'rHmax'], ['pemin', 'rPmin'], ['pemax', 'rPmax']];
@@ -697,8 +712,9 @@ function libMatos() {
 }
 const filtreMatosActif = () => rf.sansMatos || rf.incomplet || Object.keys(matosActif()).length > 0;
 // tous les filtres du récap, en texte (puce de la liste)
-function libFiltres() {
+function libFiltres(liste) {   // liste : sans le texte ni les favoris, déjà visibles au-dessus
   const l = [], dfr = d => d.split('-').reverse().join('/'), uD = S.unites().d === 'mi' ? 'mi' : 'km';
+  if (!liste && rf.fav) l.push('★ favoris'); if (!liste && motsTxt().length) l.push('« ' + rf.txt.trim() + ' »');
   if (rf.sports.length) l.push(rf.sports.map(id => (S.sport(id) || { nom: '?' }).nom).join(', '));
   if (rf.du || rf.au) l.push(rf.du && rf.au ? dfr(rf.du) + ' → ' + dfr(rf.au) : rf.du ? 'depuis le ' + dfr(rf.du) : "jusqu'au " + dfr(rf.au));
   if (rf.dmin !== '' || rf.dmax !== '') l.push((rf.dmin !== '' ? rf.dmin : '0') + '–' + (rf.dmax !== '' ? rf.dmax : '∞') + ' ' + uD);
@@ -709,7 +725,7 @@ function libFiltres() {
   return l.join(' · ');
 }
 function puceFiltres(id, apres) {
-  const txt = libFiltres(), el = $(id); el.hidden = !txt; if (!txt) return;
+  const txt = libFiltres(id === 'fmListe'), el = $(id); el.hidden = !txt; if (!txt) return;
   el.innerHTML = '<span class="chip"></span>'; const c = el.firstChild;
   c.innerHTML = '<span></span><b style="margin-left:6px">✕</b>'; c.firstChild.textContent = 'Filtres : ' + txt;
   c.firstChild.onclick = () => { changerVue('recap'); $('rFiltres').open = true; };
@@ -723,10 +739,20 @@ function puceMatos(id, apres) {
   c.firstChild.onclick = () => { changerVue('recap'); $('rFiltres').open = true; };
   c.lastChild.onclick = () => { rf.matos = {}; rf.sansMatos = false; rf.incomplet = false; S.setPref('recap', rf); apres(); };
 }
+// texte cherché dans le commentaire, le spot, le matos et le sport : tous les mots, sans accents ni majuscules
+const sansAcc = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const motsTxt = () => sansAcc(rf.txt).split(/\s+/).filter(Boolean);
+const okTxt = (s, M) => { if (!M.length) return true; const t = sansAcc([s.commentaire, s.lieu, S.titre(s), ...S.matosDe(s).map(x => x.item.nom)].join(' ')); return M.every(m => t.includes(m)); };
+let minTxt = 0;
+for (const id of ['lTxt', 'rTxt']) $(id).oninput = () => { clearTimeout(minTxt); minTxt = setTimeout(() => { rf.txt = $(id).value; S.setPref('recap', rf); if (id === 'lTxt') rendreListe(); else rendreRecap(); }, 250); };
+$('lFav').onclick = () => { rf.fav = !rf.fav; S.setPref('recap', rf); rendreListe(); };
+$('rFav').onchange = () => { rf.fav = $('rFav').checked; rendreRecap(); };
+const majTxt = () => { for (const id of ['lTxt', 'rTxt']) if (document.activeElement !== $(id)) $(id).value = rf.txt || ''; $('lFav').classList.toggle('on', !!rf.fav); $('rFav').checked = !!rf.fav; };
 function filtrees() {
+  const MT = motsTxt();
   const kD = S.unites().d === 'mi' ? 1852 : 1000;
   const m = matosActif();
-  return toutes.filter(s => okMatos(s, m) && okMer(s) && (!WOS[rf.wos] || WOS[rf.wos](s)) && (!rf.sports.length || rf.sports.includes(s.sport)) && (!rf.du || s.t0 >= +new Date(rf.du)) && (!rf.au || s.t0 < +new Date(rf.au) + 864e5)
+  return toutes.filter(s => (!rf.fav || s.favori) && okTxt(s, MT) && okMatos(s, m) && okMer(s) && (!WOS[rf.wos] || WOS[rf.wos](s)) && (!rf.sports.length || rf.sports.includes(s.sport)) && (!rf.du || s.t0 >= +new Date(rf.du)) && (!rf.au || s.t0 < +new Date(rf.au) + 864e5)
     && (rf.dmin === '' || s.dist >= rf.dmin * kD) && (rf.dmax === '' || s.dist <= rf.dmax * kD) && (rf.tmin === '' || s.duree >= rf.tmin * 60000) && (rf.tmax === '' || s.duree <= rf.tmax * 60000));
 }
 function cleGroupe(s, g) {
@@ -785,7 +811,7 @@ function rendreRecap() {
     $('rMatos').append(lab, sel);
   }
   $('rSansM').checked = !!rf.sansMatos; $('rIncomp').checked = !!rf.incomplet; $('rWos').value = rf.wos || '';
-  const nf = CHAMPS.map(c => c[0]).filter(k => rf[k] !== '').length + (rf.sports.length ? 1 : 0) + Object.keys(mA).length + (rf.sansMatos ? 1 : 0) + (rf.incomplet ? 1 : 0) + (rf.wos ? 1 : 0);
+  const nf = CHAMPS.map(c => c[0]).filter(k => rf[k] !== '').length + (rf.sports.length ? 1 : 0) + Object.keys(mA).length + (rf.sansMatos ? 1 : 0) + (rf.incomplet ? 1 : 0) + (rf.wos ? 1 : 0) + (rf.fav ? 1 : 0) + (motsTxt().length ? 1 : 0); majTxt();
   $('rResume').textContent = 'Filtres' + (nf ? ` (${nf})` : '');
   document.querySelectorAll('#rGroupe button').forEach(b => b.classList.toggle('on', b.dataset.v === rf.groupe));
   majBoutonsTri(); classement();

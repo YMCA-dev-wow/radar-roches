@@ -66,6 +66,7 @@
 <div id="tete">
   <a class="ico" href="seances.html" id="retour" title="Séances">‹</a>
   <div class="t"><b id="titre">Séance</b><small id="sousTitre"></small></div>
+  <button class="ico" id="bFav" title="Favori" aria-label="Favori" hidden></button>
   <button class="ico" id="bMenu" title="Menu">⋮</button>
 </div>
 <div id="page"><div id="charge">Lecture de la séance…</div></div>
@@ -79,6 +80,7 @@
 <script src="meteo_seances.js"></script>
 <script src="regles_matos.js"></script>
 <script src="modif_seance.js"></script>
+<script src="image_seance.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), S = Seances;
@@ -154,9 +156,10 @@ function blocMan(B) {
 
 // ---------- affichage ----------
 function rendre() {
+  $('bFav').hidden = false; $('bFav').textContent = s.favori ? '★' : '☆'; $('bFav').style.color = s.favori ? '#ffd60a' : ''; $('bFav').title = s.favori ? 'Retirer des favoris' : 'Mettre en favori'; $('bFav').onclick = () => { s.favori = !s.favori; S.modifier(s.id, { favori: s.favori }); rendre(); };
   const d = new Date(s.t0), sp = S.sport(s.sport), hm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   document.title = S.titre(s);
-  $('titre').textContent = S.titre(s) + ' · ' + d.toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+  $('titre').textContent = S.titre(s) + ' · ' + d.toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' });
   $('sousTitre').textContent = [hm(s.t0) + ' – ' + hm(s.t1), s.lieu].filter(Boolean).join(' · ');
   const manu = s.manuel, W = Vent.courant(s.id), vr = W ? Vent.resume(W, s.t0, s.t1) : null;
   const ventM = vr ? vr.v : meteo && meteo.vent, rafM = vr && vr.raf ? vr.raf : meteo && meteo.raf;
@@ -295,6 +298,7 @@ $('bMenu').onclick = () => {
     if (n || rogne || c.v2s != null) L.push(['↺', 'Rétablir l\'original', 'annuler : ' + [rogne && 'rognage', n && n + ' passage' + (n > 1 ? 's' : '') + ' retiré' + (n > 1 ? 's' : ''), c.v2s != null && 'vitesse max saisie'].filter(Boolean).join(', '),
       async () => { if (confirm('Annuler les corrections de cette séance ?')) { await S.setCorr(s, {}); location.reload(); } }]);
   }
+  L.push('Partager', ['🖼', 'Partager en image', 'trace, chiffres et matos, en JPEG', () => { const W = Vent.courant(s.id), v = W ? Vent.resume(W, s.t0, s.t1) : null; ImageSeance.ouvrir({ s, pts, ch, vent: v, cote: COTE, man }); }]);
   if (!s.manuel) L.push('Comparer', ['👥', duos.length ? 'Comparer avec un collègue' : 'Ajouter la trace d’un collègue', 'fichier FIT ou GPX de la même sortie', () => { location.href = 'duo.html?id=' + encodeURIComponent(s.id); }]);
   L.push('Affichage', ['⇅', 'Personnaliser ce résumé', 'blocs affichés et leur ordre', () => { location.href = 'resume_perso.html'; }], s.manuel ? 'Séance' : 'Fichiers');
   if (!s.manuel) L.push(['⇩', 'Exporter…', 'trace GPX, fichier d’origine, logs', exporterS]);

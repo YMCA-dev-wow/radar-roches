@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 136,
+      "date": "2026-12-27",
+      "titre": "Séance en image, favoris et recherche, foils à compléter",
+      "points": [
+        "Séance → ⋮ → Partager en image : trace, chiffres et matos en JPEG, avec le QR code du site. Étoile pour les favoris, et recherche dans les commentaires, les spots et le matos.",
+        "Mon matos : des exemples d'organisation pour démarrer (wing et parawing, dériveur), et des foils proposés pour les séances qui n'en ont pas, d'après le commentaire, les dates d'achat ou la vitesse. Rien n'est enregistré sans accord.",
+        "Détail d'une séance : mêmes couleurs de vitesse que le résumé, alertes sur la trace seulement en vue Profondeur, légende réductible à son échelle."
+      ]
+    },
+    {
       "id": 135,
       "date": "2026-12-26",
       "titre": "Valider les vagues détectées, boussole de houle",
@@ -150,7 +160,10 @@
       "id": 120,
       "date": "2026-12-22",
       "titre": "Version 0.9 : les nouveautés de fin décembre",
-      "couvre": [114, 119],
+      "couvre": [
+        114,
+        119
+      ],
       "points": [
         "Jibes et tacks pour les sports à vent : nombre, réussite et vitesse gardée, avec la trajectoire de chacun. La page « Vent et manœuvres » y ajoute la meilleure VMG, les caps et les allures.",
         "Séances : résumé personnalisable (blocs et ordre au choix), carte en grand dans le détail en glissant le bandeau vers le bas, et une explication en touchant un chiffre.",
@@ -223,7 +236,10 @@
       "id": 113,
       "date": "2026-12-20",
       "titre": "Les nouveautés de mi-décembre",
-      "couvre": [104, 112],
+      "couvre": [
+        104,
+        112
+      ],
       "montre": true,
       "points": [
         "Résumé de séance : carte de la trace colorée selon la vitesse, chiffres clés (dont la part du temps en déplacement), commentaire, matos, vitesses, sauts et conditions sur un seul écran.",
@@ -671,7 +687,9 @@
       "id": 66,
       "date": "2026-11-28",
       "titre": "Repérage : boutons",
-      "points": ["Carte, onglets et choix de la hauteur d'eau : textes centrés dans les boutons."]
+      "points": [
+        "Carte, onglets et choix de la hauteur d'eau : textes centrés dans les boutons."
+      ]
     },
     {
       "id": 65,

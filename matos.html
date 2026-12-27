@@ -79,6 +79,9 @@
   .dep { background: #5b6cff; } .ent { background: var(--ok); }
   .legM { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--mu); align-items: center; }
   .legM i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .guideM .op { display: block; width: 100%; text-align: left; border: 1px solid var(--ln); border-radius: 13px; background: var(--p1); padding: 11px 12px; margin-top: 9px; color: var(--tx); font: inherit; } .guideM .op b, .guideM .op small { display: block; } .guideM .op small, .guideM p { color: var(--mu); font-size: 13px; }
+  .guideM p { margin: 5px 0; } .guideM p b { color: var(--tx); } .exM { padding: 7px 2px; border-top: 1px solid var(--ln); color: #6b9a95; font-style: italic; font-size: 14px; cursor: pointer; }
+  .spM { font-size: 11px; border-radius: 10px; padding: 2px 8px; color: #04120c; font-weight: 600; margin-left: 4px; }
   .dortM { font-style: normal; font-size: 11px; color: var(--warn); background: rgba(255, 159, 10, .15); border-radius: 6px; padding: 0 6px; }
 </style>
 </head>
@@ -92,6 +95,7 @@
 <script src="meteo_seances.js"></script>
 <script src="matos_stats.js"></script>
 <script src="regles_matos.js"></script>
+<script src="completer_matos.js"></script>
 <script>
 // Retour : page précédente si on vient de l'appli (Plus, rejeu), sinon Plus
 document.getElementById('retour').onclick = e => { if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) { e.preventDefault(); history.back(); } };
@@ -101,8 +105,8 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
   const S = Seances, f = document.getElementById('page');
   f.innerHTML = '<div class="vuesM"><button data-v="matos">Matos</button><button data-v="regles">Règles</button><button data-v="stats">Stats</button></div>' +
     '<div id="mMatos"><div class="sub">Crée tes catégories (ailes, planches, foils, combinaisons…) et rattache-les à un ou plusieurs sports, puis ajoute tes entrées. ' +
-    'Sur une séance, le matos se choisit dans son résumé (Matos ✎).</div><div id="mVerif"></div><div class="chipsM" id="mSp"></div><div id="mCats"></div>' +
-    '<button class="btn" id="mNouvCat" style="width:100%;margin-top:10px">＋ Nouvelle catégorie</button></div><div id="mStats"></div>' +
+    'Sur une séance, le matos se choisit dans son résumé (Matos ✎).</div><div id="mVerif"></div><div id="mFoils"></div><div class="chipsM" id="mSp"></div><div id="mCats"></div>' +
+    '<button class="btn" id="mNouvCat" style="width:100%;margin-top:10px">＋ Nouvelle catégorie</button><button class="btn" id="mGuide" style="width:100%;margin-top:8px;color:var(--ac)">Comment ranger mon matos ?</button></div><div id="mStats"></div>' +
     '<div id="mRegles"><div class="sub">Une règle pose une liste de matos sur les séances d’un ou plusieurs sports, selon le vent et le matos déjà renseigné. ' +
     'Elle ne s’applique jamais seule : « Appliquer… » montre d’abord les séances concernées. Chaque entrée n’est posée que là où elle était possédée (dates d’achat et de vente).</div>' +
     '<div id="rListe"></div><button class="btn" id="rNouv" style="width:100%;margin-top:10px">＋ Nouvelle règle</button></div>';
@@ -121,8 +125,96 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
     if (filtre === '*' || (c.sports || []).length > 1) el.title = (c.sports || []).map(nomSport).join(', ');
     return el;
   };
+  // ---------- guide : première ouverture, exemples d'organisation ----------
+  // texte grisé d'une entrée à saisir, d'après le nom de la catégorie
+  const indices = c => c.ex || ([[/para/i, ['Parawing 4 m']], [/wing|aile/i, ['Wing 5 m']], [/foil/i, ['Foil 800', 'Foil 1200']], [/m[âa]t/i, ['Mât 75 cm']], [/fus/i, ['Fuselage court']], [/stab/i, ['Stab 200']], [/planche|board|surf/i, ['Planche 90 L']], [/bateau/i, ['470', '5o5']], [/foc|voile|spi/i, ['Voile entraînement', 'Voile régate']], [/[ée]quipier/i, ['Prénom']], [/combi/i, ['Combinaison 4/3']]].find(x => x[0].test(c.nom)) || [0, ['marque, modèle, taille']])[1];
+  const EXEMPLES = [
+    { nom: 'Wing et parawing', sous: 'une aile par sport, foils et planches partagés', note: 'Foils et planches servent aux deux sports : leurs séances s’additionnent.', sports: ['Wingfoil', 'Parawing'],
+      cats: [['Wings', [0], ['Wing 5 m']], ['Parawings', [1], ['Parawing 4 m']], ['Foils', [0, 1], ['Foil 800', 'Foil 1200']], ['Planches', [0, 1], ['Planche 90 L']]] },
+    { nom: 'Dériveur, un seul sport', sous: 'bateaux, focs, équipiers', note: 'Le bateau est un matos comme un autre : le 470 et le 5o5 se comparent dans les stats et les polaires. À choisir si tu regardes ta voile dans son ensemble.', sports: ['Dériveur'],
+      cats: [['Bateaux', [0], ['470', '5o5']], ['Focs', [0], ['Foc entraînement', 'Foc régate']], ['Équipiers', [0], ['Prénom']]] },
+    { nom: 'Dériveur, un sport par bateau', sous: '470 et 5o5, chacun avec ses voiles', note: 'Sur une séance de 470, seules les voiles du 470 sont proposées, et chaque bateau a son seuil de virement. À choisir si rien ne passe d’un bateau à l’autre.', sports: ['470', '5o5'],
+      cats: [['Focs 470', [0], ['Foc entraînement', 'Foc régate']], ['Focs 5o5', [1], ['Foc régate']], ['Équipiers', [0, 1], ['Prénom']]] }];
+  const sportEx = n => S.sports().find(x => x.nom.toLowerCase() === n.toLowerCase()) || (n === 'Wingfoil' ? S.sport('wing') : n === 'Parawing' ? S.sport('parawing') || S.sports().find(x => /para/i.test(x.nom)) : null);
+  const coulEx = (n, k) => (sportEx(n) || { c: S.PALETTE[(S.sports().length + k) % S.PALETTE.length] }).c;
+  const TEXTE_GUIDE = '<h2 style="margin:6px 0">Range ton matos en 3 niveaux</h2><p><b>Sport</b> : ce que tu pratiques.</p><p><b>Catégorie</b> : un type de matos (foils, voiles…), relié à un ou plusieurs sports.</p><p><b>Matos</b> : chaque pièce que tu possèdes.</p>';
+  const listeEx = () => EXEMPLES.map((e, k) => `<button class="op" data-e="${k}"><b>${e.nom}</b><small>${e.sous}</small></button>`).join('');
+  function brancherEx(box, apres) { box.querySelectorAll('[data-e]').forEach(b => b.onclick = () => ficheEx(EXEMPLES[+b.dataset.e], apres)); }
+  function ficheGuide() {
+    const g = document.createElement('div'); g.className = 'feuille on'; g.style.zIndex = 60; const fin = () => g.remove();
+    g.innerHTML = `<div class="in guideM">${TEXTE_GUIDE}<p style="margin-top:14px">Des exemples :</p>${listeEx()}<button class="btn prim" id="gF" style="width:100%;margin-top:14px">Fermer</button></div>`;
+    brancherEx(g, fin); g.querySelector('#gF').onclick = fin; g.onclick = e => { if (e.target === g) fin(); }; document.body.append(g);
+  }
+  // un exemple : ses catégories ; « Utiliser » les crée vides (et les sports qui manquent), sans toucher à celles qui existent
+  function ficheEx(e, apres) {
+    const g = document.createElement('div'); g.className = 'feuille on'; g.style.zIndex = 61; const neufs = e.sports.filter(n => !sportEx(n)), fin = () => g.remove();
+    const cats = e.cats.filter(([n]) => !S.quiver().categories.some(c => c.nom.toLowerCase() === n.toLowerCase()));
+    g.innerHTML = `<div class="in guideM"><h2 style="margin-top:0">${e.nom}</h2><p>${e.note}</p>` + e.cats.map(([n, sp, ex]) => `<div class="catM"><div class="catT"><b>${n}</b>${sp.map(k => `<span class="spM" style="background:${coulEx(e.sports[k], k)}">${e.sports[k]}</span>`).join('')}</div>${ex.map(x => `<div class="exM">ex. ${x}</div>`).join('')}</div>`).join('') +
+      `<p style="margin-top:10px">${cats.length ? 'Les catégories sont créées vides, à toi d’y ajouter ton matos.' : 'Tu as déjà ces catégories.'}${cats.length && neufs.length ? ` Sport${neufs.length > 1 ? 's' : ''} ajouté${neufs.length > 1 ? 's' : ''} : ${neufs.join(', ')}.` : ''}</p><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="eA" style="flex:1">Retour</button>${cats.length ? '<button class="btn prim" id="eO" style="flex:2">Utiliser cette organisation</button>' : ''}</div></div>`;
+    g.querySelector('#eA').onclick = fin; g.onclick = x => { if (x.target === g) fin(); };
+    if (cats.length) g.querySelector('#eO').onclick = () => {
+      const l = S.sports(); neufs.forEach((n, k) => l.push({ id: 's' + S.nid(), nom: n, c: S.PALETTE[(l.length + k) % S.PALETTE.length], vent: true, seuilMan: 1.5, reco: false })); if (neufs.length) S.setSports(l);
+      const ids = e.sports.map(n => sportEx(n).id); filtre = '*'; S.setPref('matos.sport', '*');
+      modif(q => { for (const [n, sp, ex] of cats) q.push({ id: S.nid(), nom: n, sports: sp.map(k => ids[k]), items: [], ex }); }); fin(); if (apres) apres(); scrollTo(0, 0);
+    };
+    document.body.append(g);
+  }
+  function ficheAjout(c) {
+    const g = document.createElement('div'); g.className = 'feuille on'; g.style.zIndex = 60; const fin = () => g.remove();
+    g.innerHTML = '<div class="in"><h2 style="margin-top:0"></h2><form><input id="aNom" style="width:100%"><div class="sub" style="margin-top:6px">Dates, prix et réparations se remplissent ensuite, en touchant l’entrée.</div><div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="btn" id="aA" style="flex:1">Annuler</button><button class="btn prim" style="flex:1">Ajouter</button></div></form></div>';
+    g.querySelector('h2').textContent = 'Ajouter dans « ' + c.nom + ' »'; const n = g.querySelector('#aNom'); n.placeholder = 'ex. ' + indices(c).join(', ou ');
+    g.querySelector('#aA').onclick = fin; g.onclick = e => { if (e.target === g) fin(); };
+    g.querySelector('form').onsubmit = e => { e.preventDefault(); const v = n.value.trim(); if (!v) return n.focus(); modif(l => { l.find(x => x.id === c.id).items.push({ id: S.nid(), nom: v, archive: false }); }); fin(); };
+    document.body.append(g); n.focus();
+  }
+
+  // ---------- foils à compléter (completer_matos.js) ----------
+  const O_COMP = { nomSport: id => (S.sport(id) || {}).nom || '', aVent: S.aVent, pourSport: S.pourSport };
+  const propFoils = () => S.quiver().categories.filter(c => CompleterMatos.estFoils(c) && c.items.length).map(c => ({ c, ...CompleterMatos.proposer(toutes, c, O_COMP) })).filter(x => x.L.length);
+  function rendreFoils() {
+    const box = f.querySelector('#mFoils'); box.innerHTML = ''; if (!charge) return;
+    for (const x of propFoils()) {
+      const n = x.L.filter(y => y.choix).length, b = document.createElement('div'); b.className = 'verifM'; b.style.cssText = 'background:var(--p1);border-color:var(--ln2);color:var(--tx)';
+      b.innerHTML = `<span><b style="color:var(--ac)">${x.L.length}</b> séance${x.L.length > 1 ? 's' : ''} sans ${esc(x.c.nom.toLowerCase())}${n ? `, ${n} proposition${n > 1 ? 's' : ''}` : ''}</span><span style="flex:none;color:var(--ac)">Compléter ›</span>`;
+      b.onclick = () => ficheFoils(x.c.id); box.append(b);
+    }
+  }
+  function ficheFoils(cid) {
+    const g = document.createElement('div'); g.className = 'feuille on'; g.style.zIndex = 60; let lot = null; const fin = () => { g.remove(); rendre(); };
+    const VIA = [['commentaire', 'Cité dans le commentaire'], ['dates', 'D’après les dates d’achat'], ['vitesse', 'D’après la vitesse (wing)']];
+    const dessiner = () => {
+      const c = S.quiver().categories.find(x => x.id === cid), { L, sansDate } = CompleterMatos.proposer(toutes, c, O_COMP), nom = id => c.items.find(i => i.id === id).nom, ok = new Set(L.filter(x => x.choix).map(x => x.s.id)), aVoir = L.filter(x => !x.choix && x.via !== 'aucun'), reste = L.filter(x => x.via === 'aucun');
+      g.innerHTML = `<div class="in"><h2 style="margin-top:0">Compléter : ${esc(c.nom.toLowerCase())}</h2><div class="sub">Rien n’est enregistré sans ton accord. Décoche ce qui est faux ; touche une séance pour l’ouvrir. La vitesse se trompe parfois : ces séances-là sont à relire en priorité.</div>` +
+        (sansDate.length ? `<div class="sub" style="margin-top:8px;color:var(--warn)">Sans date d’achat, donc jamais proposé par les dates ni par la vitesse : ${sansDate.map(i => esc(i.nom)).join(', ')}. Ajoute-la dans sa fiche.</div>` : '') + '<div id="fL"></div><div style="position:sticky;bottom:0;background:var(--p1);padding:10px 0 2px;box-shadow:0 60px 0 var(--p1)"><button class="btn prim" id="fOk" style="width:100%"></button><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="fUn" style="flex:1" hidden>Annuler ce lot</button><button class="btn" id="fF" style="flex:1">Fermer</button></div></div></div>';
+      const box = g.querySelector('#fL'), maj = () => { const b = g.querySelector('#fOk'); b.disabled = !ok.size; b.textContent = ok.size ? `Appliquer à ${ok.size} séance${ok.size > 1 ? 's' : ''}` : 'Rien de coché'; };
+      const groupe = (titre, l, coche) => {
+        if (!l.length) return; const t = document.createElement('div'); t.className = 'groupeR'; t.innerHTML = `<span>${titre} · ${l.length}</span>`; box.append(t);
+        const I = []; if (coche) { const b = document.createElement('button'); b.textContent = 'Tout / rien'; b.onclick = () => { const v = !l.every(x => ok.has(x.s.id)); l.forEach(x => v ? ok.add(x.s.id) : ok.delete(x.s.id)); I.forEach(i => { i.checked = v; }); maj(); }; t.append(b); }
+        for (const x of l) {
+          const r = document.createElement('div'); r.className = 'seanceR'; const p = S.vit(x.s.v500 || 0);
+          r.innerHTML = `${coche ? '<input type="checkbox" checked>' : ''}<div class="g">${new Date(x.s.t0).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })}<small>${esc([(S.sport(x.s.sport) || {}).nom, x.s.lieu, x.s.v500 ? p.n + ' ' + p.u + ' sur 500 m' : ''].filter(Boolean).join(' · '))}</small>${coche ? '' : `<small style="color:var(--warn)">${esc(x.pourquoi)}</small>`}${x.via === 'commentaire' ? `<small>« ${esc(x.s.commentaire.length > 110 ? x.s.commentaire.slice(0, 110) + '…' : x.s.commentaire)} »</small>` : ''}</div>${coche ? `<div class="ch">${esc(nom(x.choix))}</div>` : ''}`;
+          const i = r.querySelector('input'); if (i) { I.push(i); i.onclick = e => e.stopPropagation(); i.onchange = () => { i.checked ? ok.add(x.s.id) : ok.delete(x.s.id); maj(); }; }
+          r.onclick = () => { location.href = 'seance.html?id=' + encodeURIComponent(x.s.id); }; box.append(r);
+        }
+      };
+      groupe('À vérifier, rien n’est appliqué', aVoir, false);
+      for (const [k, t] of VIA) groupe(t, L.filter(x => x.choix && x.via === k), true);
+      groupe('Sans proposition', reste, false);
+      if (!L.length) box.innerHTML = '<div class="sub" style="margin-top:12px">Plus rien à compléter ✓</div>';
+      g.querySelector('#fOk').onclick = () => {
+        lot = []; for (const x of L) if (x.choix && ok.has(x.s.id)) { lot.push([x.s, x.s.matos, x.s.matosProp]); x.s.matos = { ...(x.s.matos || {}), [cid]: x.choix }; if (x.via !== 'commentaire') x.s.matosProp = { ...(x.s.matosProp || {}), [cid]: x.choix }; S.modifier(x.s.id, { matos: x.s.matos, matosProp: x.s.matosProp || null }); }
+        dessiner(); g.querySelector('.in').scrollTop = 0;
+      };
+      const u = g.querySelector('#fUn'); u.hidden = !lot; if (lot) { u.textContent = `Annuler ce lot (${lot.length})`; u.onclick = () => { for (const [s, m, p] of lot) { s.matos = m; s.matosProp = p; S.modifier(s.id, { matos: m, matosProp: p || null }); } lot = null; dessiner(); }; }
+      g.querySelector('#fF').onclick = fin; maj();
+    };
+    dessiner(); g.onclick = e => { if (e.target === g) fin(); }; document.body.append(g);
+  }
+
   function rendre() {
-    rendreVerif();
+    rendreVerif(); rendreFoils();
+    const vide = !S.quiver().categories.length; for (const id of ['#mSp', '#mGuide']) f.querySelector(id).hidden = vide; f.querySelector('#mMatos > .sub').hidden = vide; f.querySelector('#mNouvCat').textContent = vide ? 'Partir de zéro : créer ma première catégorie' : '＋ Nouvelle catégorie';
+    if (vide) { const b = f.querySelector('#mCats'); b.innerHTML = `<div class="guideM">${TEXTE_GUIDE}<p style="margin-top:14px">Partir d’un exemple :</p>${listeEx()}</div>`; brancherEx(b); return; }
     const sp = f.querySelector('#mSp'); sp.innerHTML = '';
     const chip = (id, nom, coul) => {
       const b = document.createElement('button'); b.className = 'chipM' + (id === filtre ? ' on' : '');
@@ -149,9 +241,10 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
           (ct != null && u.n ? ' · ' + Math.round(ct / u.n) + ' €/séance' : '');
         r.append(a, m); r.onclick = () => ficheItem(c, i); return r;
       };
+      if (!c.items.length) for (const x of indices(c)) { const e = document.createElement('div'); e.className = 'exM'; e.textContent = 'ex. ' + x; e.onclick = () => ficheAjout(c); d.append(e); }
       actifs.forEach(i => d.append(ligne(i)));
       if (archives.length) { const s = document.createElement('div'); s.className = 'sub'; s.style.margin = '8px 0 2px'; s.textContent = 'Archivé (vendu, ou ajouté sur une seule séance)'; d.append(s); archives.forEach(i => d.append(ligne(i))); }
-      d.append(bouton('＋ Ajouter', 'Ajouter une entrée', () => { const n = prompt(`Nouvelle entrée dans « ${c.nom} »`); if (n && n.trim()) modif(l => { l.find(x => x.id === c.id).items.push({ id: S.nid(), nom: n.trim(), archive: false }); }); }, 'ajM'));
+      d.append(bouton('＋ Ajouter', 'Ajouter une entrée', () => ficheAjout(c), 'ajM'));
       box.append(d);
     });
   }
@@ -373,6 +466,7 @@ document.getElementById('retour').onclick = e => { if (history.length > 1 && doc
       d.querySelector('.pied').append(ap); box.append(d);
     }
   }
+  f.querySelector('#mGuide').onclick = ficheGuide;
   f.querySelector('#rNouv').onclick = () => ficheRegle(null);
   // fiche d'une règle (r null : nouvelle)
   function ficheRegle(r) {

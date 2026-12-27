@@ -96,6 +96,8 @@
   .bulleM .leaflet-popup-content-wrapper, .bulleM .leaflet-popup-tip { background: #0c2329; color: #d6f3f1; } .bulleM .leaflet-popup-content { margin: 9px 12px; font-size: 13px; line-height: 1.45; } .bulleM a { color: #5ee6d6; }
   #legendeC .grad { height: 7px; border-radius: 4px; margin: 5px 0 2px; }
   #legendeC .ech { display: flex; justify-content: space-between; }
+  #legR { position: absolute; right: 3px; top: 3px; width: 30px; height: 26px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 15px; justify-content: center; }
+  #legendeC .modes { padding-right: 28px; } #legendeC.red { cursor: pointer; min-width: 150px; padding-right: 34px; } #legendeC.red .modes, #legendeC.red .points { display: none; } #legendeC.red #legR { top: 50%; margin-top: -13px; }
   .pastilleSaut { background: none; border: 0; }
   .pastilleSaut span { display: inline-block; transform: translate(-50%, -50%); padding: 1px 5px; border-radius: 9px; font: 600 11px/1.3 system-ui, sans-serif; color: #04221f; border: 1.5px solid #071318; white-space: nowrap; cursor: pointer; }
   #bandeauEx { position: absolute; left: 10px; top: 10px; right: 150px; z-index: 850; background: #0d2a2e; border: 1px solid var(--accent); border-radius: 12px; padding: 8px 34px 8px 12px; font-size: 13px; max-height: 60%; overflow: auto; }
@@ -228,7 +230,7 @@
   <button id="medAfficher" class="rondM" title="Afficher le médaillon" aria-label="Afficher le médaillon" hidden></button>
   <div id="pastilles"><div id="ventP" class="past" hidden title="Vent : touche pour le détail"></div><button id="ventR" class="rondM plein" title="Afficher le vent" aria-label="Afficher le vent" hidden></button>
     <div id="vagP" class="past" hidden title="Vagues : touche pour le détail"></div><button id="vagR" class="rondM plein" title="Afficher les vagues" aria-label="Afficher les vagues" hidden></button></div>
-  <div id="legendeC"><div class="modes"><button data-v="vitesse">Vitesse</button><button data-v="profondeur">Profondeur</button><button data-v="allure" id="modeAllure" hidden>Allure</button><button data-v="aucune">Aucune</button></div>
+  <div id="legendeC"><button id="legR"></button><span id="legV" hidden>Couleur de la trace</span><div class="modes"><button data-v="vitesse">Vitesse</button><button data-v="profondeur">Profondeur</button><button data-v="allure" id="modeAllure" hidden>Allure</button><button data-v="aucune">Aucune</button></div>
     <div id="legendeAll" hidden><span><i style="background:#ff7ab6"></i>près</span><span><i style="background:#9be15d"></i>travers</span><span><i style="background:#5ac8fa"></i>portant</span></div>
     <div id="legendeGrad"><div class="grad" id="gradC"></div><div class="ech"><span id="gradMin"></span><span id="gradMil"></span><span id="gradMax"></span></div></div><div class="points"><button id="bMan" hidden title="Afficher les jibes et tacks sur la carte"><i></i>Jibes et tacks</button><button id="bPSauts" hidden title="Afficher les sauts sur la carte"><i></i>Sauts</button></div></div>
   <div id="bandeauEx" hidden></div>
@@ -581,10 +583,10 @@ function dessinerTrace() {
   };
   for (let i = 1; i < pts.length; i++) { run.push(pts[i]); const kk = cle(pts[i]); if (kk !== k) { flushB(); run = [pts[i]]; k = kk; } }
   flushB();
-  // alertes et pré-alertes par-dessus, plus épaisses
+  // alertes et pré-alertes par-dessus, plus épaisses : vue Profondeur seulement (ailleurs, elles se confondraient avec les vitesses ; la frise les montre toujours)
   const cls = p => dedans(p) ? p.lvl || (p.pre ? 'pre' : 0) : 0;
   run = []; let lvl = 0;
-  const flushA = () => run.length > 1 && lvl && L.polyline(run.map(p => [p.lat, p.lon]), { color: lvl === 'pre' ? '#ffd60a' : COLS[lvl], weight: 6, opacity: 0.95 }).addTo(trackLayer);
+  const flushA = () => modeTrace === 'profondeur' && run.length > 1 && lvl && L.polyline(run.map(p => [p.lat, p.lon]), { color: lvl === 'pre' ? '#ffd60a' : COLS[lvl], weight: 6, opacity: 0.95 }).addTo(trackLayer);
   for (let i = 0; i < pts.length; i++) { const c = cls(pts[i]); if (c !== lvl) { if (c && lvl) run.push(pts[i]); flushA(); run = []; lvl = c; } if (c) run.push(pts[i]); }
   flushA();
   boat.addTo(trackLayer);
@@ -1434,14 +1436,23 @@ function choisirSaut(s) {
 // Couleur de la trace : vitesse, profondeur (eau sous la planche) ou aucune ; les alertes restent dessinées par-dessus
 // =====================================================================
 let modeTrace = Seances.pref('fiche.couleur', 'vitesse');
-const RAMPE = { vitesse: ['#1d3f8c', '#2f7fb0', '#5ee6d6', '#b9f3c9', '#f4f7a8'], profondeur: ['#e6f6ff', '#9fd2f0', '#4f9fd6', '#1f5fa8', '#0b2a63'] };
+const RAMPE = { vitesse: ['#2f7fa3', '#5ee6d6', '#ffd60a', '#ff9f0a'],   // mêmes couleurs que le résumé (seance.html)
+  profondeur: ['#e6f6ff', '#9fd2f0', '#4f9fd6', '#1f5fa8', '#0b2a63'] };
 function couleurRampe(r, x) { // x de 0 à 1
   x = Math.max(0, Math.min(1, x)); const n = r.length - 1, i = Math.min(n - 1, Math.floor(x * n)), f = x * n - i;
   const a = parseInt(r[i].slice(1), 16), b = parseInt(r[i + 1].slice(1), 16), m = (s) => Math.round(((a >> s) & 255) + f * (((b >> s) & 255) - ((a >> s) & 255)));
   return `rgb(${m(16)},${m(8)},${m(0)})`;
 }
 function echelleTrace() {
-  if (modeTrace === 'vitesse') { const tri = pts.map(p => Math.min(p.v, 30)).sort((a, b) => a - b), vm = Math.max(3, tri[Math.floor(tri.length * 0.98)] || 0); return { max: vm, f: p => Math.min(p.v, 30) / vm, lib: [Seances.vit(0, 0).n, Seances.vit(vm / 2, 0).n, Seances.vit(vm, 0).n + ' ' + Seances.vit(0).u] }; }
+  // vitesse : couleurs réparties selon les vitesses de la séance (5 %, médiane, 98 % des points en mouvement), pour que toute la palette serve
+  if (modeTrace === 'vitesse') {
+    const vs = pts.filter(p => p.v > 1.5 && !p.terre).map(p => Math.min(p.v, 30)).sort((a, b) => a - b);
+    if (vs.length > 50) {
+      const Q = Array.from({ length: 33 }, (_, i) => vs[Math.floor((i <= 16 ? .05 + .45 * i / 16 : .5 + .48 * (i - 16) / 16) * (vs.length - 1))]);
+      return { max: Q[32], f: p => { const v = Math.min(p.v, 30); let a = 0, b = 32; if (v <= Q[0]) return 0; if (v >= Q[32]) return 1; while (b - a > 1) { const m = (a + b) >> 1; if (Q[m] <= v) a = m; else b = m; } return (a + (v - Q[a]) / Math.max(1e-6, Q[b] - Q[a])) / 32; }, lib: [Seances.vit(Q[0], 0).n, Seances.vit(Q[16], 0).n, Seances.vit(Q[32], 0).n + ' ' + Seances.vit(0).u] };
+    }
+    const tri = pts.map(p => Math.min(p.v, 30)).sort((a, b) => a - b), vm = Math.max(3, tri[Math.floor(tri.length * 0.98)] || 0); return { max: vm, f: p => Math.min(p.v, 30) / vm, lib: [Seances.vit(0, 0).n, Seances.vit(vm / 2, 0).n, Seances.vit(vm, 0).n + ' ' + Seances.vit(0).u] };
+  }
   if (modeTrace === 'profondeur') return { max: 10, f: p => p.prof == null ? null : p.prof === Infinity ? 1 : p.prof / 10, lib: ['0', '5', '10 m et +'] };
   if (modeTrace === 'allure' && analyseVent) { const tw = analyseVent.twa; return { categ: true, f: p => p.v < 2.5 || p._i == null ? null : Vent.allure(tw[p._i]) }; }
   return null;
@@ -1449,8 +1460,11 @@ function echelleTrace() {
 function majLegendeC() {
   document.querySelectorAll('#legendeC .modes button').forEach(b => b.classList.toggle('sel', b.dataset.v === modeTrace));
   const e = echelleTrace(); $('legendeGrad').hidden = !e || e.categ; $('legendeAll').hidden = !(e && e.categ);
+  const red = Seances.pref('fiche.legReduite', false); $('legendeC').classList.toggle('red', red); $('legV').hidden = !red || !!e;
+  $('legR').textContent = red ? '▴' : '▾'; $('legR').title = red ? 'Afficher les réglages de couleur' : 'Réduire à l\'échelle'; $('legR').setAttribute('aria-label', $('legR').title);
   if (e && !e.categ) { $('gradC').style.background = `linear-gradient(90deg,${RAMPE[modeTrace].join(',')})`; [$('gradMin').textContent, $('gradMil').textContent, $('gradMax').textContent] = e.lib; }
 }
+$('legendeC').addEventListener('click', e => { const red = Seances.pref('fiche.legReduite', false); if (red || e.target === $('legR')) { Seances.setPref('fiche.legReduite', !red); majLegendeC(); } });
 document.querySelectorAll('#legendeC .modes button').forEach(b => b.onclick = () => { modeTrace = b.dataset.v; Seances.setPref('fiche.couleur', modeTrace); if (pts.length) dessinerTrace(); majLegendeC(); });
 
 // =====================================================================
