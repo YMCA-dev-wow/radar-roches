@@ -48,7 +48,7 @@
     <div class="bloc"><div class="ti">Bords de parcours</div><div class="def" id="tab"></div><p class="note" id="nTab"></p></div>
     <div class="bloc" id="bComp" hidden><div class="ti">Manches comparées</div><div class="def" id="comp"></div></div>
     <div class="bloc"><div class="ti">Bouées et axe</div><div id="axe"></div><div class="cde"><button id="ajB" style="flex:1">＋ Bouée</button><button id="prop" style="flex:1">Proposer</button></div>
-      <div class="hor" style="grid-template-columns:1fr 90px"><span>Axe annoncé (°)</span><input type="number" id="axS" min="0" max="359" inputmode="numeric" placeholder="bouées"></div>
+      <div class="hor" style="grid-template-columns:1fr 90px"><span>Axe annoncé (° magnétique)</span><input type="number" id="axS" min="0" max="359" inputmode="numeric" placeholder="bouées"></div>
       <p class="note">La VMG parcours est la vitesse à laquelle tu progresses dans l'axe du parcours, de la bouée sous le vent à la bouée au vent. Un axe annoncé par le comité remplace celui des bouées. Vitesses et caps sont mesurés sur le fond : le courant est compris dedans.</p></div>
     <button id="suppr" class="danger" style="width:100%;justify-content:center;margin-top:10px">Supprimer cette manche</button>
   </div>
@@ -60,6 +60,7 @@
 <script src="vent.js"></script>
 <script src="manoeuvres.js"></script>
 <script src="regate.js"></script>
+<script src="magnetique.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), S = Seances, ID = new URLSearchParams(location.search).get('id'), hms = t => new Date(t).toLocaleTimeString('fr-FR');
@@ -105,7 +106,7 @@ function tableaux() {
   $('nTab').textContent = M().marques.length ? 'Touche un bord pour le voir sur la carte. Virages : virements et empannages détectés.' : 'Place au moins la bouée au vent et la bouée sous le vent pour découper la manche en bords.';
   const plus = O.manches.length > 1; $('bComp').hidden = !plus;
   if (plus) $('comp').innerHTML = `<table><tr><th></th><th>temps</th><th>parcouru</th><th>vitesse ${u}</th><th>VMG près</th><th>VMG portant</th></tr>${O.manches.map((m, i) => { const x = Regate.total(Regate.troncons(P, m, man)); return `<tr><td>Manche ${i + 1}</td><td>${du(x.t)}</td><td>${m_(x.dist)}</td><td>${vt(x.v)}</td><td class="g">${vt(x.pres)}</td><td class="g">${vt(x.portant)}</td></tr>`; }).join('')}</table>`;
-  const A = Regate.axe(M()); $('axe').innerHTML = A ? `<b>${String(Math.round(A.cap) % 360).padStart(3, '0')}°</b>${A.long ? ` · ${m_(A.long)} entre les bouées` : ''}${A.saisi ? ' · axe annoncé' : ''}` : '<span class="note">Pas encore d\'axe.</span>';
+  const A = Regate.axe(M()); $('axe').innerHTML = A ? `<b>${String(Math.round(Magnetique.mag(A.cap, ici())) % 360).padStart(3, '0')}°</b> magnétique${A.long ? ` · ${m_(A.long)} entre les bouées` : ''}${A.saisi ? ' · axe annoncé' : ''}` : '<span class="note">Pas encore d\'axe.</span>';
 }
 function courbe() {
   const a = D0(), n = 320, q = new Array(n).fill(0), L_ = D1() - a, x = t => (t - a) / L_ * n; for (const p of P) { const i = Math.min(n - 1, Math.floor(x(p.t))); q[i] = Math.max(q[i], p.v); }
@@ -117,9 +118,11 @@ function rendre(cadrer) {
   T = Regate.troncons(P, M(), man); if (sel >= T.length) sel = -1;
   $('manches').innerHTML = O.manches.map((m, i) => `<button data-i="${i}" class="${i === k ? 'on' : ''}">Manche ${i + 1}</button>`).join('') + '<button id="ajM">＋ Manche</button>';
   $('manches').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { k = +b.dataset.i; sel = -1; cur = M().t0; rendre(true); }); $('ajM').onclick = ajouterManche;
-  $('brouillon').hidden = !brouillon; $('suppr').hidden = brouillon; $('h0').value = hm(M().t0); $('h1').value = hm(M().t1); $('axS').value = M().axe ?? '';
+  $('brouillon').hidden = !brouillon; $('suppr').hidden = brouillon; $('h0').value = hm(M().t0); $('h1').value = hm(M().t1); $('axS').value = M().axe == null ? '' : Math.round(Magnetique.mag(M().axe, ici())) % 360;
   carte(cadrer); bouees(); tableaux(); courbe();
 }
+// caps lus et saisis en magnétique, comme au compas ; gardés par rapport au nord vrai
+const ici = () => P[P.length >> 1];
 const change = () => { garder(); sel = -1; rendre(); };
 const hm = t => { const d = new Date(t), z = x => String(x).padStart(2, '0'); return z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()); };
 // heure tapée → instant de la séance (jour du départ, ou lendemain si la séance passe minuit)
@@ -137,7 +140,7 @@ $('prop').onclick = () => {
   if (!W) return alert('Vent inconnu pour cette séance : place les bouées à la main.'); const m = M(); if (m.marques.length && !confirm('Remplacer les bouées de cette manche par celles déduites de la trace ?')) return;
   const r = Regate.proposer(P, W, m.t0, m.t1); if (!r) return alert('Pas de parcours reconnaissable sur cette manche : place les bouées à la main.'); m.marques = r.marques; change();
 };
-$('axS').onchange = e => { const v = e.target.value.trim(); M().axe = v === '' || !isFinite(+v) ? null : ((+v % 360) + 360) % 360; change(); };
+$('axS').onchange = e => { const v = e.target.value.trim(); M().axe = v === '' || !isFinite(+v) ? null : Magnetique.vrai(+v, ici()); change(); };
 // nouvelle manche : la suite de la trace après la dernière ; bouées proposées, sinon celles de la manche précédente
 function ajouterManche() {
   garder(); const d = O.manches.reduce((a, m) => m.t1 > a.t1 ? m : a), a = d.t1 + 60000, b = D1(); if (b - a < 180000) { rendre(); return alert('Il ne reste pas assez de trace après la dernière manche. Avance d\'abord son arrivée.'); }

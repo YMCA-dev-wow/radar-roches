@@ -129,6 +129,8 @@
   #lecture .val b { font-size: 16px; font-variant-numeric: tabular-nums; }
   #lecture .val small { color: var(--muted); font-size: 11px; }
   #lecture .fen { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  #courbes { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 6px; scrollbar-width: none; touch-action: pan-x; } #courbes::-webkit-scrollbar { display: none; }
+  #courbes button { flex: none; padding: 5px 11px; border-radius: 14px; font-size: 12.5px; color: var(--muted); background: none; border: 1px solid var(--line); } #courbes button.on { color: #06201d; background: var(--c); border-color: var(--c); font-weight: 600; }
   #tl { width: 100%; height: 104px; display: block; cursor: pointer; touch-action: none; border-radius: 6px; }
   #tl.haute { height: 200px; }
   #resume { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; text-align: center; font-variant-numeric: tabular-nums; cursor: pointer; padding-top: 4px; }
@@ -262,10 +264,13 @@
     <span class="val"><i class="jauge" id="jFond" style="--c:#c2a46b"></i><b id="lFond">–</b><small>fond sous le rider</small></span>
     <span class="val"><i class="jauge" id="jEau" style="--c:#5ac8fa"></i><b id="lEau">–</b><small>hauteur d'eau</small></span>
     <span class="val" id="valVit"><i class="jauge" id="jVit" style="--c:#ff6482"></i><b id="lVit">–</b><small>vitesse</small></span>
-    <label class="suivre"><input type="checkbox" id="cVit"> Vitesse</label>
-    <label class="suivre" id="cVentL" hidden><input type="checkbox" id="cVent"> Vent</label>
+    <span class="val valC" data-k="vent" hidden><i style="background:#c9b6ff"></i><b>–</b><small>vent</small></span>
+    <span class="val valC" data-k="vmg" hidden><i style="background:#ffd15c"></i><b>–</b><small>VMG</small></span>
+    <span class="val valC" data-k="cap" hidden><i style="background:#fff"></i><b>–</b><small>cap magnétique</small></span>
+    <span class="val valC" data-k="ang" hidden><i style="background:#4cd07d"></i><b>–</b><small>au vent</small></span>
     <span class="fen" id="lFen"></span>
   </div>
+  <div id="courbes" role="group" aria-label="Courbes de la frise"><button data-k="vit" style="--c:#ff6482">Vitesse</button><button data-k="vent" style="--c:#c9b6ff">Vent</button><button data-k="vmg" style="--c:#ffd15c">VMG</button><button data-k="cap" style="--c:#ffffff">Cap</button><button data-k="ang" style="--c:#5ee6d6">Au vent</button></div>
   <canvas id="tl"></canvas>
   <div id="tire" role="button" aria-label="Ouvrir les stats détaillées"><i></i></div>
   <div id="resume" title="Tous les chiffres de la séance"></div>
@@ -382,6 +387,7 @@
 <script src="vent.js"></script>
 <script src="manoeuvres.js"></script>
 <script src="regate.js"></script>
+<script src="magnetique.js"></script>
 <script src="duo.js"></script>
 <script src="aide.js"></script>
 <script src="meteo_seances.js"></script>
@@ -677,6 +683,27 @@ function recadrerCarte() { // avec « Suivre » : la carte montre la portion zoo
     if (vue.t0 <= a && vue.t1 >= b) map.fitBounds(L.latLngBounds(pts.map(p => [p.lat, p.lon])), { padding: [30, 30] });
   }, 350);
 }
+// courbes au choix sous les jauges : vitesse, vent et VMG partagent l'échelle en nœuds ; cap et angle au vent sont en degrés, un seul à la fois
+let courbes = {}, serieF = null;
+try { courbes = JSON.parse(localStorage.getItem('rejeu.courbes')) || { vit: localStorage.getItem('rejeu.vitesse') === '1', vent: localStorage.getItem('rejeu.vent') === '1' }; } catch {}
+function courbeDispo(k) { const aV = !seanceCourante || Seances.aVent(seanceCourante.sport); return k === 'vit' || k === 'cap' || !!ventCourant && (k === 'vent' || aV); }
+function majCourbes() { $('courbes').querySelectorAll('button').forEach(b => { b.hidden = !courbeDispo(b.dataset.k); b.classList.toggle('on', !!courbes[b.dataset.k]); b.setAttribute('aria-pressed', !!courbes[b.dataset.k]); }); }
+$('courbes').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; courbes[k] = !courbes[k];
+  if (courbes[k] && k === 'cap') courbes.ang = false; if (courbes[k] && k === 'ang') courbes.cap = false;
+  try { localStorage.setItem('rejeu.courbes', JSON.stringify(courbes)); } catch {} dessinerFrise();
+};
+// cap (nord vrai), angle au vent signé (> 0 : tribord amures) et VMG signée (> 0 : vers le vent) de chaque point ; cap moyenné sur 5 s environ, null à l'arrêt
+function series() {
+  if (serieF && serieF.pts === pts && serieF.vent === ventCourant) return serieF;
+  const n = pts.length, cap = new Array(n), ang = new Array(n), vmg = new Array(n), r = Math.PI / 180;
+  for (let i = 0; i < n; i++) {
+    let sx = 0, sy = 0; for (let j = i; j >= 0 && pts[i].t - pts[j].t <= 2500; j--) { sx += pts[j].v * Math.sin(pts[j].cap * r); sy += pts[j].v * Math.cos(pts[j].cap * r); } for (let j = i + 1; j < n && pts[j].t - pts[i].t <= 2500; j++) { sx += pts[j].v * Math.sin(pts[j].cap * r); sy += pts[j].v * Math.cos(pts[j].cap * r); }
+    cap[i] = pts[i].v < .8 ? null : (Math.atan2(sx, sy) / r + 360) % 360;
+    ang[i] = cap[i] == null || !ventCourant ? null : ((Vent.a(ventCourant, pts[i].t).dir - cap[i]) % 360 + 540) % 360 - 180; vmg[i] = ang[i] == null ? null : pts[i].v * Math.cos(ang[i] * r);
+  }
+  return serieF = { pts, vent: ventCourant, cap, ang, vmg };
+}
 function dessinerFrise() {
   const k = devicePixelRatio || 1, r = tl.getBoundingClientRect();
   tl.width = r.width * k; tl.height = r.height * k;
@@ -737,21 +764,44 @@ function dessinerFrise() {
   visibles.forEach((p, i) => i ? g.lineTo(x(p.t), yZ(p.W)) : g.moveTo(x(p.t), yZ(p.W))); g.stroke();
   g.fillStyle = '#ff6b5b'; g.fillText('eau mini ' + fr1(seuil) + ' m', 3 * k, yZ(visibles[0].W - seuil) + 11 * k);
   // vitesse (option) : trait rose, échelle propre (0 en bas du cadre), maximum indiqué en haut à droite
-  const vitOn = $('cVit').checked, vs = visibles.map(p => p.v * 3.6), ventOn = !!ventCourant && $('cVent').checked;
+  const aff = k => !!courbes[k] && courbeDispo(k), vitOn = aff('vit'), vs = visibles.map(p => p.v * 3.6), ventOn = aff('vent'), vmgOn = aff('vmg'), capOn = aff('cap'), angOn = aff('ang'), SF = vmgOn || capOn || angOn ? series() : null; majCourbes();
   const wvs = ventOn ? visibles.filter((p, i) => i % 5 === 0).map(p => Vent.a(ventCourant, p.t).v * 3.6) : [];
-  const vmax = Math.max(10, ...(vitOn ? vs : []), ...wvs, ...(vitOn || ventOn ? [] : vs)) * 1.08;
+  const vmax = Math.max(10, ...(vitOn || vmgOn ? vs : []), ...wvs, ...(vitOn || ventOn || vmgOn ? [] : vs)) * 1.08;
   const yV = v => yC + hC - Math.max(0, Math.min(1, v / vmax)) * hC;
+  // repères des degrés, sous les courbes : allures (face au vent en haut), points cardinaux
+  if (SF) { g.fillStyle = 'rgba(16,22,30,.62)'; g.fillRect(0, yC, W, hC); }   // coupe de profondeur atténuée derrière VMG, cap ou angle
+  if (angOn) for (const [u, v, c, nom] of [[0, 70, '#ff7ab6', 'près'], [70, 110, '#9be15d', 'travers'], [110, 180, '#5ac8fa', 'portant']]) { g.fillStyle = c + '26'; g.fillRect(0, yC + hC * u / 180, W, hC * (v - u) / 180); g.fillStyle = c; g.textAlign = 'right'; g.fillText(nom, W - 3 * k, yC + hC * u / 180 + 10 * k); g.textAlign = 'left'; }
+  if (capOn) for (const [d, nom] of [[0, 'N'], [90, 'E'], [180, 'S'], [270, 'O'], [360, 'N']]) { const y = yC + hC * (1 - d / 360); g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = k; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.fillStyle = '#a9bcc0'; g.textAlign = 'right'; g.fillText(nom, W - 3 * k, Math.max(yC + 9 * k, Math.min(H - 3 * k, y + 3 * k))); g.textAlign = 'left'; }
+  const xNd = W - (angOn ? 46 : capOn ? 16 : 3) * k;   // échelle en nœuds : à gauche des repères en degrés
+  // trait par tronçons de même couleur, coupé aux trous, à l'arrêt et aux sauts (passage du cap par le nord)
+  const pasC = Math.max(1, Math.floor(visibles.length / (W / k * 2)));
+  const trait = (val, y, coul, saut, l = 1.8) => {
+    let p = null; g.lineWidth = l * k; g.lineJoin = 'round';
+    for (let i = i0; i <= i1; i += pasC) {
+      const v = val(i); if (v == null) { if (p) g.stroke(); p = null; continue; }
+      const X = x(pts[i].t), Y = y(v), c = coul(v);
+      if (!p || pts[i].t - p.t > 15000 + pasC * 2000 || saut && Math.abs(v - p.v) > saut) { if (p) g.stroke(); g.strokeStyle = c; g.beginPath(); g.moveTo(X, Y); }
+      else if (c !== p.c) { g.stroke(); g.strokeStyle = c; g.beginPath(); g.moveTo(p.X, p.Y); g.lineTo(X, Y); } else g.lineTo(X, Y);
+      p = { t: pts[i].t, v, c, X, Y };
+    }
+    if (p) g.stroke();
+  };
+  const cVmg = v => v > 0 ? '#ffd15c' : '#d9962a', cAng = v => v > 0 ? '#4cd07d' : '#ff6b5b', yAng = v => yC + hC * Math.abs(v) / 180, dM = capOn ? Magnetique.decl(pts[pts.length >> 1]) : 0, capM = i => SF.cap[i] == null ? null : (SF.cap[i] - dM + 360) % 360, yCap = v => yC + hC * (1 - v / 360);
   if (vitOn) {
     g.strokeStyle = '#ff6482'; g.lineWidth = 1.5 * k; g.beginPath();
     visibles.forEach((p, i) => i ? g.lineTo(x(p.t), yV(p.v * 3.6)) : g.moveTo(x(p.t), yV(p.v * 3.6))); g.stroke();
-    g.fillStyle = '#ff6482'; g.textAlign = 'right'; g.fillText(Seances.vit(vmax / 1.08 / 3.6, 0).n + ' ' + Seances.vit(0).u, W - 3 * k, yC + 10 * k); g.textAlign = 'left';
+    g.fillStyle = '#ff6482'; g.textAlign = 'right'; g.fillText(Seances.vit(vmax / 1.08 / 3.6, 0).n + ' ' + Seances.vit(0).u, xNd, yC + 10 * k); g.textAlign = 'left';
   }
+  if (vmgOn) { trait(i => SF.vmg[i], v => yV(Math.abs(v) * 3.6), cVmg); if (!vitOn) { g.fillStyle = '#ffd15c'; g.textAlign = 'right'; g.fillText(Seances.vit(vmax / 1.08 / 3.6, 0).n + ' ' + Seances.vit(0).u, xNd, yC + 10 * k); g.textAlign = 'left'; } }
   if (ventOn) { // vent : trait violet, même échelle que la vitesse
     g.strokeStyle = '#c9b6ff'; g.lineWidth = 2 * k; g.beginPath();
     for (let t = t0, i = 0; t <= t1; t += (t1 - t0) / 120, i++) { const y = yV(Vent.a(ventCourant, t).v * 3.6); i ? g.lineTo(x(t), y) : g.moveTo(x(t), y); }
     g.stroke();
-    g.fillStyle = '#c9b6ff'; g.textAlign = 'right'; g.fillText('vent', W - 3 * k, yC + (vitOn ? 22 : 10) * k); g.textAlign = 'left';
+    g.fillStyle = '#c9b6ff'; g.textAlign = 'right'; g.fillText('vent', xNd, yC + (vitOn || vmgOn ? 22 : 10) * k); g.textAlign = 'left';
   }
+  if (capOn) trait(capM, yCap, () => '#fff', 180);
+  if (angOn) trait(i => SF.ang[i], yAng, cAng, 0, 2);
+  if (SF && manVent) { g.fillStyle = '#fff'; for (const m of manVent) if (m.type !== 'droit' && m.t >= t0 && m.t <= t1) { g.beginPath(); g.arc(x(m.t), 4.5 * k, 2.4 * k, 0, 7); g.fill(); } }   // jibes et tacks
   // curseur : trait pointillé, points sur la surface et sur le fond
   const xc = x(cur), pc = etatA(cur), pi = pts[Math.min(pts.length - 1, pc.i ?? 0)];
   g.setLineDash([2 * k, 3 * k]); g.strokeStyle = '#fff'; g.lineWidth = 1.5 * k; g.beginPath(); g.moveTo(xc, 0); g.lineTo(xc, H); g.stroke(); g.setLineDash([]);
@@ -759,6 +809,15 @@ function dessinerFrise() {
   if (pi) { g.fillStyle = '#5ac8fa'; g.beginPath(); g.arc(xc, yZ(pi.W), 4 * k, 0, 7); g.fill(); }
   if (pi && vitOn) { g.fillStyle = '#ff6482'; g.beginPath(); g.arc(xc, yV(pc.speed * 3.6), 4 * k, 0, 7); g.fill(); }
   if (ventOn) { g.fillStyle = '#c9b6ff'; g.beginPath(); g.arc(xc, yV(Vent.a(ventCourant, cur).v * 3.6), 4 * k, 0, 7); g.fill(); }
+  const ic = Math.min(pts.length - 1, pc.i ?? 0), valC = (cle, on, v, txt, sous, c, y) => {
+    const el = $('lecture').querySelector(`[data-k="${cle}"]`); el.hidden = !on; if (!on) return;
+    el.querySelector('b').textContent = v == null ? '–' : txt(v); el.querySelector('small').textContent = v == null && cle !== 'cap' ? el.dataset.n || (el.dataset.n = sous(1)) : sous(v); if (v == null) return; el.querySelector('i').style.background = c(v);
+    if (y) { g.fillStyle = c(v); g.beginPath(); g.arc(xc, y(v), 4 * k, 0, 7); g.fill(); }
+  };
+  valC('vent', ventOn, ventOn ? Vent.a(ventCourant, cur).v : null, fmtVit, () => 'vent', () => '#c9b6ff');
+  valC('vmg', vmgOn, vmgOn ? SF.vmg[ic] : null, v => fmtVit(Math.abs(v)), v => v > 0 ? 'VMG au près' : 'VMG au portant', cVmg, v => yV(Math.abs(v) * 3.6));
+  valC('cap', capOn, capOn ? capM(ic) : null, enCap, () => 'cap magnétique', () => '#fff', yCap);
+  valC('ang', angOn, angOn ? SF.ang[ic] : null, v => Math.round(Math.abs(v)) + '°', v => 'au vent, ' + (v > 0 ? 'tribord' : 'bâbord'), cAng, yAng);
   $('valVit').hidden = !vitOn;
   if (vitOn) { const vv = Seances.vit(pc.speed); $('lVit').textContent = vv.n + ' ' + vv.u; $('lVit').nextElementSibling.textContent = 'vitesse'; }
   // jauges façon Suunto : valeur à l'instant sur l'étendue de la portion affichée
@@ -830,9 +889,6 @@ $('zHaut').onclick = () => { try { localStorage.setItem('rejeu.friseHaute', tl.c
 hauteurFrise();
 try { $('follow').checked = localStorage.getItem('rejeu.suivre') === '1'; } catch {}
 $('follow').onchange = () => { try { localStorage.setItem('rejeu.suivre', $('follow').checked ? '1' : '0'); } catch {} };
-try { $('cVit').checked = localStorage.getItem('rejeu.vitesse') === '1'; $('cVent').checked = localStorage.getItem('rejeu.vent') === '1'; } catch {}
-$('cVent').onchange = () => { try { localStorage.setItem('rejeu.vent', $('cVent').checked ? '1' : '0'); } catch {} dessinerFrise(); };
-$('cVit').onchange = () => { try { localStorage.setItem('rejeu.vitesse', $('cVit').checked ? '1' : '0'); } catch {} dessinerFrise(); };
 // zoom de la frise : pincer ou molette (boutons −, + et Tout retirés le 23/11/2026)
 addEventListener('resize', () => { dessinerFrise(); resizeRadar(); map.invalidateSize(); dessinerMed(); });
 
@@ -852,10 +908,11 @@ function majPastillesSauts() {
 $('bPSauts').onclick = () => { Seances.setPref('fiche.sauts', !Seances.pref('fiche.sauts', true)); majPastillesSauts(); };
 // jibes et tacks sur la carte (bouton de la légende, masqués au départ, choix gardé) : point blanc = enchaîné, blanc cerclé d'orange = réussi sans enchaîner, sombre cerclé d'orange = raté
 const manLayer = L.layerGroup().addTo(map), bordsLayer = L.layerGroup().addTo(map); let bordsVent = [], bordSel = null, regate = { manches: [] };   // bordSel : bord mis en évidence (étiquette touchée)
+// caps affichés en magnétique (magnetique.js) ; calculs et directions du vent : nord vrai
 const enCap = d => String(Math.round(d) % 360).padStart(3, '0') + '°';
 function texteBord(b) {
   const v = Seances.pref('fiche.bordsC', 'vitesse'), A = v === 'parcours' ? Regate.axeA(regate, b.t) : null, vmg = v === 'vmg' ? Math.abs(b.v * Math.cos(b.ang * Math.PI / 180)) : A ? Math.abs(b.v * Math.cos((b.cap - A.cap) * Math.PI / 180)) : null;
-  return `<b>${Seances.pref('fiche.bordsA', 'vent') === 'cap' ? enCap(b.cap) : Math.round(b.ang) + '°'}</b> · ${vmg == null ? fmtVit(b.v) : 'VMG ' + fmtVit(vmg)}`;
+  return `<b>${Seances.pref('fiche.bordsA', 'vent') === 'cap' ? enCap(Magnetique.mag(b.cap, b)) : Math.round(b.ang) + '°'}</b> · ${vmg == null ? fmtVit(b.v) : 'VMG ' + fmtVit(vmg)}`;
 }
 function choisirBord(b) { bordSel = b; if (pts.length) dessinerTrace(); dessinerBords(); }
 // angle au vent et vitesse moyenne de chaque bord (bouton « Angles ») : seulement les bords assez longs à l'écran, sans se chevaucher, donc de plus en plus en zoomant
@@ -1299,7 +1356,7 @@ function rendre(sonner = false) {
   $('apercu').innerHTML = '<b></b><span></span>';
   $('apercu').firstChild.textContent = g ? g.titre : 'montre'; $('apercu').lastChild.textContent = g ? (g.lignes ? g.texte.replace(/ /g, '\n') : g.texte) : '–';
   if (playing && relais.actif && +$('speed').value === 1) relaisPas(cur, analysis, fix.course, armed, tt => hauteurAt({ lon: fix.lon, t: tt }));
-  $('sH').textContent = W.toFixed(1); { const vv = Seances.vit(fix.speed, 0); $('sV').textContent = vv.n; $('sVu').textContent = vv.u; } $('sCap').textContent = Math.round(fix.course) + '°';
+  $('sH').textContent = W.toFixed(1); { const vv = Seances.vit(fix.speed, 0); $('sV').textContent = vv.n; $('sVu').textContent = vv.u; } $('sCap').textContent = enCap(Magnetique.mag(fix.course, fix));
   $('clock').textContent = `${heure(cur)}  (+${fmtDuree(cur - pts[0].t)})`;
   majPastilleVent();
   boat.setLatLng([fix.lat, fix.lon]);
@@ -1582,7 +1639,8 @@ function ouvrirResume(page = 'pChiffres') {
     `<div class="legS"><span><i style="background:var(--accent)"></i>en déplacement ${Seances.duree(c.tDepl)}</span><span><i style="background:#4a6168"></i>${lS} ${Seances.duree(tSous)}</span><span class="sub">seuil : Plus → Réglages généraux</span></div>`;
   if (manuelCourant) $('rBarreS').innerHTML = '<div class="legS"><span class="sub">Séance manuelle : trace dessinée parcourue à vitesse constante (moyenne = distance ÷ durée, pauses comprises). Pas de vitesse max, de sauts ni de détection des roches ; la séance ne compte pas dans les records.</span></div>';
   const avecVent = !!ventCourant; if (avecVent) remplirVent();
-  $('pVent').hidden = $('pVmg').hidden = !avecVent; $('pMan').hidden = !avecVent || !manVent;
+  $('pVent').hidden = !avecVent; $('pVmg').hidden = !avecVent || !!s && !Seances.aVent(s.sport);   // VMG et allures : sports à vent seulement
+  $('pMan').hidden = !avecVent || !manVent;
   const avecSauts = sauts.length > 0; $('pSauts').hidden = !avecSauts;
   if (avecSauts) { $('sautsPan').hidden = true; $('pSauts').append($('sautsCorps')); }
   $('fResume').hidden = false;
@@ -1817,7 +1875,7 @@ function majVent() {
   manVent = ventCourant && (!seanceCourante || Seances.aVent(seanceCourante.sport)) ? Manoeuvres.detecter(pts, ventCourant) : null;
   bordSel = null; regate = seanceCourante ? Regate.lire(seanceCourante.id) : { manches: [] }; majVentTrace();
   bordsVent = manVent ? Manoeuvres.bords(pts, ventCourant).map(b => ({ ...b, q: pts.filter(p => p.t >= b.t0 && p.t <= b.t1) })).filter(b => b.q.length > 1 && !b.q.some(p => p.terre)) : []; dessinerMan();
-  $('modeAllure').hidden = !ventCourant; $('cVentL').hidden = !ventCourant;
+  $('modeAllure').hidden = !ventCourant;
   if (!ventCourant && modeTrace === 'allure') modeTrace = 'vitesse';
   majPastilleVent(); if (pts.length && pts[0].W != null) dessinerTrace(); majLegendeC(); majResume(); dessinerFrise();
 }
@@ -1870,9 +1928,9 @@ function remplirVent() {
     [ang(A.angTribord), 'angle au vent au près, tribord amures'], [ang(A.angBabord), 'angle au vent au près, bâbord amures'],
     ...(P30 ? [[(P30.approx ? '≈ ' : '') + ang(P30.angle), 'meilleur angle au près, tenu 30 s'], [ang(P30.tribord && P30.tribord.twa), 'meilleur angle, tribord amures'], [ang(P30.babord && P30.babord.twa), 'meilleur angle, bâbord amures']] : [])]
     .map(([x, l]) => `<div><b>${x}</b><small>${l}</small></div>`).join('');
-  const capC = c => c ? `<div><b>${V(c.vmg)}</b><small>cap ${Math.round(c.cap) % 360}° ${Vent.cardinal(c.cap)}<br>${Math.round(c.twa)}° du vent · ${heure(c.t).slice(0, 5)}</small></div>` : '<div><b>–</b></div>', K = A.caps || { pres: {}, portant: {} };
+  const milieu = pts[pts.length >> 1], capC = c => c ? `<div><b>${V(c.vmg)}</b><small>cap ${enCap(Magnetique.mag(c.cap, milieu))} ${Vent.cardinal(c.cap)}<br>${Math.round(c.twa)}° du vent · ${heure(c.t).slice(0, 5)}</small></div>` : '<div><b>–</b></div>', K = A.caps || { pres: {}, portant: {} };
   $('vCaps').innerHTML = '<span></span><small>bâbord amures</small><small>tribord amures</small><span>Près</span>' + capC(K.pres.babord) + capC(K.pres.tribord) + '<span>Portant</span>' + capC(K.portant.babord) + capC(K.portant.tribord);
-  $('vVmgNote').textContent = ventCourant.source !== 'arome' ? '' : "· d'après la prévision";
+  $('vVmgNote').textContent = '· caps magnétiques' + (ventCourant.source !== 'arome' ? '' : ', vent prévu');
   const al = A.allures || [0, 0, 0], C = ['#ff7ab6', '#9be15d', '#5ac8fa'];
   $('vBarre').innerHTML = al.map((x, i) => `<i style="width:${x * 100}%;background:${C[i]}"></i>`).join('');
   $('vK').innerHTML = al.map((x, i) => `<span><i style="background:${C[i]}"></i>${Vent.NOMS[i]} ${Math.round(x * 100)} %</span>`).join('');

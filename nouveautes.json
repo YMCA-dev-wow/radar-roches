@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 143,
+      "date": "2026-12-28",
+      "titre": "Frise : VMG, cap et angle au vent",
+      "points": [
+        "Dans le détail d'une séance, choisis les courbes de la frise : vitesse, vent, VMG, cap ou angle au vent. Les caps sont maintenant magnétiques, comme au compas.",
+        "Les empannages en douceur, sans ralentir, sont détectés (dériveur surtout). Quelques jibes de plus peuvent apparaître sur les anciennes séances.",
+        "En surf, en SUP et dans les autres sports sans vent, le détail de la séance n'affiche plus le panneau VMG et allures."
+      ]
+    },
+    {
       "id": 142,
       "date": "2026-12-28",
       "titre": "Détail de la séance : un panneau par sujet",

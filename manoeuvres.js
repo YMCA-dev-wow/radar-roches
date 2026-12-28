@@ -8,7 +8,7 @@
 //   vmin : relance comprise, jusqu'au bord stable suivant → « enchaîné ». Une chute au changement de pied ne fait donc pas rater le jibe.
 'use strict';
 const Manoeuvres = (() => {
-  const VERSION = 3;            // à augmenter quand la détection change (résultats en cache recalculés)
+  const VERSION = 4;            // à augmenter quand la détection change (résultats en cache recalculés)
   const ROT_MIN = 30;           // virage (°) à partir duquel la manœuvre est engagée
   const TROU_MAX = 120;         // s entre les deux bords ; au-delà c'est une pause (la fin du premier est quand même examinée : chutes)
   const AXE = 25;               // ° : bord presque face au vent ou plein vent arrière, amure incertaine
@@ -41,12 +41,36 @@ const Manoeuvres = (() => {
     return { at, n, G };
   }
 
+  // Empannage en douceur (dériveur, planche au portant) : le cap tourne lentement sans perte de vitesse, le bord stable le traverse sans s'arrêter.
+  // Bord coupé là où deux caps tenus 15 s au moins, écartés de JIBE_DOUX au moins, encadrent le vent arrière.
+  const JIBE_DOUX = 45;
+  const capMed = l => { const r = l[l.length >> 1], q = l.map(c => d180(c - r)).sort((x, y) => x - y); return (r + q[q.length >> 1] + 360) % 360; };
+  function separer({ at, n, G }, W) {
+    const L = [];
+    for (const g of G) {
+      if (g.b - g.a < 30) { L.push(g); continue; }
+      const C = [], R = [], runs = []; for (let s = g.a; s <= g.b; s++) { const c = cap(at[s], at[Math.min(n, s + 10)]); C.push(c); R.push(d180(Vent.a(W, at[s].t).dir - c)); }
+      for (let i = 0, j; i < R.length; i = j) { for (j = i; j < R.length && R[j] > 0 === R[i] > 0; j++); if (j - i < 15) continue; const p = runs[runs.length - 1]; if (p && p.s === R[i] > 0) p.j = j; else runs.push({ i, j, s: R[i] > 0 }); }
+      let deb = 0, p = runs[0]; const morceau = (i, j) => L.push({ doux: i > 0, a: g.a + i, b: g.a + j, c0: C[i], c: C[Math.max(i, j - 4)] });
+      for (let k = 1; k < runs.length; k++) {
+        const q = runs[k], c1 = capMed(C.slice(Math.max(p.i, p.j - 60), p.j)), c2 = capMed(C.slice(q.i, Math.min(q.j, q.i + 60)));
+        let arr = true; for (let i = p.j - 1; i <= q.i; i++) if (Math.abs(R[i]) < 90) arr = false;
+        if (!arr || p.s === q.s || Math.abs(d180(c2 - c1)) < JIBE_DOUX) { p = { i: p.i, j: q.j, s: q.s }; continue; }
+        let e = p.j - 1, d = q.i; while (e > p.i && Math.abs(d180(C[e] - c1)) > 15) e--; while (d < q.j - 1 && Math.abs(d180(C[d] - c2)) > 15) d++;
+        if (e - deb >= 5) morceau(deb, e); deb = d; p = { i: d, j: q.j, s: q.s };
+      }
+      if (!deb) L.push(g); else if (C.length - 1 - deb >= 5) morceau(deb, C.length - 1);
+    }
+    return { at, n, G: L };
+  }
+
   // Bords pour l'affichage → [{ t0, t1, lat, lon (milieu), cap (de bout en bout, °), ang (au vent, 0-180), v (moyenne, m/s) }]
+  // entiers : bords non coupés aux empannages en douceur (direction du vent d'après la trace : le vent n'y est pas encore sûr).
   // Deux bords stables qui se suivent sans virage n'en font qu'un.
-  function bords(pts, W) {
+  function bords(pts, W, entiers) {
     const z = W && pts && pts.length >= 30 ? stables(pts) : null; if (!z) return [];
-    const { at, n } = z, capB = l => cap(at[l.a], at[l.b]), L = [];
-    for (const g of z.G) { const l = { a: g.a, b: Math.min(n, g.b + 10) }, p = L[L.length - 1]; if (p && l.a - p.b < 5 && Math.abs(d180(capB(l) - capB(p))) < 25) p.b = l.b; else L.push(l); }
+    const { at, n, G } = entiers ? z : separer(z, W), capB = l => cap(at[l.a], at[l.b]), L = [];
+    for (const g of G) { const l = { a: g.a, b: Math.min(n, g.b + 10) }, p = L[L.length - 1]; if (p && l.a - p.b < 5 && Math.abs(d180(capB(l) - capB(p))) < 25) p.b = l.b; else L.push(l); }
     return L.map(l => {
       let v = 0; for (let s = l.a; s <= l.b; s++) v += at[s].v; const m = at[(l.a + l.b) >> 1], c = capB(l);
       return { t0: at[l.a].t, t1: at[l.b].t, t: m.t, lat: m.lat, lon: m.lon, cap: c, ang: Math.abs(d180(Vent.a(W, m.t).dir - c)), v: v / (l.b - l.a + 1) };
@@ -56,7 +80,7 @@ const Manoeuvres = (() => {
   // Suppose le même angle au vent sur les deux amures (faux avec un fort courant). W : vent prévu, qui départage le près du portant (juste à 80° près)
   // et garde ses vitesses. → { pts: [[t, v, raf, dir]], dir (moyenne), ecart (avec W, °, signé), n (paires), disp (dispersion, °) } ou null
   function ventTrace(pts, W) {
-    const B = bords(pts, W).filter(b => b.t1 - b.t0 >= 25000), L = [];
+    const B = bords(pts, W, true).filter(b => b.t1 - b.t0 >= 25000), L = [];
     for (let i = 1; i < B.length; i++) {
       const a = B[i - 1], b = B[i], ec = d180(b.cap - a.cap); if (b.t0 - a.t1 > 120000 || Math.abs(ec) < 65 || Math.abs(ec) > 130) continue;
       const t = (a.t1 + b.t0) / 2, d = (a.cap + ec / 2 + 360) % 360; if (Math.abs(d180(d - Vent.a(W, t).dir)) > 80) continue;
@@ -83,7 +107,7 @@ const Manoeuvres = (() => {
   // pts : [{ t (ms), lat, lon, v (m/s) }] ; W : vent. → [{ t, type: 'jibe'|'tack'|'droit', ve, vmin, vs (m/s), rot (°), amure: 'babord'|'tribord', lat, lon, t0, t1 }]
   function detecter(pts, W) {
     if (!W || !pts || pts.length < 30) return [];
-    const z = stables(pts); if (!z) return []; const { at, n, G } = z, R = [];
+    const z = stables(pts); if (!z) return []; const { at, n, G } = separer(z, W), R = [];
     // bord suivi d'une longue pause ou de rien : virage engagé au-delà de l'axe du vent, puis arrêt → manœuvre ratée ; sinon rien.
     // Moins de 3 min de trace après l'arrêt : retour au bord, pas une chute.
     // vitesse la plus basse entre la seconde a et la prise du nouveau bord : cap atteint sans saut (une chute fait sauter le cap du GPS)
@@ -112,8 +136,11 @@ const Manoeuvres = (() => {
     for (let k = 1; k <= G.length; k++) {
       const x = G[k - 1], y = G[k]; if (!y || y.a - (x.b + 10) > TROU_MAX) { chute(x); continue; }
       const dir = Vent.a(W, at[x.b].t).dir, rx = d180(dir - x.c), ry = d180(dir - y.c0), ch = Math.abs(d180(y.c0 - x.c)); // > 0 : vent par tribord
+      // caps tenus de part et d'autre du vent arrière : jibe même si le virage est faible ou déjà commencé au début du bord suivant
+      const tenu = (a, b) => { const l = []; for (let s = a; s <= b; s++) l.push(cap(at[s], at[Math.min(n, s + 10)])); return capMed(l); }, cx = tenu(Math.max(x.a, x.b - 60), x.b), cy = tenu(y.a, Math.min(y.b, y.a + 60)), sx = d180(dir - cx), sy = d180(dir - cy);
+      const doux = sx > 0 !== sy > 0 && Math.abs(sx) > 90 && Math.abs(sy) > 90 && Math.abs(d180(cy - cx)) >= JIBE_DOUX;
       const flou = r => Math.abs(r) < AXE || Math.abs(r) > 180 - AXE;
-      const autreAmure = ch >= 60 && (rx > 0 !== ry > 0) || ch >= 100 && (flou(rx) || flou(ry));
+      const autreAmure = ch >= 60 && (rx > 0 !== ry > 0) || ch >= 100 && (flou(rx) || flou(ry)) || doux;
       const fin = Math.min(n, y.a + 10);
       let ve = 0; for (let s = x.b; s < x.b + 10; s++) ve += at[s].v / 10;
       // virage suivi depuis la fin du bord ; arrêté dès que le rider n'avance plus (le cap du GPS ne veut plus rien dire)
@@ -129,7 +156,7 @@ const Manoeuvres = (() => {
         // reparti sur le même bord : ratée seulement si le virage avait déjà passé l'axe du vent (tack) ou du vent arrière (jibe)
         if (!arret || r < (versVent ? Math.abs(rx) : 180 - Math.abs(rx)) + 10 || flou(rx)) continue;
       }
-      const type = r < ROT_MIN ? 'droit' : versVent ? 'tack' : 'jibe';
+      const type = y.doux || doux && !arret && r >= ROT_MIN && r < 100 ? 'jibe' : r < ROT_MIN ? 'droit' : versVent ? 'tack' : 'jibe';
       let e = x.b, vmin = Infinity; for (let s = x.b; s <= fin; s++) if (at[s].v < vmin) { vmin = at[s].v; e = s; }
       let vsr = 0; for (let s = y.a; s < y.a + 10; s++) vsr += at[Math.min(n, s)].v / 10;
       R.push({ t: at[e].t, type, ve, vmin, vir: Math.max(vmin, virage(x.b, fin, type, rx)), vs: vsr, rot: Math.round(rot), amure: rx > 0 ? 'tribord' : 'babord', arret, lat: at[e].lat, lon: at[e].lon, t0: at[x.b].t, t1: at[fin].t });

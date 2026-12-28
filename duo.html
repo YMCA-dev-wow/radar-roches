@@ -60,6 +60,7 @@
 <script src="manoeuvres.js"></script>
 <script src="polaires.js"></script>
 <script src="duo.js"></script>
+<script src="magnetique.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), S = Seances, ID = new URLSearchParams(location.search).get('id'), NMAX = Duo.NMAX;
@@ -125,7 +126,7 @@ function rendreInstant() {
     const x = Math.max(0, avant(g.P, cur - 45000)); g.q.setLatLngs([...g.P.slice(x, avant(g.P, cur) + 1).map(p => [p.lat, p.lon]), [e.lat, e.lon]]);
   });
   const twa = E.map((e, i) => { const W = G[i].W; if (!e || !W || !(e.v >= 1.5)) return null; return Math.abs(((Vent.a(W, cur).dir - e.cap + 540) % 360) - 180); });
-  let h = tete() + `<tr><td>Vitesse</td>${E.map(e => vCell(e && e.v)).join('')}</tr><tr><td>Cap</td>${E.map(e => cell(e && e.v >= 1 ? Math.round(e.cap) % 360 + '°' : null)).join('')}</tr>`;
+  let h = tete() + `<tr><td>Vitesse</td>${E.map(e => vCell(e && e.v)).join('')}</tr><tr><td>Cap magnétique</td>${E.map(e => cell(e && e.v >= 1 ? String(Math.round(Magnetique.mag(e.cap, { ...e, t: cur })) % 360).padStart(3, '0') + '°' : null)).join('')}</tr>`;
   if (G.some(g => g.W)) h += `<tr><td>Angle au vent</td>${twa.map(x => cell(x == null ? null : Math.round(x) + '°')).join('')}</tr><tr><td>VMG</td>${twa.map((x, i) => vCell(x == null ? null : Math.abs(E[i].v * Math.cos(x * Math.PI / 180)))).join('')}</tr>`;
   h += `<tr><td>Distance de moi</td><td></td>${E.slice(1).map(e => { if (!e || !E[0]) return cell(null); const d = Traces.distM(E[0], e); if (d < 1000) return cell(Math.round(d), 'm'); const x = S.dist(d); return cell(x.n, x.u); }).join('')}</tr>`;
   $('inst').innerHTML = `<table>${h}</table>`;
