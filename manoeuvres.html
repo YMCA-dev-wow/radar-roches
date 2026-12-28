@@ -60,7 +60,7 @@ const V = ms => { const v = S.vit(ms); return `${v.n}<u>${v.u}</u>`; }, N = ms =
 const cellule = (b, l) => `<div><b>${b}</b><small>${l}</small></div>`;
 const hm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const NOM = { jibe: 'Jibe', tack: 'Tack', droit: 'Chute en ligne droite' }, AM = { babord: 'bâbord', tribord: 'tribord' };
-let s = null, P = null, W = null, L = [], filtre = 'tous', fiche = -1;   // fiche : manœuvre affichée (indice dans la liste filtrée)
+let s = null, P = null, W = null, BV = null, L = [], filtre = 'tous', fiche = -1;   // fiche : manœuvre affichée (indice dans la liste filtrée)
 
 Aide.sport = () => s && s.sport;
 const resume = () => 'seance.html?id=' + encodeURIComponent(ID);
@@ -102,13 +102,13 @@ function rendre() {
 
 // ---------- fiche d'une manœuvre ----------
 function rendreFiche(l) {
-  const m = l[fiche], e = etat(m), Q = P.filter(p => p.t >= m.t0 - 12000 && p.t <= m.t1 + 8000);
+  const m = l[fiche], g = Manoeuvres.angles(BV || (BV = Manoeuvres.bords(P, W)), m), e = etat(m), Q = P.filter(p => p.t >= m.t0 - 12000 && p.t <= m.t1 + 8000);
   $('titre').textContent = `${NOM[m.type]} · ${hm(m.t)}`;
   const coul = e === 'r' ? '#ff9f0a' : e === 'd' ? '#8fb3bb' : '#5ee6d6';
   $('page').innerHTML = `<div class="carteM">${plan(Q, m, coul)}</div>
     <div class="bloc"><div class="nav2"><button class="ico" id="prec" title="Précédent">‹</button><b>${m.type === 'droit' ? 'Non compté' : NOM[m.type] + (e ? ' sous le seuil' : ' réussi')} · ${fiche + 1} sur ${l.length}</b><button class="ico" id="suiv" title="Suivant">›</button></div>
-    <div class="grille">${cellule(V(m.ve), 'entrée')}${cellule(V(m.vmin), 'au plus bas')}${cellule(V(m.vs), 'sortie')}</div></div>
-    <div class="bloc"><div class="titreB">Vitesse <span class="lec" id="lec"></span></div><div id="courbe">${courbe(Q, m, coul)}</div><div class="sub">Glisse le doigt sur la courbe : le point blanc suit sur la trace.</div></div>
+    <div class="grille">${cellule(V(m.ve), 'entrée')}${cellule(V(m.vmin), 'au plus bas')}${cellule(V(m.vs), 'sortie')}</div>${g ? `<div class="grille">${cellule(g.avant + '°', 'au vent avant')}${cellule(g.apres + '°', 'au vent après')}${cellule(g.entre + '°', 'entre les bords')}</div>` : ''}</div>
+    <div class="bloc"><div class="titreB">Vitesse <span class="lec" id="lec"></span></div><div id="courbe">${courbe(Q, m, coul)}</div><div class="sub">Point de couleur sur la trace : la pointe du virage. Cercle blanc : la vitesse la plus basse au départ ; glisse le doigt sur la courbe, il suit.</div></div>
     <a class="btnL" href="rejeu.html?seance=${encodeURIComponent(ID)}&t=${m.t}">▶ Voir dans le rejeu</a>
     <div class="sub">Départ ${AM[m.amure]} amures. ${m.type === 'droit' ? 'Arrêt sans virage engagé (moins de 30°).' : `${m.type === 'jibe' ? 'Virage en t\'éloignant du vent' : 'Virage vers le vent'} de ${Math.abs(m.rot)}°${m.arret ? ' avant l\'arrêt' : ''}.`}</div>`;
   const aller = d => { fiche = (fiche + d + l.length) % l.length; history.replaceState(null, '', '#m' + fiche + '-' + filtre); rendre(); };
@@ -135,12 +135,12 @@ function plan(Q, m, coul) {
   const w = 340, h = 300, mg = 40, k = Math.cos(m.lat * Math.PI / 180), xs = Q.map(p => p.lon * k), ys = Q.map(p => -p.lat);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), r = Math.min((w - 2 * mg) / Math.max(x1 - x0, 2e-4), (h - 2 * mg) / Math.max(y1 - y0, 2e-4));
   const X = p => ((w - (x1 - x0) * r) / 2 + (p.lon * k - x0) * r).toFixed(1), Y = p => ((h - (y1 - y0) * r) / 2 + (-p.lat - y0) * r).toFixed(1);
-  plan.X = X; plan.Y = Y;
+  plan.X = X; plan.Y = Y; const pt = Manoeuvres.pointe(P, m, W);
   const ch = l => l.map((p, i) => (i ? 'L' : 'M') + X(p) + ' ' + Y(p)).join(''), a = Q[Q.length - 2], b = Q[Q.length - 1], v = Vent.a(W, m.t), ang = Math.atan2(-(b.lat - a.lat), (b.lon - a.lon) * k) * 180 / Math.PI;
   // échelle : 10, 20, 50 ou 100 m
   const parM = r / 111195, ec = [10, 20, 50, 100, 200].find(d => d * parM > 40) || 200;
   return `<svg viewBox="0 0 ${w} ${h}"><path d="${ch(Q)}" fill="none" stroke="#3f7f86" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/><path d="${ch(Q.filter(p => p.t >= m.t0 && p.t <= m.t1))}" fill="none" stroke="${coul}" stroke-width="4" stroke-linejoin="round"/>
-    <path d="M-7-6L7 0L-7 6Z" transform="translate(${X(b)} ${Y(b)}) rotate(${ang.toFixed(0)})" fill="#d6f3f1"/><circle cx="${X(Q[0])}" cy="${Y(Q[0])}" r="4.5" fill="#30d158"/><circle cx="${X(m)}" cy="${Y(m)}" r="6.5" fill="${coul}" stroke="#071318" stroke-width="2"/>
+    <path d="M-7-6L7 0L-7 6Z" transform="translate(${X(b)} ${Y(b)}) rotate(${ang.toFixed(0)})" fill="#d6f3f1"/><circle cx="${X(Q[0])}" cy="${Y(Q[0])}" r="4.5" fill="#30d158"/><circle cx="${X(pt)}" cy="${Y(pt)}" r="6.5" fill="${coul}" stroke="#071318" stroke-width="2"/>
     <g transform="translate(30 32) rotate(${v.dir.toFixed(0)})"><path d="M0-15V9M0 16L-6 6H6Z" stroke="#d6f3f1" stroke-width="2.4" fill="#d6f3f1"/></g><text x="54" y="37" fill="#d6f3f1" font-size="12">${S.vit(v.v).n} ${S.vit(v.v).u} ${Vent.cardinal(v.dir)}</text>
     <path d="M14 ${h - 12}h${(ec * parM).toFixed(1)}" stroke="#7fb8b2" stroke-width="2"/><g id="curP"><circle r="7.5" fill="none" stroke="#071318" stroke-width="4"/><circle r="7.5" fill="#fff" fill-opacity=".35" stroke="#fff" stroke-width="2.2"/></g><text x="14" y="${h - 18}" fill="#7fb8b2" font-size="10">${ec} m</text></svg>`;
 }

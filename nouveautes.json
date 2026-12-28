@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 138,
+      "date": "2026-12-28",
+      "titre": "Angles au vent sur la carte, reconnexions en portions",
+      "points": [
+        "Détail d'une séance : le bouton « ∠ Angles » de la légende écrit sur chaque bord l'angle au vent et la vitesse moyenne. Zoome pour en voir plus.",
+        "Jibes et tacks : le point est posé à la pointe du virage, avec les angles au vent avant et après et l'angle entre les deux bords.",
+        "Annoter les vagues : une reconnexion est maintenant la portion entre la sortie d'une vague et l'entrée dans la suivante, et les boutons ne sont plus cachés par la barre du bas."
+      ]
+    },
+    {
       "id": 137,
       "date": "2026-12-27",
       "titre": "Foils à compléter et image de séance : corrections",

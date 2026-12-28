@@ -91,13 +91,14 @@
   #vmDefil.long { max-height: 42vh; overflow: auto; } table.vh input.h { padding: 5px 2px; min-width: 64px; }
   .supL { border: 0; background: none; color: var(--muted); padding: 4px 6px; font-size: 14px; }
   #roseV { display: block; margin: 8px auto; width: 170px; height: 170px; touch-action: none; cursor: pointer; }
-  #legendeC .points { display: flex; gap: 5px; } #legendeC .points button { display: flex; align-items: center; gap: 6px; margin-top: 5px; padding: 2px 8px; font-size: 11px; line-height: 1.5; border-radius: 10px; }
+  #legendeC .points { display: flex; gap: 5px; flex-wrap: wrap; } #legendeC .points button { white-space: nowrap; } #legendeC .points button { display: flex; align-items: center; gap: 6px; margin-top: 5px; padding: 2px 8px; font-size: 11px; line-height: 1.5; border-radius: 10px; }
   .points i { width: 9px; height: 9px; border-radius: 50%; background: #fff; border: 1.5px solid #071318; } #bPSauts i { width: 14px; border-radius: 5px; background: #b9f3c9; } #legendeC .points button.sel { background: var(--accent); color: #04221f; border-color: var(--accent); font-weight: 600; }
+  .etiqB { display: block; width: max-content !important; height: auto !important; margin: 0 !important; transform-origin: 0 0; } .etiqB span { display: block; transform: translate(-50%, -50%); white-space: nowrap; font: 400 12px/1.5 system-ui, sans-serif; color: #a9cdd1; background: #071318e6; border: 1px solid #5ee6d6; border-radius: 9px; padding: 1px 7px; } .etiqB b { color: #fff; }
   .bulleM .leaflet-popup-content-wrapper, .bulleM .leaflet-popup-tip { background: #0c2329; color: #d6f3f1; } .bulleM .leaflet-popup-content { margin: 9px 12px; font-size: 13px; line-height: 1.45; } .bulleM a { color: #5ee6d6; }
   #legendeC .grad { height: 7px; border-radius: 4px; margin: 5px 0 2px; }
   #legendeC .ech { display: flex; justify-content: space-between; }
   #legR { position: absolute; right: 3px; top: 3px; width: 30px; height: 26px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 15px; justify-content: center; }
-  #legendeC .modes { padding-right: 28px; } #legendeC.red { cursor: pointer; min-width: 150px; padding-right: 34px; } #legendeC.red .modes, #legendeC.red .points { display: none; } #legendeC.red #legR { top: 50%; margin-top: -13px; }
+  #legendeC .modes { padding-right: 28px; } #legendeC.red { cursor: pointer; min-width: 150px; padding-right: 34px; } #legendeC.red .modes, #legendeC.red .points, #legendeC.red #aideB { display: none; } #legendeC.red #legR { top: 50%; margin-top: -13px; }
   .pastilleSaut { background: none; border: 0; }
   .pastilleSaut span { display: inline-block; transform: translate(-50%, -50%); padding: 1px 5px; border-radius: 9px; font: 600 11px/1.3 system-ui, sans-serif; color: #04221f; border: 1.5px solid #071318; white-space: nowrap; cursor: pointer; }
   #bandeauEx { position: absolute; left: 10px; top: 10px; right: 150px; z-index: 850; background: #0d2a2e; border: 1px solid var(--accent); border-radius: 12px; padding: 8px 34px 8px 12px; font-size: 13px; max-height: 60%; overflow: auto; }
@@ -232,7 +233,7 @@
     <div id="vagP" class="past" hidden title="Vagues : touche pour le détail"></div><button id="vagR" class="rondM plein" title="Afficher les vagues" aria-label="Afficher les vagues" hidden></button></div>
   <div id="legendeC"><button id="legR"></button><span id="legV" hidden>Couleur de la trace</span><div class="modes"><button data-v="vitesse">Vitesse</button><button data-v="profondeur">Profondeur</button><button data-v="allure" id="modeAllure" hidden>Allure</button><button data-v="aucune">Aucune</button></div>
     <div id="legendeAll" hidden><span><i style="background:#ff7ab6"></i>près</span><span><i style="background:#9be15d"></i>travers</span><span><i style="background:#5ac8fa"></i>portant</span></div>
-    <div id="legendeGrad"><div class="grad" id="gradC"></div><div class="ech"><span id="gradMin"></span><span id="gradMil"></span><span id="gradMax"></span></div></div><div class="points"><button id="bMan" hidden title="Afficher les jibes et tacks sur la carte"><i></i>Jibes et tacks</button><button id="bPSauts" hidden title="Afficher les sauts sur la carte"><i></i>Sauts</button></div></div>
+    <div id="legendeGrad"><div class="grad" id="gradC"></div><div class="ech"><span id="gradMin"></span><span id="gradMil"></span><span id="gradMax"></span></div></div><div class="points"><button id="bMan" hidden title="Afficher les jibes et tacks sur la carte"><i></i>Jibes et tacks</button><button id="bBords" hidden title="Angle au vent et vitesse moyenne de chaque bord">∠ Angles</button><button id="bPSauts" hidden title="Afficher les sauts sur la carte"><i></i>Sauts</button></div><div id="aideB" class="sub" hidden style="margin-top:5px">Zoome sur la trace pour voir les angles.</div></div>
   <div id="bandeauEx" hidden></div>
 </div>
 <div id="bas">
@@ -822,20 +823,42 @@ function majPastillesSauts() {
 }
 $('bPSauts').onclick = () => { Seances.setPref('fiche.sauts', !Seances.pref('fiche.sauts', true)); majPastillesSauts(); };
 // jibes et tacks sur la carte (bouton de la légende, masqués au départ, choix gardé) : point plein = réussi, cercle orange = sous le seuil
-const manLayer = L.layerGroup().addTo(map);
+const manLayer = L.layerGroup().addTo(map), bordsLayer = L.layerGroup().addTo(map); let bordsVent = [];
+// angle au vent et vitesse moyenne de chaque bord (bouton « Angles ») : seulement les bords assez longs à l'écran, sans se chevaucher, donc de plus en plus en zoomant
+function dessinerBords() {
+  bordsLayer.clearLayers(); const on = Seances.pref('fiche.bords', false); $('bBords').hidden = !bordsVent.length; $('bBords').classList.toggle('sel', on);
+  $('aideB').hidden = true; if (!on || !bordsVent.length) return;
+  const [f0, f1] = fenetre(), Z = map.getSize(), pris = [], P0 = p => map.latLngToContainerPoint([p.lat, p.lon]), l = [];
+  for (const b of bordsVent) {
+    if (b.t1 < f0 || b.t0 > f1) continue; const q = b.q, a = P0(q[0]), z = P0(q[q.length - 1]), long = a.distanceTo(z); if (long < 60) continue;
+    l.push({ b, long });
+  }
+  l.sort((x, y) => y.long - x.long);
+  // jamais sous un panneau posé sur la carte (pastilles, médaillon, légende)
+  const cR = map.getContainer().getBoundingClientRect(), caches = ['ventP', 'vagP', 'ventR', 'vagR', 'medaillon', 'medChoix', 'medAfficher', 'legendeC'].map(i => $(i)).filter(Boolean).concat([...map.getContainer().querySelectorAll('.leaflet-control')]).map(e => e.getBoundingClientRect()).filter(r => r.width).map(r => [r.left - cR.left - 50, r.top - cR.top - 13, r.right - cR.left + 50, r.bottom - cR.top + 13]);
+  for (const { b } of l) for (const f of [.5, .35, .65, .2, .8]) {
+    const p = b.q[Math.floor((b.q.length - 1) * f)], c = P0(p); if (c.x < 50 || c.y < 14 || c.x > Z.x - 50 || c.y > Z.y - 14 || caches.some(r => c.x > r[0] && c.x < r[2] && c.y > r[1] && c.y < r[3])) continue;
+    if (pris.some(o => Math.abs(o.x - c.x) < 104 && Math.abs(o.y - c.y) < 25)) continue; pris.push(c);
+    L.marker([p.lat, p.lon], { icon: L.divIcon({ className: 'etiqB', html: `<span><b>${Math.round(b.ang)}°</b> · ${fmtVit(b.v)}</span>`, iconSize: null }), keyboard: false }).on('click', () => seek(p.t)).addTo(bordsLayer); break;
+  }
+  $('aideB').hidden = pris.length > 0;
+}
+map.on('moveend', () => dessinerBords());
 function dessinerMan() {
-  manLayer.clearLayers();
+  manLayer.clearLayers(); dessinerBords();
   const l = (manVent || []).filter(m => m.type !== 'droit'), on = Seances.pref('fiche.man', false);
   $('bMan').hidden = !l.length; $('bMan').classList.toggle('sel', on); if (!on || !l.length) return;
   const sM = Seances.seuilMan(seanceCourante && seanceCourante.sport), [f0, f1] = fenetre();
   for (const m of l) {
     const ok = m.vmin >= sM, op = m.t < f0 || m.t > f1 ? .25 : 1;
-    const c = L.circleMarker([m.lat, m.lon], { radius: 6, color: ok ? '#071318' : '#ff9f0a', weight: ok ? 1.5 : 2.5, fillColor: ok ? '#fff' : '#071318', opacity: op, fillOpacity: op });
+    const g = Manoeuvres.angles(bordsVent, m), q = ventCourant ? Manoeuvres.pointe(pts, m, ventCourant) : m;   // posée à la pointe du virage
+    const c = L.circleMarker([q.lat, q.lon], { radius: 6, color: ok ? '#071318' : '#ff9f0a', weight: ok ? 1.5 : 2.5, fillColor: ok ? '#fff' : '#071318', opacity: op, fillOpacity: op });
     c._man = m;
-    c.bindPopup(`<b>${m.type === 'jibe' ? 'Jibe' : 'Tack'} ${ok ? 'réussi' : 'sous le seuil'}</b> · ${heure(m.t).slice(0, 5)}<br>${Seances.vit(m.ve).n} → <b>${Seances.vit(m.vmin).n}</b> → ${fmtVit(m.vs)}${seanceCourante ? `<br><a href="manoeuvres.html?seance=${encodeURIComponent(seanceCourante.id)}&t=${m.t}">Voir la manœuvre ›</a>` : ''}`, { className: 'bulleM', closeButton: false, autoPanPaddingTopLeft: [10, 140], autoPanPaddingBottomRight: [10, 20] });
-    c.on('click', () => seek(m.t)); c.addTo(manLayer);
+    c.bindPopup(`<b>${m.type === 'jibe' ? 'Jibe' : 'Tack'} ${ok ? 'réussi' : 'sous le seuil'}</b> · ${heure(m.t).slice(0, 5)}<br>${Seances.vit(m.ve).n} → <b>${Seances.vit(m.vmin).n}</b> → ${fmtVit(m.vs)}${g ? `<br>Au vent : ${g.avant}° → ${g.apres}°<br>Entre les bords : ${g.entre}°` : ''}${seanceCourante ? `<br><a href="manoeuvres.html?seance=${encodeURIComponent(seanceCourante.id)}&t=${m.t}">Voir la manœuvre ›</a>` : ''}`, { className: 'bulleM', closeButton: false, autoPanPaddingTopLeft: [10, 140], autoPanPaddingBottomRight: [138, 20] });
+    c.on('click', () => seek(q.t)); c.addTo(manLayer);
   }
 }
+$('bBords').onclick = () => { Seances.setPref('fiche.bords', !Seances.pref('fiche.bords', false)); dessinerBords(); };
 $('bMan').onclick = () => { Seances.setPref('fiche.man', !Seances.pref('fiche.man', false)); dessinerMan(); };
 const fr = (v, n = 1) => v.toFixed(n).replace('.', ',');
 function ptA(t) { // position et vitesse interpolées à l'instant t (recherche dichotomique)
@@ -1674,7 +1697,8 @@ function majPastilleVagues() {
 function majVent() {
   pts.forEach((p, i) => { p._i = i; });
   analyseVent = ventCourant ? Vent.analyse(pts, ventCourant) : null; analyseCle = '';
-  manVent = ventCourant && (!seanceCourante || Seances.aVent(seanceCourante.sport)) ? Manoeuvres.detecter(pts, ventCourant) : null; dessinerMan();
+  manVent = ventCourant && (!seanceCourante || Seances.aVent(seanceCourante.sport)) ? Manoeuvres.detecter(pts, ventCourant) : null;
+  bordsVent = manVent ? Manoeuvres.bords(pts, ventCourant).map(b => ({ ...b, q: pts.filter(p => p.t >= b.t0 && p.t <= b.t1) })).filter(b => b.q.length > 1 && !b.q.some(p => p.terre)) : []; dessinerMan();
   $('modeAllure').hidden = !ventCourant; $('cVentL').hidden = !ventCourant;
   if (!ventCourant && modeTrace === 'allure') modeTrace = 'vitesse';
   majPastilleVent(); if (pts.length && pts[0].W != null) dessinerTrace(); majLegendeC(); majResume(); dessinerFrise();

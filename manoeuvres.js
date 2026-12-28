@@ -13,9 +13,8 @@ const Manoeuvres = (() => {
   const cap = (a, b) => (Math.atan2((b.lon - a.lon) * Math.cos(a.lat * rad), b.lat - a.lat) / rad + 360) % 360;
   const dist = (a, b) => Math.hypot((b.lon - a.lon) * Math.cos(a.lat * rad), b.lat - a.lat) * 111195;
 
-  // pts : [{ t (ms), lat, lon, v (m/s) }] ; W : vent. → [{ t, type: 'jibe'|'tack'|'droit', ve, vmin, vs (m/s), rot (°), amure: 'babord'|'tribord', lat, lon, t0, t1 }]
-  function detecter(pts, W) {
-    if (!W || !pts || pts.length < 30) return [];
+  // trace à 1 point par seconde (at) et bords stables G [{ a, b (s, fenêtres de 10 s), c0 (cap au début), c (cap à la fin) }] ; null : trop court
+  function stables(pts) {
     // trace à 1 point par seconde (positions interpolées) ; coupures de plus de 15 s : pas de bord à cheval dessus
     const T0 = pts[0].t, n = Math.floor((pts[pts.length - 1].t - T0) / 1000), at = new Array(n + 1);
     for (let s = 0, i = 0; s <= n; s++) {
@@ -24,7 +23,7 @@ const Manoeuvres = (() => {
       at[s] = { t, lat: a.lat + f * (b.lat - a.lat), lon: a.lon + f * (b.lon - a.lon), v: a.v + f * (b.v - a.v), trou: b.t - a.t > 15000 };
     }
     // vitesse minimale d'un bord : moitié de la vitesse habituelle, entre 3 et 5 nd (dériveur ou planche lente ≠ foil)
-    const vs = pts.map(p => p.v).filter(v => v > 1.5).sort((a, b) => a - b); if (vs.length < 30) return [];
+    const vs = pts.map(p => p.v).filter(v => v > 1.5).sort((a, b) => a - b); if (vs.length < 30) return null;
     const vB = Math.max(1.5, Math.min(2.5, vs[vs.length >> 1] / 2));
     // bords : cap constant sur 10 s, prolongé tant qu'il ne s'écarte pas de plus de 45° du cap du bord ; 15 s au moins
     const L = [];
@@ -34,8 +33,32 @@ const Manoeuvres = (() => {
       const c = cap(a, b), l = L[L.length - 1];
       if (l && s - l.b <= 2 && Math.abs(d180(c - l.c)) < 45) { l.b = s; l.c = (l.c + d180(c - l.c) * .3 + 360) % 360; l.h.push(l.c); } else L.push({ a: s, b: s, c0: c, c, h: [c] });
     }
-    const G = L.filter(l => l.b - l.a >= 5), R = [];
+    const G = L.filter(l => l.b - l.a >= 5);
     for (const l of G) l.c = l.h[Math.max(0, l.h.length - 5)];   // cap du bord 4 s avant sa fin : le début du virage n'y est pas
+    return { at, n, G };
+  }
+
+  // Bords pour l'affichage → [{ t0, t1, lat, lon (milieu), cap (de bout en bout, °), ang (au vent, 0-180), v (moyenne, m/s) }]
+  // Deux bords stables qui se suivent sans virage n'en font qu'un.
+  function bords(pts, W) {
+    const z = W && pts && pts.length >= 30 ? stables(pts) : null; if (!z) return [];
+    const { at, n } = z, capB = l => cap(at[l.a], at[l.b]), L = [];
+    for (const g of z.G) { const l = { a: g.a, b: Math.min(n, g.b + 10) }, p = L[L.length - 1]; if (p && l.a - p.b < 5 && Math.abs(d180(capB(l) - capB(p))) < 25) p.b = l.b; else L.push(l); }
+    return L.map(l => {
+      let v = 0; for (let s = l.a; s <= l.b; s++) v += at[s].v; const m = at[(l.a + l.b) >> 1], c = capB(l);
+      return { t0: at[l.a].t, t1: at[l.b].t, t: m.t, lat: m.lat, lon: m.lon, cap: c, ang: Math.abs(d180(Vent.a(W, m.t).dir - c)), v: v / (l.b - l.a + 1) };
+    });
+  }
+  // angles autour d'une manœuvre → { avant, apres (au vent, °), entre (entre les deux caps, 0-180) } ou null. B : bords()
+  function angles(B, m) {
+    const a = B.filter(b => b.t0 < m.t0 && b.t1 >= m.t0 - 1000).pop(), p = B.find(b => b.t0 > m.t0 && b.t0 <= m.t1 && b.t1 >= m.t1 - 1000);
+    return a && p ? { avant: Math.round(a.ang), apres: Math.round(p.ang), entre: Math.round(Math.abs(d180(a.cap - p.cap))) } : null;
+  }
+
+  // pts : [{ t (ms), lat, lon, v (m/s) }] ; W : vent. → [{ t, type: 'jibe'|'tack'|'droit', ve, vmin, vs (m/s), rot (°), amure: 'babord'|'tribord', lat, lon, t0, t1 }]
+  function detecter(pts, W) {
+    if (!W || !pts || pts.length < 30) return [];
+    const z = stables(pts); if (!z) return []; const { at, n, G } = z, R = [];
     for (let k = 1; k < G.length; k++) {
       const x = G[k - 1], y = G[k]; if (y.a - (x.b + 10) > TROU_MAX) continue;
       const dir = Vent.a(W, at[x.b].t).dir, rx = d180(dir - x.c), ry = d180(dir - y.c0), ch = Math.abs(d180(y.c0 - x.c)); // > 0 : vent par tribord
@@ -62,6 +85,16 @@ const Manoeuvres = (() => {
       R.push({ t: at[e].t, type, ve, vmin, vs: vsr, rot: Math.round(rot), amure: rx > 0 ? 'tribord' : 'babord', arret, lat: at[e].lat, lon: at[e].lon, t0: at[x.b].t, t1: at[fin].t });
     }
     return R;
+  }
+
+  // Pointe du virage : point de la manœuvre le plus loin en travers du vent, côté du bord d'entrée (la trace y est dans l'axe du vent).
+  // Le long de cet axe, il n'y a souvent pas de maximum : le rider continue à descendre après un jibe, à remonter après un tack.
+  // → { t, lat, lon } ; pas de pointe nette (chute, demi-tour) : point de vitesse la plus basse. P : trace, W : vent
+  function pointe(P, m, W) {
+    const Q = P.filter(p => p.t >= m.t0 && p.t <= m.t1), bas = { t: m.t, lat: m.lat, lon: m.lon }; if (Q.length < 5 || m.type === 'droit') return bas;
+    const d = Vent.a(W, m.t).dir * rad, k = Math.cos(m.lat * rad), s = m.amure === 'tribord' ? -1 : 1; let b = 0, mx = -Infinity;
+    Q.forEach((p, i) => { const x = s * ((p.lon - m.lon) * k * Math.cos(d) - (p.lat - m.lat) * Math.sin(d)); if (x > mx) { mx = x; b = i; } });
+    return b < 2 || b > Q.length - 3 ? bas : { t: Q[b].t, lat: Q[b].lat, lon: Q[b].lon };
   }
 
   // manœuvres d'une séance, gardées en cache tant que les fichiers et le vent ne changent pas.
@@ -93,5 +126,5 @@ const Manoeuvres = (() => {
     return `<svg style="display:block;width:100%;height:52px;margin:8px 0 4px" viewBox="0 0 300 52" preserveAspectRatio="none">${l.map((m, i) => `<rect x="${(i * w + w * .12).toFixed(1)}" width="${(w * .76).toFixed(1)}" y="${Math.min(47, y(m.vmin)).toFixed(1)}" height="${Math.max(3, 50 - y(m.vmin)).toFixed(1)}" fill="${m.vmin >= seuil ? 'var(--ac, #5ee6d6)' : 'var(--warn, #ff9f0a)'}"/>`).join('')}<line x1="0" x2="300" y1="${s}" y2="${s}" stroke="var(--mu, #7fa7ae)" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/></svg>`;
   }
 
-  return { VERSION, cle, detecter, deSeance, complet, bilan, barres };
+  return { VERSION, cle, detecter, pointe, bords, angles, deSeance, complet, bilan, barres };
 })();
