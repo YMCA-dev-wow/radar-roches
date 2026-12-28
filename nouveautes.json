@@ -2,6 +2,15 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 147,
+      "date": "2026-12-29",
+      "titre": "Vagues surfées : corrections",
+      "points": [
+        "Achievements : dans les sports de vagues, les badges de vagues passent avant les records de distance, de durée et de vitesse.",
+        "Récap : le temps total en vague s'affiche en heures."
+      ]
+    },
+    {
       "id": 146,
       "date": "2026-12-28",
       "titre": "Vagues surfées",

@@ -74,7 +74,7 @@ const Achievements = (() => {
     return out;
   }
   function exploits(s, MM, bilans, hors) {
-    const out = exploitsVagues(s, hors), jb = bil(s, MM, 'jibe'), seuil = S.vit(S.seuilMan(s.sport)).n.replace(/,0$/, '') + ' ' + S.vit(1).u, regle = `Un jibe est enchaîné si la vitesse ne descend pas sous ${seuil} jusqu'au bord suivant, changement de pieds compris.`;
+    const out = [], jb = bil(s, MM, 'jibe'), seuil = S.vit(S.seuilMan(s.sport)).n.replace(/,0$/, '') + ' ' + S.vit(1).u, regle = `Un jibe est enchaîné si la vitesse ne descend pas sous ${seuil} jusqu'au bord suivant, changement de pieds compris.`;
     if (jb && jb.n) {
       let se = 0, a = null, m = { n: 0 }; const ok = q => Manoeuvres.enchaine(q, S.seuilMan(s.sport));
       for (const q of jb.l) { if (ok(q)) { if (!se++) a = q.t; if (se > m.n) m = { n: se, a, b: q.t }; } else se = 0; }
@@ -101,7 +101,7 @@ const Achievements = (() => {
   }
   // l : toutes les séances ; bilans : bilans du radar de la séance
   function de(s, l, MM = new Map(), bilans = [], vagues = new Map()) {
-    VG = vagues; const hors = non(), h = [...(hors.has('palier') ? [] : palier(s, l)), ...(hors.has('palvag') ? [] : palierVagues(s, l)), ...records(s, l, MM, hors), ...exploits(s, MM, bilans, hors)], a = autoderision(s, MM, hors), n = MAX - Math.min(a.length, Math.max(1, MAX - h.length));
+    VG = vagues; const hors = non(), R = records(s, l, MM, hors), vag = b => b.e === '🌊' || b.e === '🔗', h = [...(hors.has('palier') ? [] : palier(s, l)), ...(hors.has('palvag') ? [] : palierVagues(s, l)), ...R.filter(vag), ...exploitsVagues(s, hors), ...R.filter(b => !vag(b)), ...exploits(s, MM, bilans, hors)], a = autoderision(s, MM, hors), n = MAX - Math.min(a.length, Math.max(1, MAX - h.length));
     return a.length ? [...h.slice(0, n), ...a.slice(0, MAX - Math.min(n, h.length))] : h.slice(0, MAX);
   }
   const choisir = (id, oui) => { const n = non(); if (oui) n.delete(id); else n.add(id); S.setPref('achNon', [...n]); };

@@ -9,6 +9,8 @@ const Surf = (() => {
   // mêmes sports que les détections de annoter.html
   const surfe = sp => foil(sp) || (n => /surf|sup|foil|beach|dock/i.test(n) && !/wing|kite|wind[ -]?(surf|foil)|prone|^downwind/i.test(n))(nom(sp));
   const lireA = () => { try { const d = JSON.parse(localStorage.getItem(CLE)); if (d && d.seances) return d; } catch {} return { seances: {}, envoye: 0, modif: 0, dernier: null, filtre: 'surf' }; };
+  let brutA = null, parA = {};   // annotations relues seulement si elles ont changé (clé de chaque séance)
+  const annotDe = id => { const b = localStorage.getItem(CLE); if (b !== brutA) { brutA = b; parA = lireA().seances; } return parA[id]; };
   const fiche = id => lireA().seances[id] || { annotations: [] };
   const commun = (a, b) => Math.min(a.t1, b.t1) - Math.max(a.t0, b.t0), memes = (a, b) => commun(a, b) > .3 * Math.min(a.t1 - a.t0, b.t1 - b.t0);
 
@@ -47,7 +49,7 @@ const Surf = (() => {
 
   const lireTrace = async s => { const R = []; for (const x of s.sources) R.push(S.corriger(x, Traces.lire(await S.contenu(x), await S.nomSource(x)))); return Traces.fusionner(R).pts; };
   const h32 = t => { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return h; };
-  const cle = s => [VERSION, Vagues.VERSION, s.sources.join('|'), s.t0, s.t1, Math.round(s.dist), Math.round(s.tTerre || 0), h32(nom(s.sport)), foil(s.sport), h32(JSON.stringify(lireA().seances[s.id] || 0))].join(';');
+  const cle = s => [VERSION, Vagues.VERSION, s.sources.join('|'), s.t0, s.t1, Math.round(s.dist), Math.round(s.tTerre || 0), h32(nom(s.sport)), foil(s.sport), h32(JSON.stringify(annotDe(s.id) || 0))].join(';');
   // vagues d'une séance, gardées tant que la trace, le sport et les annotations ne changent pas ; null : sport sans vagues, séance manuelle. seulementLu : rien n'est calculé
   async function complet(s, P, seulementLu) {
     if (!s || s.manuel || !surfe(s.sport)) return null;
@@ -73,6 +75,6 @@ const Surf = (() => {
   }
   const retirees = s => fiche(s.id).annotations.filter(a => a.type === 'non' && a.source === 'séance');
   function retablir(s, a) { const D = lireA(), f = D.seances[s.id]; if (!f) return; f.annotations = f.annotations.filter(x => !(x.type === 'non' && x.source === 'séance' && x.t0 === a.t0 && x.t1 === a.t1)); if (!f.annotations.length && !f.complete && f.cap == null) delete D.seances[s.id]; ecrire(D); }
-  const duree = ms => { const x = Math.round(ms / 1000); return x < 60 ? x + ' s' : Math.floor(x / 60) + ' min ' + String(x % 60).padStart(2, '0'); };
+  const duree = ms => { const x = Math.round(ms / 1000); return x < 60 ? x + ' s' : x >= 3600 ? Math.floor(x / 3600) + ' h ' + String(Math.floor(x / 60) % 60).padStart(2, '0') : Math.floor(x / 60) + ' min ' + String(x % 60).padStart(2, '0'); };
   return { surfe, foil, composer, stats, complet, plusieurs, retirer, retirees, retablir, duree, mesure };
 })();
