@@ -829,7 +829,7 @@ function majPastillesSauts() {
   if (on) sautsLayer.addTo(map); else sautsLayer.remove();
 }
 $('bPSauts').onclick = () => { Seances.setPref('fiche.sauts', !Seances.pref('fiche.sauts', true)); majPastillesSauts(); };
-// jibes et tacks sur la carte (bouton de la légende, masqués au départ, choix gardé) : point plein = réussi, cercle orange = sous le seuil
+// jibes et tacks sur la carte (bouton de la légende, masqués au départ, choix gardé) : point blanc = enchaîné, blanc cerclé d'orange = réussi sans enchaîner, sombre cerclé d'orange = raté
 const manLayer = L.layerGroup().addTo(map), bordsLayer = L.layerGroup().addTo(map); let bordsVent = [], bordSel = null, regate = { manches: [] };   // bordSel : bord mis en évidence (étiquette touchée)
 const enCap = d => String(Math.round(d) % 360).padStart(3, '0') + '°';
 function texteBord(b) {
@@ -865,11 +865,11 @@ function dessinerMan() {
   $('bMan').hidden = !l.length; $('bMan').classList.toggle('sel', on); if (!on || !l.length) return;
   const sM = Seances.seuilMan(seanceCourante && seanceCourante.sport), [f0, f1] = fenetre();
   for (const m of l) {
-    const ok = m.vmin >= sM, op = m.t < f0 || m.t > f1 ? .25 : 1;
+    const ok = Manoeuvres.reussi(m, sM), en = Manoeuvres.enchaine(m, sM), op = m.t < f0 || m.t > f1 ? .25 : 1;
     const g = Manoeuvres.angles(bordsVent, m), q = ventCourant ? Manoeuvres.pointe(pts, m, ventCourant) : m;   // posée à la pointe du virage
-    const c = L.circleMarker([q.lat, q.lon], { radius: 6, color: ok ? '#071318' : '#ff9f0a', weight: ok ? 1.5 : 2.5, fillColor: ok ? '#fff' : '#071318', opacity: op, fillOpacity: op });
+    const c = L.circleMarker([q.lat, q.lon], { radius: 6, color: en ? '#071318' : '#ff9f0a', weight: en ? 1.5 : 2.5, fillColor: ok ? '#fff' : '#071318', opacity: op, fillOpacity: op });
     c._man = m;
-    c.bindPopup(`<b>${m.type === 'jibe' ? 'Jibe' : 'Tack'} ${ok ? 'réussi' : 'sous le seuil'}</b> · ${heure(m.t).slice(0, 5)}<br>${Seances.vit(m.ve).n} → <b>${Seances.vit(m.vmin).n}</b> → ${fmtVit(m.vs)}${g ? `<br>Au vent : ${g.avant}° → ${g.apres}°<br>Entre les bords : ${g.entre}°` : ''}${seanceCourante ? `<br><a href="manoeuvres.html?seance=${encodeURIComponent(seanceCourante.id)}&t=${m.t}">Voir la manœuvre ›</a>` : ''}`, { className: 'bulleM', closeButton: false, autoPanPaddingTopLeft: [10, 140], autoPanPaddingBottomRight: [138, 20] });
+    c.bindPopup(`<b>${m.type === 'jibe' ? 'Jibe' : 'Tack'} ${en ? 'enchaîné' : ok ? 'réussi, pas enchaîné' : 'raté'}</b> · ${heure(m.t).slice(0, 5)}<br>${Seances.vit(m.ve).n} → <b>${Seances.vit(m.vir).n}</b> → ${fmtVit(m.vs)}${g ? `<br>Au vent : ${g.avant}° → ${g.apres}°<br>Entre les bords : ${g.entre}°` : ''}${seanceCourante ? `<br><a href="manoeuvres.html?seance=${encodeURIComponent(seanceCourante.id)}&t=${m.t}">Voir la manœuvre ›</a>` : ''}`, { className: 'bulleM', closeButton: false, autoPanPaddingTopLeft: [10, 140], autoPanPaddingBottomRight: [138, 20] });
     c.on('click', () => seek(q.t)); c.addTo(manLayer);
   }
 }
@@ -1783,10 +1783,10 @@ function remplirVent() {
   const BM = manVent ? Manoeuvres.bilan(manVent.filter(m => m.t >= a && m.t <= b), Seances.seuilMan(seanceCourante && seanceCourante.sport)) : null;
   // jibes et tacks de la portion : réussite, vitesse gardée, réussite selon l'amure de départ
   const C2 = (b, l) => `<div><b>${b}</b><small>${l}</small></div>`, sM = Seances.seuilMan(seanceCourante && seanceCourante.sport);
-  const cote = (x, nom) => ['babord', 'tribord'].map(k => { const l = x.l.filter(m => m.amure === k); return l.length ? C2(`${l.filter(m => m.vmin >= sM).length}<u>/ ${l.length}</u>`, `${nom}, départ ${k === 'babord' ? 'bâbord' : 'tribord'}`) : ''; }).join('');
-  const lig = (x, nom) => C2(`${x.ok}<u>/ ${x.n}</u>`, nom + ' réussis') + (x.ok ? C2(V(x.garde), 'gardés en moyenne, ' + nom) : '') + cote(x, nom);
+  const cote = (x, nom) => ['babord', 'tribord'].map(k => { const l = x.l.filter(m => m.amure === k); return l.length ? C2(`${l.filter(m => Manoeuvres.reussi(m, sM)).length}<u>/ ${l.length}</u>`, `${nom}, départ ${k === 'babord' ? 'bâbord' : 'tribord'}`) : ''; }).join('');
+  const lig = (x, nom) => C2(`${x.ok}<u>/ ${x.n}</u>`, nom + ' réussis') + (x.n ? C2(`${x.ench}<u>/ ${x.n}</u>`, 'dont enchaînés, ' + nom) : '') + (x.ok ? C2(V(x.garde), 'gardés en moyenne, ' + nom) : '') + cote(x, nom);
   $('vMan').innerHTML = !BM ? '' : `<h2 style="display:flex;align-items:center">Jibes et tacks${seanceCourante && manVent.length ? `<a href="manoeuvres.html?seance=${encodeURIComponent(seanceCourante.id)}" style="margin-left:auto;text-transform:none;letter-spacing:0;font-size:13px;font-weight:400;color:#5ee6d6">Voir la liste ›</a>` : ''}</h2>` +
-    (BM.jibe.n || BM.tack.n || BM.droits.length ? `<div class="grilleR">${lig(BM.jibe, 'jibes')}${lig(BM.tack, 'tacks')}${BM.droits.length ? C2(BM.droits.length, BM.droits.length > 1 ? 'chutes non comptées' : 'chute non comptée') : ''}</div>${Manoeuvres.barres(manVent.filter(m => m.t >= a && m.t <= b), sM)}<div class="sub">Réussi : jamais sous ${fmtVit(sM).replace(',0', '')}.</div>` : '<div class="sub">Aucune manœuvre sur cette portion.</div>');
+    (BM.jibe.n || BM.tack.n || BM.droits.length ? `<div class="grilleR">${lig(BM.jibe, 'jibes')}${lig(BM.tack, 'tacks')}${BM.droits.length ? C2(BM.droits.length, BM.droits.length > 1 ? 'chutes non comptées' : 'chute non comptée') : ''}</div>${Manoeuvres.barres(manVent.filter(m => m.t >= a && m.t <= b), sM)}<div class="sub">Réussi : jamais sous ${fmtVit(sM).replace(',0', '')} pendant le virage. Enchaîné : jusqu'au bord suivant.</div>` : '<div class="sub">Aucune manœuvre sur cette portion.</div>');
   const P30 = Vent.anglePres(pts.filter(p => p.t >= a && p.t <= b), ventCourant);
   $('vVmg').innerHTML = [[A.vmgPres ? V(A.vmgPres) : '–', 'VMG moyenne au près'],
     [ang(A.angTribord), 'angle au vent au près, tribord amures'], [ang(A.angBabord), 'angle au vent au près, bâbord amures'],

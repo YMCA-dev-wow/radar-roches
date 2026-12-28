@@ -30,7 +30,8 @@
   .lig { display: grid; grid-template-columns: 14px 42px 1fr auto; gap: 8px; align-items: center; width: 100%; padding: 10px 2px; border: 0; border-bottom: 1px solid var(--ln); border-radius: 0; background: none; color: var(--tx); font-size: 13.5px; text-align: left; cursor: pointer; }
   .lig:last-child { border-bottom: 0; }
   .lig i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ac); background: var(--ac); }
-  .lig i.r { border-color: var(--warn); background: none; } .lig i.d { border-color: var(--mu); background: none; }
+  .lig i.c { background: none; } .lig i.r { border-color: var(--warn); background: none; } .lig i.d { border-color: var(--mu); background: none; }
+  .leg span { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; line-height: 1.4; color: var(--mu); padding: 2px 0; } .leg i { width: 10px; height: 10px; flex: none; border-radius: 50%; border: 2px solid var(--ac); background: var(--ac); } .leg i.c { background: none; } .leg i.r { border-color: var(--warn); background: none; }
   .lig .q { color: var(--mu); } .lig .v { font-variant-numeric: tabular-nums; white-space: nowrap; } .lig .v b { color: var(--ac); } .lig .v b.r { color: var(--warn); } .lig .v b.d { color: var(--mu); }
   .seuil { display: flex; align-items: center; gap: 8px; font-size: 13px; } .seuil span { flex: 1; } .seuil button { width: 36px; height: 36px; padding: 0; justify-content: center; } .seuil b { min-width: 58px; text-align: center; }
   .sub { color: var(--mu); font-size: 12px; line-height: 1.4; }
@@ -72,7 +73,7 @@ $('retour').onclick = e => {
 window.addEventListener('popstate', () => { const m = /^#m(\d+)-(\w+)$/.exec(location.hash); if (m) { filtre = m[2]; fiche = +m[1]; } else fiche = -1; rendre(); });
 
 const choisies = () => filtre === 'tous' ? L.filter(m => m.type !== 'droit') : L.filter(m => m.type === filtre);
-const seuil = () => S.seuilMan(s.sport), etat = m => m.type === 'droit' ? 'd' : m.vmin >= seuil() ? '' : 'r';
+const seuil = () => S.seuilMan(s.sport), etat = m => m.type === 'droit' ? 'd' : !Manoeuvres.reussi(m, seuil()) ? 'r' : Manoeuvres.enchaine(m, seuil()) ? '' : 'c';   // '' enchaîné, c réussi sans enchaîner, r raté, d non compté
 
 function rendre() {
   if (!s) return;
@@ -80,17 +81,18 @@ function rendre() {
   if (fiche >= 0) return rendreFiche(l);
   const B = Manoeuvres.bilan(L, seuil()), sp = S.sport(s.sport), nM = B.jibe.n + B.tack.n;
   $('titre').textContent = 'Jibes et tacks';
-  const T = filtre === 'jibe' ? B.jibe : filtre === 'tack' ? B.tack : null, cote = a => { const x = T.l.filter(m => m.amure === a); return `${x.filter(m => m.vmin >= seuil()).length}<u>/ ${x.length}</u>`; };
-  const mieux = T && T.l.reduce((a, m) => !a || m.vmin > a.vmin ? m : a, null);
+  const T = filtre === 'jibe' ? B.jibe : filtre === 'tack' ? B.tack : null, cote = a => { const x = T.l.filter(m => m.amure === a); return `${x.filter(m => Manoeuvres.reussi(m, seuil())).length}<u>/ ${x.length}</u>`; };
+  const mieux = T && T.l.reduce((a, m) => !a || m.vir > a.vir ? m : a, null);
   const sv = S.vit(seuil());
   let h = `<div class="sel">${[['tous', 'Tous ' + nM], ['jibe', 'Jibes ' + B.jibe.n], ['tack', 'Tacks ' + B.tack.n], ['droit', 'Non comptés ' + B.droits.length]].map(([k, t]) => `<button data-f="${k}" class="${k === filtre ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   if (filtre === 'droit') h += '<div class="bloc sub">Chutes en ligne droite suivies d\'un départ de l\'autre côté : le virage n\'était pas commencé, elles ne comptent ni comme jibe ni comme tack.</div>';
   else {
-    h += `<div class="bloc"><div class="grille">${T ? cellule(cote('babord'), 'réussis, départ bâbord amures') + cellule(cote('tribord'), 'réussis, départ tribord amures') + cellule(mieux ? V(mieux.vmin) : '–', mieux ? 'le meilleur, à ' + hm(mieux.t) : 'le meilleur')
-      : cellule(`${B.jibe.ok}<u>/ ${B.jibe.n}</u>`, 'jibes réussis') + cellule(`${B.tack.ok}<u>/ ${B.tack.n}</u>`, 'tacks réussis') + cellule(nM ? Math.round(100 * (B.jibe.ok + B.tack.ok) / nM) + '<u>%</u>' : '–', 'de réussite')}</div></div>`;
-    h += `<div class="bloc"><div class="seuil"><span>Réussi si la vitesse reste au-dessus de<div class="sub"></div></span><button data-s="-0.5" title="Baisser">−</button><b>${sv.n.replace(/,0$/, '')} ${sv.u}</b><button data-s="0.5" title="Monter">+</button></div></div>`;
+    h += `<div class="bloc"><div class="grille">${T ? cellule(cote('babord'), 'réussis, départ bâbord amures') + cellule(cote('tribord'), 'réussis, départ tribord amures') + cellule(mieux ? V(mieux.vir) : '–', mieux ? 'le meilleur, à ' + hm(mieux.t) : 'le meilleur')
+      : cellule(`${B.jibe.ok}<u>/ ${B.jibe.n}</u>`, 'jibes réussis') + cellule(`${B.tack.ok}<u>/ ${B.tack.n}</u>`, 'tacks réussis') + cellule(nM ? Math.round(100 * (B.jibe.ok + B.tack.ok) / nM) + '<u>%</u>' : '–', 'de réussite')}</div><div class="grille">${(T ? [T] : [B.jibe, B.tack]).map(x => cellule(`${x.ench}<u>/ ${x.n}</u>`, 'dont enchaînés' + (T ? '' : x === B.jibe ? ', jibes' : ', tacks'))).join('')}</div></div>`;
+    h += `<div class="bloc leg"><span><i></i>enchaîné : vitesse au-dessus du seuil jusqu'au bord suivant</span><span><i class="c"></i>réussi : au-dessus du seuil pendant le virage, chute ou arrêt à la relance</span><span><i class="r"></i>raté : sous le seuil dans le virage</span></div>`;
+    h += `<div class="bloc"><div class="seuil"><span>Seuil de vitesse<div class="sub"></div></span><button data-s="-0.5" title="Baisser">−</button><b>${sv.n.replace(/,0$/, '')} ${sv.u}</b><button data-s="0.5" title="Monter">+</button></div></div>`;
   }
-  h += l.length ? `<div class="bloc"><div class="titreB">Départ <span>entrée → mini → sortie (${sv.u})</span></div>${l.map((m, i) => `<button class="lig" data-i="${i}"><i class="${etat(m)}"></i><span>${hm(m.t)}</span><span class="q">${filtre === 'tous' ? NOM[m.type] + ' · ' : ''}${AM[m.amure]}</span><span class="v">${N(m.ve)} → <b class="${etat(m)}">${N(m.vmin)}</b> → ${N(m.vs)}</span></button>`).join('')}</div>`
+  h += l.length ? `<div class="bloc"><div class="titreB">Départ <span>entrée → mini du virage → sortie (${sv.u})</span></div>${l.map((m, i) => `<button class="lig" data-i="${i}"><i class="${etat(m)}"></i><span>${hm(m.t)}</span><span class="q">${filtre === 'tous' ? NOM[m.type] + ' · ' : ''}${AM[m.amure]}</span><span class="v">${N(m.ve)} → <b class="${etat(m)}">${N(m.vir)}</b> → ${N(m.vs)}</span></button>`).join('')}</div>`
     : '<div class="bloc sub">Aucune manœuvre ici.</div>';
   h += `<div class="sub">Type lu au début de la manœuvre : en t'éloignant du vent, jibe ; vers le vent, tack. Vent ${{ saisi: 'saisi', trace: 'déduit de la trace' }[W.source] || 'prévu par AROME'} : ${Vent.cardinal(Vent.a(W, s.t0).dir)} ${Math.round(Vent.a(W, s.t0).dir)}°. Si le classement semble faux, corrige la direction dans <a href="rejeu.html?seance=${encodeURIComponent(ID)}">le rejeu</a> (menu ⋮ → Vent).</div>`;
   $('page').innerHTML = h;
@@ -106,9 +108,9 @@ function rendreFiche(l) {
   $('titre').textContent = `${NOM[m.type]} · ${hm(m.t)}`;
   const coul = e === 'r' ? '#ff9f0a' : e === 'd' ? '#8fb3bb' : '#5ee6d6';
   $('page').innerHTML = `<div class="carteM">${plan(Q, m, coul)}</div>
-    <div class="bloc"><div class="nav2"><button class="ico" id="prec" title="Précédent">‹</button><b>${m.type === 'droit' ? 'Non compté' : NOM[m.type] + (e ? ' sous le seuil' : ' réussi')} · ${fiche + 1} sur ${l.length}</b><button class="ico" id="suiv" title="Suivant">›</button></div>
-    <div class="grille">${cellule(V(m.ve), 'entrée')}${cellule(V(m.vmin), 'au plus bas')}${cellule(V(m.vs), 'sortie')}</div>${g ? `<div class="grille">${cellule(g.avant + '°', 'au vent avant')}${cellule(g.apres + '°', 'au vent après')}${cellule(g.entre + '°', 'entre les bords')}</div>` : ''}</div>
-    <div class="bloc"><div class="titreB">Vitesse <span class="lec" id="lec"></span></div><div id="courbe">${courbe(Q, m, coul)}</div><div class="sub">Point de couleur sur la trace : la pointe du virage. Cercle blanc : la vitesse la plus basse au départ ; glisse le doigt sur la courbe, il suit.</div></div>
+    <div class="bloc"><div class="nav2"><button class="ico" id="prec" title="Précédent">‹</button><b>${m.type === 'droit' ? 'Non compté' : NOM[m.type] + ({ r: ' raté', c: ' réussi, pas enchaîné' }[e] || ' réussi et enchaîné')} · ${fiche + 1} sur ${l.length}</b><button class="ico" id="suiv" title="Suivant">›</button></div>
+    <div class="grille">${cellule(V(m.ve), 'entrée')}${cellule(V(m.vir), 'au plus bas du virage')}${cellule(V(m.vs), 'sortie')}</div>${g ? `<div class="grille">${cellule(g.avant + '°', 'au vent avant')}${cellule(g.apres + '°', 'au vent après')}${cellule(g.entre + '°', 'entre les bords')}</div>` : ''}</div>
+    <div class="bloc"><div class="titreB">Vitesse <span class="lec" id="lec"></span></div><div id="courbe">${courbe(Q, m, coul)}</div><div class="sub">Point de couleur sur la trace : la pointe du virage. Cercle blanc : au départ, la vitesse la plus basse, relance comprise ; glisse le doigt sur la courbe, il suit.</div></div>
     <a class="btnL" href="rejeu.html?seance=${encodeURIComponent(ID)}&t=${m.t}">▶ Voir dans le rejeu</a>
     <div class="sub">Départ ${AM[m.amure]} amures. ${m.type === 'droit' ? 'Arrêt sans virage engagé (moins de 30°).' : `${m.type === 'jibe' ? 'Virage en t\'éloignant du vent' : 'Virage vers le vent'} de ${Math.abs(m.rot)}°${m.arret ? ' avant l\'arrêt' : ''}.`}</div>`;
   const aller = d => { fiche = (fiche + d + l.length) % l.length; history.replaceState(null, '', '#m' + fiche + '-' + filtre); rendre(); };

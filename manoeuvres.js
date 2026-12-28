@@ -3,10 +3,12 @@
 //   il abat (s'éloigne du vent) → jibe ; il lofe (vient vers le vent) → tack ;
 //   il tombe en fin de virage et met plus de 2 min à repartir, ou ne repart pas → jibe ou tack raté, si l'axe du vent était passé ;
 //   il s'arrête sans avoir tourné, puis repart de l'autre côté → « droit » : chute en ligne droite, comptée ni l'un ni l'autre.
-// Réussie : la vitesse ne descend jamais sous le seuil du sport (Plus → Sports), appliqué à l'affichage, pas ici.
+// Deux vitesses mini par manœuvre, comparées au seuil du sport (Plus → Sports) à l'affichage, pas ici :
+//   vir  : jusqu'à ce que le nouveau bord soit pris (cap à 60° au-delà du vent arrière en jibe, à 40° du vent en tack) → « réussi » ;
+//   vmin : relance comprise, jusqu'au bord stable suivant → « enchaîné ». Une chute au changement de pied ne fait donc pas rater le jibe.
 'use strict';
 const Manoeuvres = (() => {
-  const VERSION = 2;            // à augmenter quand la détection change (résultats en cache recalculés)
+  const VERSION = 3;            // à augmenter quand la détection change (résultats en cache recalculés)
   const ROT_MIN = 30;           // virage (°) à partir duquel la manœuvre est engagée
   const TROU_MAX = 120;         // s entre les deux bords ; au-delà c'est une pause (la fin du premier est quand même examinée : chutes)
   const AXE = 25;               // ° : bord presque face au vent ou plein vent arrière, amure incertaine
@@ -71,6 +73,7 @@ const Manoeuvres = (() => {
     let x = 0, y = 0; for (const g of G) { x += g.p * Math.sin(g.d * rad); y += g.p * Math.cos(g.d * rad); }
     return { pts: P, dir: (Math.atan2(x, y) / rad + 360) % 360, ecart: ec[ec.length >> 1], ecartMax: Math.max(...ec.map(Math.abs)), n: G.length, sur: L.length, disp: disp[disp.length >> 1] };
   }
+  const reussi = (m, seuil) => m.vir >= seuil, enchaine = (m, seuil) => m.vmin >= seuil;
   // angles autour d'une manœuvre → { avant, apres (au vent, °), entre (entre les deux caps, 0-180) } ou null. B : bords()
   function angles(B, m) {
     const a = B.filter(b => b.t0 < m.t0 && b.t1 >= m.t0 - 1000).pop(), p = B.find(b => b.t0 > m.t0 && b.t0 <= m.t1 && b.t1 >= m.t1 - 1000);
@@ -83,6 +86,15 @@ const Manoeuvres = (() => {
     const z = stables(pts); if (!z) return []; const { at, n, G } = z, R = [];
     // bord suivi d'une longue pause ou de rien : virage engagé au-delà de l'axe du vent, puis arrêt → manœuvre ratée ; sinon rien.
     // Moins de 3 min de trace après l'arrêt : retour au bord, pas une chute.
+    // vitesse la plus basse entre la seconde a et la prise du nouveau bord : cap atteint sans saut (une chute fait sauter le cap du GPS)
+    // et tenu à la seconde suivante ; bord jamais pris avant fin : jusqu'à fin
+    const virage = (a, fin, type, rx) => {
+      let v = at[a].v, tenu = false, r0 = Math.abs(rx); for (let s = a + 1; s < fin; s++) {
+        v = Math.min(v, at[s].v); if (type === 'droit') continue; const r = d180(Vent.a(W, at[s].t).dir - cap(at[s - 1], at[s + 1])) * Math.sign(rx);
+        const pris = r < 0 && (type === 'jibe' ? r >= -120 : r <= -40 && r > -120); if (pris && tenu) return v; tenu = pris && Math.abs(d180(r - r0)) < 90; r0 = r;
+      }
+      return Math.min(v, at[fin].v);
+    };
     const chute = x => {
       const rx = d180(Vent.a(W, at[x.b].t).dir - x.c); if (Math.abs(rx) < AXE || Math.abs(rx) > 180 - AXE) return;
       let ve = 0; for (let s = x.b; s < x.b + 10; s++) ve += at[s].v / 10;
@@ -95,7 +107,7 @@ const Manoeuvres = (() => {
       if (!bas || n - s < 180) return;
       const versVent = rot > 0 === rx > 0, r = Math.abs(rot), fin = Math.min(n, s + 12); if (r < (versVent ? Math.abs(rx) : 180 - Math.abs(rx)) + 10) return;
       let e = s; for (let i = x.b; i <= fin; i++) if (at[i].v < at[e].v) e = i; if (at[e].v > stop) return;   // seulement ralenti
-      R.push({ t: at[e].t, type: versVent ? 'tack' : 'jibe', ve, vmin: at[e].v, vs: at[fin].v, rot: Math.round(rot), amure: rx > 0 ? 'tribord' : 'babord', arret: true, lat: at[e].lat, lon: at[e].lon, t0: at[x.b].t, t1: at[fin].t });
+      R.push({ t: at[e].t, type: versVent ? 'tack' : 'jibe', ve, vmin: at[e].v, vir: Math.max(at[e].v, virage(x.b, fin, versVent ? 'tack' : 'jibe', rx)), vs: at[fin].v, rot: Math.round(rot), amure: rx > 0 ? 'tribord' : 'babord', arret: true, lat: at[e].lat, lon: at[e].lon, t0: at[x.b].t, t1: at[fin].t });
     };
     for (let k = 1; k <= G.length; k++) {
       const x = G[k - 1], y = G[k]; if (!y || y.a - (x.b + 10) > TROU_MAX) { chute(x); continue; }
@@ -120,7 +132,7 @@ const Manoeuvres = (() => {
       const type = r < ROT_MIN ? 'droit' : versVent ? 'tack' : 'jibe';
       let e = x.b, vmin = Infinity; for (let s = x.b; s <= fin; s++) if (at[s].v < vmin) { vmin = at[s].v; e = s; }
       let vsr = 0; for (let s = y.a; s < y.a + 10; s++) vsr += at[Math.min(n, s)].v / 10;
-      R.push({ t: at[e].t, type, ve, vmin, vs: vsr, rot: Math.round(rot), amure: rx > 0 ? 'tribord' : 'babord', arret, lat: at[e].lat, lon: at[e].lon, t0: at[x.b].t, t1: at[fin].t });
+      R.push({ t: at[e].t, type, ve, vmin, vir: Math.max(vmin, virage(x.b, fin, type, rx)), vs: vsr, rot: Math.round(rot), amure: rx > 0 ? 'tribord' : 'babord', arret, lat: at[e].lat, lon: at[e].lon, t0: at[x.b].t, t1: at[fin].t });
     }
     return R;
   }
@@ -151,18 +163,18 @@ const Manoeuvres = (() => {
     const c = await S.cacheLire(k); if (c && c.cle === cl && (!angle || c.ang !== undefined)) return c;
     const Q = await lire(), sec = t => Q.some(p => p.terre && Math.abs(p.t - t) < 5000), l = detecter(Q, W).filter(m => !sec(m.t)); const r = { cle: cl, l, ang: Vent.anglePres(Q, W) }; await S.cacheEcrire(k, r); return r;
   }
-  // l : manœuvres, seuil (m/s) → jibes, tacks { l, n, ok, garde (vitesse mini moyenne des réussis) }, droits (chutes en ligne droite)
+  // l : manœuvres, seuil (m/s) → jibes, tacks { l, n, ok (réussis), ench (dont enchaînés), garde (vitesse mini moyenne dans le virage des réussis) }, droits (chutes en ligne droite)
   function bilan(l, seuil) {
-    const un = type => { const x = l.filter(m => m.type === type), ok = x.filter(m => m.vmin >= seuil); return { l: x, n: x.length, ok: ok.length, garde: ok.length ? ok.reduce((a, m) => a + m.vmin, 0) / ok.length : 0 }; };
+    const un = type => { const x = l.filter(m => m.type === type), ok = x.filter(m => reussi(m, seuil)); return { l: x, n: x.length, ok: ok.length, ench: x.filter(m => enchaine(m, seuil)).length, garde: ok.length ? ok.reduce((a, m) => a + m.vir, 0) / ok.length : 0 }; };
     return { jibe: un('jibe'), tack: un('tack'), droits: l.filter(m => m.type === 'droit') };
   }
 
-  // une barre par manœuvre (vitesse la plus basse) ; pointillé : seuil. Couleurs : theme.css, sinon celles du rejeu
+  // une barre par manœuvre (vitesse la plus basse du virage), pâle si réussie sans être enchaînée ; pointillé : seuil. Couleurs : theme.css, sinon celles du rejeu
   function barres(man, seuil) {
     const l = man.filter(m => m.type !== 'droit'); if (!l.length) return '';
-    const mx = Math.max(seuil * 1.5, ...l.map(m => m.vmin)), w = 300 / l.length, y = v => 50 - v / mx * 46, s = y(seuil).toFixed(1);
-    return `<svg style="display:block;width:100%;height:52px;margin:8px 0 4px" viewBox="0 0 300 52" preserveAspectRatio="none">${l.map((m, i) => `<rect x="${(i * w + w * .12).toFixed(1)}" width="${(w * .76).toFixed(1)}" y="${Math.min(47, y(m.vmin)).toFixed(1)}" height="${Math.max(3, 50 - y(m.vmin)).toFixed(1)}" fill="${m.vmin >= seuil ? 'var(--ac, #5ee6d6)' : 'var(--warn, #ff9f0a)'}"/>`).join('')}<line x1="0" x2="300" y1="${s}" y2="${s}" stroke="var(--mu, #7fa7ae)" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/></svg>`;
+    const mx = Math.max(seuil * 1.5, ...l.map(m => m.vir)), w = 300 / l.length, y = v => 50 - v / mx * 46, s = y(seuil).toFixed(1);
+    return `<svg style="display:block;width:100%;height:52px;margin:8px 0 4px" viewBox="0 0 300 52" preserveAspectRatio="none">${l.map((m, i) => `<rect x="${(i * w + w * .12).toFixed(1)}" width="${(w * .76).toFixed(1)}" y="${Math.min(47, y(m.vir)).toFixed(1)}" height="${Math.max(3, 50 - y(m.vir)).toFixed(1)}" fill="${m.vir >= seuil ? 'var(--ac, #5ee6d6)' : 'var(--warn, #ff9f0a)'}"${m.vir >= seuil && m.vmin < seuil ? ' opacity=".45"' : ''}/>`).join('')}<line x1="0" x2="300" y1="${s}" y2="${s}" stroke="var(--mu, #7fa7ae)" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/></svg>`;
   }
 
-  return { VERSION, cle, detecter, pointe, bords, angles, ventTrace, deSeance, complet, bilan, barres };
+  return { VERSION, reussi, enchaine, cle, detecter, pointe, bords, angles, ventTrace, deSeance, complet, bilan, barres };
 })();

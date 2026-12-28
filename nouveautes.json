@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 141,
+      "date": "2026-12-28",
+      "titre": "Jibes et tacks : réussis et enchaînés",
+      "points": [
+        "Un jibe ou un tack est réussi si la vitesse tient pendant le virage. Une chute juste après, au changement de pied par exemple, ne le fait plus rater.",
+        "Nouveau chiffre « dont enchaînés » : ceux où la vitesse tient aussi jusqu'au bord suivant. C'est l'ancien calcul des réussis.",
+        "Les taux de réussite des anciennes séances augmentent donc. Les badges (série, sans faute, records…) comptent les enchaînés : ils ne changent pas."
+      ]
+    },
+    {
       "id": 140,
       "date": "2026-12-28",
       "titre": "Parcours de régate, étiquettes au choix",

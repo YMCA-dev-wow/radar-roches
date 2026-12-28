@@ -166,10 +166,10 @@ function tableau() {
     if (g.W) { r.man = Manoeuvres.bilan(Manoeuvres.detecter(P, g.W).filter(m => !P.some(p => p.terre && Math.abs(p.t - m.t) < 5000)), S.seuilMan(s.sport)); r.ang = Vent.anglePres(P, g.W); r.vmg = Vent.analyse(P.filter(p => !p.terre), g.W); }
     return r;
   });
-  const vt = x => { const v = S.vit(x); return [v.n, v.u]; }, pos = x => x > 0 ? x : null, man = k => r => r.man && r.man[k].n ? r.man[k].ok : null;
+  const vt = x => { const v = S.vit(x); return [v.n, v.u]; }, pos = x => x > 0 ? x : null, man = k => r => r.man && r.man[k].n ? r.man[k].ok : null, ench = k => r => r.man && r.man[k].n ? r.man[k].ench : null;
   // [nom, valeur, affichage, sens : 1 le plus grand est mis en avant, -1 le plus petit]
   const L = [['Distance', r => r.c.dist, x => { const d = S.dist(x); return [d.n, d.u]; }, 1], ['Max 2 s', r => pos(r.c.v2s), (x, r) => [(r.pos ? '≈ ' : '') + S.vit(x).n, S.vit(x).u], 1, r => r.pos], ['Max 100 m', r => pos(r.c.v100), vt, 1], ['Max 500 m', r => pos(r.c.v500), vt, 1], ['Moy. en déplacement', r => pos(r.c.vDepl), vt, 1],
-    ['En déplacement', r => 100 * Math.min(1, r.c.tDepl / Math.max(1, r.c.tMer)), x => [Math.round(x), '%'], 1], ['Jibes réussis', man('jibe'), (x, r) => [x, '/ ' + r.man.jibe.n], 1], ['Tacks réussis', man('tack'), (x, r) => [x, '/ ' + r.man.tack.n], 1],
+    ['En déplacement', r => 100 * Math.min(1, r.c.tDepl / Math.max(1, r.c.tMer)), x => [Math.round(x), '%'], 1], ['Jibes réussis', man('jibe'), (x, r) => [x, '/ ' + r.man.jibe.n], 1], ['Dont enchaînés', ench('jibe'), (x, r) => [x, '/ ' + r.man.jibe.n], 1], ['Tacks réussis', man('tack'), (x, r) => [x, '/ ' + r.man.tack.n], 1], ['Dont enchaînés', ench('tack'), (x, r) => [x, '/ ' + r.man.tack.n], 1],
     ['Meilleur angle au près', r => r.ang && r.ang.angle, (x, r) => [(r.ang.approx ? '≈ ' : '') + Math.round(x) + '°', ''], -1], ['Meilleure VMG au près', r => r.vmg && pos(r.vmg.bestUp), vt, 1], ['Meilleure VMG au portant', r => r.vmg && pos(r.vmg.bestDown), vt, 1]];
   let h = tete();
   for (const [nom, f, txt, sens, flou] of L) {   // flou : valeur affichée mais pas classée

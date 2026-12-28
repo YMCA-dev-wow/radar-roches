@@ -196,7 +196,7 @@ const Annee = (() => {
       let ms = null; try { ms = await Manoeuvres.deSeance(s); } catch { continue; } if (!ms) continue;
       const seuil = S.seuilMan(s.sport), B = Manoeuvres.bilan(ms, seuil); if (!M.has(s.sport)) M.set(s.sport, { sport: s.sport, seuil, jibe: neuf(), tack: neuf(), seances: [] });
       const o = M.get(s.sport), m = new Date(s.t0).getMonth(); o.seances.push({ s, B });
-      for (const k of ['jibe', 'tack']) { const x = o[k]; for (const q of B[k].l) { const ok = q.vmin >= seuil; x.n++; x.mois[m].n++; if (ok) { x.ok++; x.mois[m].ok++; x.somme += q.vmin; x.serie = Math.max(x.serie, ++x.cours); } else x.cours = 0; } }
+      for (const k of ['jibe', 'tack']) { const x = o[k]; for (const q of B[k].l) { const ok = Manoeuvres.reussi(q, seuil); x.n++; if (Manoeuvres.enchaine(q, seuil)) x.ench = (x.ench || 0) + 1; x.mois[m].n++; if (ok) { x.ok++; x.mois[m].ok++; x.somme += q.vir; } if (Manoeuvres.enchaine(q, seuil)) x.serie = Math.max(x.serie, ++x.cours); else x.cours = 0; } }
     }
     return [...M.values()].filter(o => o.jibe.n + o.tack.n >= 10).map(o => {
       for (const k of ['jibe', 'tack']) o[k].garde = o[k].ok ? o[k].somme / o[k].ok : 0;
@@ -329,10 +329,10 @@ const Annee = (() => {
         <div class="anNote">Réussite par mois (%)</div>
         <svg viewBox="0 0 300 112" class="anSvg"><line x1="0" y1="96" x2="300" y2="96" stroke="#14403f"/>${T.mois.map((x, i) => { if (!x.n) return ''; const p = Math.round(100 * x.ok / x.n), h = Math.max(2, p * .8); return `<rect x="${3 + i * 25}" y="${(96 - h).toFixed(1)}" width="18" height="${h.toFixed(1)}" rx="3" fill="#5ee6d6"/><text x="${12 + i * 25}" y="${(92 - h).toFixed(1)}" fill="#d6f3f1" font-size="9" text-anchor="middle">${p}</text>`; }).join('')}
         <g fill="#7fb8b2" font-size="9" text-anchor="middle">${'JFMAMJJASOND'.split('').map((l, i) => `<text x="${12 + i * 25}" y="109">${l}</text>`).join('')}</g></svg>
-        <div class="anGrille">${T.ok ? tuile(vU(T.garde)[0], vU(T.garde)[1], 'gardés en moyenne') : ''}${T.serie > 1 ? tuile(T.serie, '', 'réussis d\'affilée, record') : ''}
+        <div class="anGrille">${T.ok ? tuile(vU(T.garde)[0], vU(T.garde)[1], 'gardés en moyenne') : ''}${tuile(T.ench || 0, '', 'dont enchaînés')}${T.serie > 1 ? tuile(T.serie, '', 'enchaînés d\'affilée, record') : ''}
         ${U.n ? tuile(U.ok + ' / ' + U.n, '', autre + ' réussis') : ''}
         ${b ? tuile(b.ok + ' / ' + b.n, '', 'meilleure séance · ' + dateC(b.s.t0), 'anLien" data-s="' + esc(b.s.id)) : ''}</div>
-        <div class="anNote">Réussi : la vitesse ne descend jamais sous ${sn.replace(/,0$/, '')} ${su} (réglable par sport dans Plus → Réglages généraux). Les chutes en ligne droite ne comptent pas.</div>` });
+        <div class="anNote">Réussi : la vitesse ne descend jamais sous ${sn.replace(/,0$/, '')} ${su} pendant le virage ; enchaîné : jusqu'au bord suivant (seuil réglable par sport dans Plus → Réglages généraux). Les chutes en ligne droite ne comptent pas.</div>` });
     }
     // 6. lieux
     {
