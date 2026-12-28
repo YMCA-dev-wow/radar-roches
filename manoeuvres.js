@@ -1,13 +1,14 @@
 // Jibes et tacks d'une séance de sport à vent, d'après la trace et le vent (vent.js).
 // Une manœuvre se lit entre deux bords stables. Son type vient de la trajectoire AU DÉBUT, tant que le rider avance encore :
 //   il abat (s'éloigne du vent) → jibe ; il lofe (vient vers le vent) → tack ;
+//   il tombe en fin de virage et met plus de 2 min à repartir, ou ne repart pas → jibe ou tack raté, si l'axe du vent était passé ;
 //   il s'arrête sans avoir tourné, puis repart de l'autre côté → « droit » : chute en ligne droite, comptée ni l'un ni l'autre.
 // Réussie : la vitesse ne descend jamais sous le seuil du sport (Plus → Sports), appliqué à l'affichage, pas ici.
 'use strict';
 const Manoeuvres = (() => {
-  const VERSION = 1;            // à augmenter quand la détection change (résultats en cache recalculés)
+  const VERSION = 2;            // à augmenter quand la détection change (résultats en cache recalculés)
   const ROT_MIN = 30;           // virage (°) à partir duquel la manœuvre est engagée
-  const TROU_MAX = 120;         // s entre les deux bords ; au-delà c'est une pause
+  const TROU_MAX = 120;         // s entre les deux bords ; au-delà c'est une pause (la fin du premier est quand même examinée : chutes)
   const AXE = 25;               // ° : bord presque face au vent ou plein vent arrière, amure incertaine
   const rad = Math.PI / 180, d180 = x => ((x % 360) + 540) % 360 - 180;
   const cap = (a, b) => (Math.atan2((b.lon - a.lon) * Math.cos(a.lat * rad), b.lat - a.lat) / rad + 360) % 360;
@@ -59,8 +60,24 @@ const Manoeuvres = (() => {
   function detecter(pts, W) {
     if (!W || !pts || pts.length < 30) return [];
     const z = stables(pts); if (!z) return []; const { at, n, G } = z, R = [];
-    for (let k = 1; k < G.length; k++) {
-      const x = G[k - 1], y = G[k]; if (y.a - (x.b + 10) > TROU_MAX) continue;
+    // bord suivi d'une longue pause ou de rien : virage engagé au-delà de l'axe du vent, puis arrêt → manœuvre ratée ; sinon rien.
+    // Moins de 3 min de trace après l'arrêt : retour au bord, pas une chute.
+    const chute = x => {
+      const rx = d180(Vent.a(W, at[x.b].t).dir - x.c); if (Math.abs(rx) < AXE || Math.abs(rx) > 180 - AXE) return;
+      let ve = 0; for (let s = x.b; s < x.b + 10; s++) ve += at[s].v / 10;
+      const lent = ve * .4, stop = Math.max(.8, ve * .2); let rot = 0, c = x.c, s = x.b, bas = false;
+      for (; s + 2 <= n && s < x.b + 45; s++) {
+        if (at[s].trou || at[s + 2].trou) return;
+        if (s > x.b + 2 && (at[s].v + at[s + 1].v + at[s + 2].v) / 3 < lent) { bas = true; break; }
+        const q = cap(at[s], at[s + 2]); if (Math.abs(rot) < 180) rot += d180(q - c); c = q;
+      }
+      if (!bas || n - s < 180) return;
+      const versVent = rot > 0 === rx > 0, r = Math.abs(rot), fin = Math.min(n, s + 12); if (r < (versVent ? Math.abs(rx) : 180 - Math.abs(rx)) + 10) return;
+      let e = s; for (let i = x.b; i <= fin; i++) if (at[i].v < at[e].v) e = i; if (at[e].v > stop) return;   // seulement ralenti
+      R.push({ t: at[e].t, type: versVent ? 'tack' : 'jibe', ve, vmin: at[e].v, vs: at[fin].v, rot: Math.round(rot), amure: rx > 0 ? 'tribord' : 'babord', arret: true, lat: at[e].lat, lon: at[e].lon, t0: at[x.b].t, t1: at[fin].t });
+    };
+    for (let k = 1; k <= G.length; k++) {
+      const x = G[k - 1], y = G[k]; if (!y || y.a - (x.b + 10) > TROU_MAX) { chute(x); continue; }
       const dir = Vent.a(W, at[x.b].t).dir, rx = d180(dir - x.c), ry = d180(dir - y.c0), ch = Math.abs(d180(y.c0 - x.c)); // > 0 : vent par tribord
       const flou = r => Math.abs(r) < AXE || Math.abs(r) > 180 - AXE;
       const autreAmure = ch >= 60 && (rx > 0 !== ry > 0) || ch >= 100 && (flou(rx) || flou(ry));

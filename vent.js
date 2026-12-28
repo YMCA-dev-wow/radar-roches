@@ -146,13 +146,15 @@ const Vent = (() => {
   // Allures (angle au vent) : près < 70°, travers 70–110°, portant > 110°. VMG = v·cos(angle) ; meilleure VMG sur 10 s en ligne droite.
   const MOUV = 2.5, NOMS = ['près', 'travers', 'portant'];
   const allure = twa => twa < 70 ? 0 : twa <= 110 ? 1 : 2;
+  // écart admis entre deux points (ms) : 5 s, ou 1,5 fois le pas habituel (12 s au plus) pour les montres qui n'enregistrent qu'un point toutes les 7 à 10 s
+  const ecartMax = pts => { const l = pts.slice(1).map((p, i) => p.t - pts[i].t).sort((x, y) => x - y); return Math.max(5000, Math.min(12000, l[l.length >> 1] * 1.5)); };
   function analyse(pts, W) {
-    const n = pts.length; if (n < 3 || !W) return null;
+    const n = pts.length; if (n < 3 || !W) return null; const trou = ecartMax(pts), fin = 10000 + (trou > 5000 ? trou : 0);
     const twa = new Float32Array(n), rel = new Float32Array(n), up = new Float32Array(n), dt = new Float32Array(n), mouv = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
       const w = a(W, pts[i].t), r = ((w.dir - pts[i].cap + 540) % 360) - 180; // > 0 : vent par tribord
       rel[i] = r; twa[i] = Math.abs(r); up[i] = pts[i].v * Math.cos(rad(twa[i]));
-      dt[i] = i < n - 1 ? Math.min(5000, pts[i + 1].t - pts[i].t) / 1000 : 0; mouv[i] = pts[i].v >= MOUV;
+      dt[i] = i < n - 1 ? Math.min(trou, pts[i + 1].t - pts[i].t) / 1000 : 0; mouv[i] = pts[i].v >= MOUV;
     }
     const temps = [0, 0, 0]; let sPres = 0, tPres = 0; const angP = { tribord: [0, 0], babord: [0, 0] };
     for (let i = 0; i < n; i++) {
@@ -165,11 +167,11 @@ const Vent = (() => {
     const caps = { pres: { babord: null, tribord: null }, portant: { babord: null, tribord: null } }, ec = (x, y) => Math.abs(((x - y + 540) % 360) - 180);
     for (let i = 0, j = 0; i < n; i++) {
       if (j < i) j = i;
-      while (j + 1 < n && pts[j + 1].t - pts[i].t <= 10000) j++;
+      while (j + 1 < n && pts[j + 1].t - pts[i].t <= fin) j++;
       const d = (pts[j].t - pts[i].t) / 1000; if (d < 9 || !mouv[i]) continue;
       let x = 0, y = 0, ok = true;
       for (let k = i; k < j; k++) {
-        const e = pts[k + 1].t - pts[k].t; if (!mouv[k] || e > 5000) { ok = false; break; }
+        const e = pts[k + 1].t - pts[k].t; if (!mouv[k] || e > trou) { ok = false; break; }
         const c = rad(pts[k].cap), m = pts[k].v * e / 1000; x += m * Math.sin(c); y += m * Math.cos(c);
       }
       if (!ok) continue;
@@ -190,14 +192,14 @@ const Vent = (() => {
   // Une seule amure : l'angle dépend de la direction prévue (approx). → { angle, approx, babord: {twa, t}, tribord } ou null
   function anglePres(pts, W) {
     const n = pts.length, R = { babord: null, tribord: null }; if (n < 10 || !W) return null;
-    const ec = (x, y) => Math.abs(((x - y + 540) % 360) - 180), bon = p => p.v >= MOUV && !p.terre;
+    const ec = (x, y) => Math.abs(((x - y + 540) % 360) - 180), bon = p => p.v >= MOUV && !p.terre, trou = ecartMax(pts), fin = 30000 + (trou > 5000 ? trou : 3000);
     for (let i = 0, j = 0; i < n; i++) {
       if (j < i) j = i;
-      while (j + 1 < n && pts[j].t - pts[i].t < 30000 && pts[j + 1].t - pts[i].t <= 33000) j++;
+      while (j + 1 < n && pts[j].t - pts[i].t < 30000 && pts[j + 1].t - pts[i].t <= fin) j++;
       if (pts[j].t - pts[i].t < 29000 || !bon(pts[i])) continue;
       let x = 0, y = 0, ok = true;
       for (let k = i; k < j; k++) {
-        const e = pts[k + 1].t - pts[k].t; if (!bon(pts[k]) || e > 5000) { ok = false; i = k; break; }   // aucune fenêtre contenant k ne convient
+        const e = pts[k + 1].t - pts[k].t; if (!bon(pts[k]) || e > trou) { ok = false; i = k; break; }   // aucune fenêtre contenant k ne convient
         const c = rad(pts[k].cap), m = pts[k].v * e / 1000; x += m * Math.sin(c); y += m * Math.cos(c);
       }
       if (!ok) continue;

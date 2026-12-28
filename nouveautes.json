@@ -2,6 +2,15 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 139,
+      "date": "2026-12-28",
+      "titre": "Jibes ratés oubliés, angle au près des collègues",
+      "points": [
+        "Jibes et tacks : une chute en sortie de virage compte maintenant comme ratée même si on met plus de 2 minutes à repartir. Le taux de réussite des anciennes séances peut baisser un peu.",
+        "Meilleur angle et meilleure VMG au près : calculés aussi pour les montres qui n'enregistrent qu'un point toutes les 7 à 10 secondes, par exemple dans la comparaison avec un collègue."
+      ]
+    },
+    {
       "id": 138,
       "date": "2026-12-28",
       "titre": "Angles au vent sur la carte, reconnexions en portions",
