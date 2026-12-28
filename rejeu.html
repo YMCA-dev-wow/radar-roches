@@ -134,7 +134,10 @@
   #resume { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; text-align: center; font-variant-numeric: tabular-nums; cursor: pointer; padding-top: 4px; }
   #resume b { display: block; font-size: 16px; line-height: 1.15; } #resume small { font-size: 10px; color: var(--muted); }
   #resume.zoom b { color: var(--accent); }
-  #resume, .poignee { touch-action: none; }
+  #resume, .poignee, #tire { touch-action: none; }
+  /* poignée des stats : entre la frise et les chiffres (chevron vers le haut ; le trait du haut, lui, replie le bandeau) */
+  #tire { margin: 6px -10px 0; height: 20px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  #tire i { width: 46px; height: 10px; background: var(--accent); clip-path: polygon(0 65%, 50% 0, 100% 65%, 100% 100%, 50% 36%, 0 100%); }
   .poignee { width: 40px; height: 4px; border-radius: 2px; background: var(--ln2); margin: 4px auto 2px; cursor: pointer; }
   /* feuilles (panneaux qui montent du bas) */
   .feuilleR { position: fixed; inset: 0; z-index: 3100; background: rgba(0,0,0,.5); display: flex; align-items: flex-end; justify-content: center; }
@@ -149,11 +152,17 @@
   #fResume > .in { overflow: hidden; display: flex; flex-direction: column; }
   #rPages { overflow: hidden; transition: height .25s ease-out; }
   #rPiste { display: flex; align-items: flex-start; transition: transform .25s ease-out; }
-  #rPiste > .page { flex: 0 0 100%; min-width: 0; overflow-y: auto; max-height: calc(86vh - 60px); padding: 0 2px 4px; box-sizing: border-box; }
-  html.appli #rPiste > .page { max-height: calc(86vh - 140px); }   /* marge du bas de l'appli (barre de navigation) */
-  #rPoints { display: flex; gap: 8px; justify-content: center; padding: 10px 0 2px; }
-  #rPoints i { width: 8px; height: 8px; border-radius: 50%; background: #4a6168; cursor: pointer; }
-  #rPoints i.on { background: #fff; }
+  #rPiste > .page { flex: 0 0 100%; min-width: 0; overflow-y: auto; max-height: calc(86vh - 85px); padding: 0 2px 4px; box-sizing: border-box; }
+  html.appli #rPiste > .page { max-height: calc(86vh - 165px); }   /* marge du bas de l'appli (barre de navigation) */
+  #rNoms { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 6px; flex: none; scrollbar-width: none; touch-action: pan-x; } #rNoms::-webkit-scrollbar { display: none; }
+  #rNoms button { flex: none; padding: 7px 11px; border-radius: 16px; font-size: 13px; background: none; color: var(--muted); border: 1px solid var(--line); }
+  #rNoms button.on { background: var(--accent); color: #06201d; border-color: var(--accent); font-weight: 600; }
+  .tabR { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; font-variant-numeric: tabular-nums; } .tabR td, .tabR th { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: right; font-weight: 400; }
+  .tabR th { font-size: 12px; color: var(--muted); } .tabR td:first-child, .tabR th:first-child { text-align: left; } .tabR td:first-child { color: var(--muted); } .tabR u { text-decoration: none; font-size: 11px; color: var(--muted); margin-left: 2px; } .tabR .m, .tabR .g { color: var(--accent); font-weight: 650; }
+  .segR { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; } .segR button { padding: 6px 11px; font-size: 13px; background: none; color: var(--muted); } .segR button.on { background: var(--bg); color: var(--accent); border-color: var(--accent); }
+  .act { display: flex; gap: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 8px; } .act .ic { font-size: 20px; width: 26px; text-align: center; flex: none; } .act small { display: block; color: var(--muted); font-size: 13px; line-height: 1.4; margin-top: 3px; } .act button { margin-top: 9px; color: var(--accent); } .act.off { opacity: .65; }
+  .alV2 { width: 100%; text-align: left; color: #ffcf5a; font-size: 13px; margin: 6px 0 2px; }
+  .largeR { width: 100%; margin-top: 12px; justify-content: center; }
   .grilleR { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .grilleR b { overflow-wrap: anywhere; }
   #vGrille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -258,13 +267,15 @@
     <span class="fen" id="lFen"></span>
   </div>
   <canvas id="tl"></canvas>
+  <div id="tire" role="button" aria-label="Ouvrir les stats détaillées"><i></i></div>
   <div id="resume" title="Tous les chiffres de la séance"></div>
 </div>
 
 <!-- feuille : menu ⋮ -->
 <div class="feuilleR" id="fMenu" hidden><div class="in"><div class="poignee"></div><div class="menuF" id="menuListe"></div></div></div>
-<!-- bandeau du bas ouvert : page 1 tous les chiffres, page 2 vent et VMG (glisser à gauche / à droite) -->
+<!-- bandeau du bas ouvert : un panneau par sujet, noms en haut, glisser à gauche / à droite -->
 <div class="feuilleR" id="fResume" hidden><div class="in"><div class="poignee"></div>
+<div id="rNoms" role="tablist"></div>
 <div id="rPages"><div id="rPiste">
 <section class="page" id="pChiffres">
   <div style="display:flex;align-items:center;gap:8px;margin:6px 0 2px"><i class="dot" id="rSportDot"></i><b id="rSport" style="flex:1;font-size:15px"></b></div>
@@ -274,25 +285,34 @@
   <div class="sub" id="info" style="margin-top:10px">Charge une séance pour rejouer les alertes du radar.</div>
 </section>
 <section class="page" id="pVent">
-  <h2 style="display:flex;align-items:center;gap:6px">Vent et manœuvres <span class="srcV" id="vSrc" style="margin-left:auto"></span></h2>
+  <h2 style="display:flex;align-items:center;gap:6px">Vent <span class="srcV" id="vSrc" style="margin-left:auto"></span></h2>
   <div id="vAlerte" hidden></div>
-  <div class="sub" id="vPortion"></div>
+  <div class="sub vPortion"></div>
   <div class="grilleR" id="vGrille"></div>
   <div id="vMer"></div>
-  <h2>Meilleure VMG et son cap <span class="sub" id="vVmgNote" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h2>
-  <div class="capsV" id="vCaps"></div>
-  <div class="grilleR" id="vVmg"></div>
-  <h2>Allures</h2>
-  <div class="barreAll" id="vBarre"></div><div class="ligneK" id="vK"></div>
-  <div id="vMan"></div>
   <div style="display:flex;gap:8px;margin-top:14px"><button class="primary" id="vModif" style="flex:1">✎ Modifier le vent</button><button id="vArome">Revenir à AROME</button></div>
   <button id="vTrace" style="width:100%;margin-top:8px" hidden></button>
   <button id="vRech" style="width:100%;margin-top:8px">↻ Recharger la météo</button>
   <div class="sub" id="vNote" style="margin-top:10px"></div>
 </section>
+<section class="page" id="pVmg">
+  <div class="sub vPortion"></div><button class="alV2" hidden>⚠ Le vent prévu ne colle pas à la trace ›</button>
+  <h2>Meilleure VMG et son cap <span class="sub" id="vVmgNote" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h2>
+  <div class="capsV" id="vCaps"></div>
+  <div class="grilleR" id="vVmg"></div>
+  <h2>Allures</h2>
+  <div class="barreAll" id="vBarre"></div><div class="ligneK" id="vK"></div>
+  <div class="sub" style="margin-top:8px">Près : moins de 70° du vent. Travers : de 70 à 110°. Portant : au-delà.</div>
+</section>
+<section class="page" id="pMan">
+  <div class="sub vPortion"></div><button class="alV2" hidden>⚠ Le vent prévu ne colle pas à la trace ›</button>
+  <div id="vMan"></div>
+</section>
+<section class="page" id="pReg"></section>
+<section class="page" id="pDuo"></section>
 <section class="page" id="pSauts" hidden><h2>Sauts</h2></section>
+<section class="page" id="pPlus"></section>
 </div></div>
-<div id="rPoints"></div>
 </div></div>
 <!-- feuille : saisie du vent -->
 <div class="feuilleR" id="fVentModif" hidden><div class="in"><div class="poignee"></div><h2>Modifier le vent</h2>
@@ -362,6 +382,7 @@
 <script src="vent.js"></script>
 <script src="manoeuvres.js"></script>
 <script src="regate.js"></script>
+<script src="duo.js"></script>
 <script src="aide.js"></script>
 <script src="meteo_seances.js"></script>
 <script>
@@ -877,7 +898,7 @@ $('bBords').onclick = () => { Seances.setPref('fiche.bords', !Seances.pref('fich
 $('choixB').onclick = e => { const x = e.target.closest('button'); if (!x) return; Seances.setPref(x.dataset.a ? 'fiche.bordsA' : 'fiche.bordsC', x.dataset.a || x.dataset.c); dessinerBords(); };
 map.on('click', () => { if (bordSel) choisirBord(null); });
 // parcours modifié dans regate.html : relu au retour
-addEventListener('pageshow', () => { if (seanceCourante && pts.length) { regate = Regate.lire(seanceCourante.id); dessinerBords(); } });
+addEventListener('pageshow', () => { if (seanceCourante && pts.length) { regate = Regate.lire(seanceCourante.id); dessinerBords(); chargerDuos(); if (!$('fResume').hidden) majPanneaux(); } });
 $('bMan').onclick = () => { Seances.setPref('fiche.man', !Seances.pref('fiche.man', false)); dessinerMan(); };
 const fr = (v, n = 1) => v.toFixed(n).replace('.', ',');
 function ptA(t) { // position et vitesse interpolées à l'instant t (recherche dichotomique)
@@ -1392,7 +1413,9 @@ async function ouvrirSeance(id) {
     const srcs = seanceCourante ? seanceCourante.sources : [id];
     const contenus = [];
     for (const src of srcs) contenus.push({ contenu: await Seances.contenu(src), nom: await Seances.nomSource(src), src });
+    fichesDuo = tracesDuo = null; kManche = 0;
     await ouvrirContenus(contenus, seanceCourante ? Seances.titre(seanceCourante) : srcs[0]);
+    setTimeout(chargerDuos, 800);
   } catch (err) { busy(null); $('sousTitre').textContent = 'Séance illisible : ' + err.message; }
 }
 function majTitre() {
@@ -1534,7 +1557,7 @@ function majResume() {
     (vg ? `<span><b>${vg.n}</b><small>VMG près</small></span>` : '') + `<span><b id="resAl">${ev.length}</b><small>alerte${ev.length > 1 ? 's' : ''}</small></span>`;
   $('resume').classList.toggle('zoom', zoom);
 }
-function ouvrirResume(page = 0) {
+function ouvrirResume(page = 'pChiffres') {
   const F = chiffresFenetre(), c = F.c; if (!c) return;
   const events = F.ev, sauts = F.sa;
   const s = seanceCourante, sp = s && Seances.sport(s.sport);
@@ -1559,19 +1582,70 @@ function ouvrirResume(page = 0) {
     `<div class="legS"><span><i style="background:var(--accent)"></i>en déplacement ${Seances.duree(c.tDepl)}</span><span><i style="background:#4a6168"></i>${lS} ${Seances.duree(tSous)}</span><span class="sub">seuil : Plus → Réglages généraux</span></div>`;
   if (manuelCourant) $('rBarreS').innerHTML = '<div class="legS"><span class="sub">Séance manuelle : trace dessinée parcourue à vitesse constante (moyenne = distance ÷ durée, pauses comprises). Pas de vitesse max, de sauts ni de détection des roches ; la séance ne compte pas dans les records.</span></div>';
   const avecVent = !!ventCourant; if (avecVent) remplirVent();
-  $('pVent').hidden = !avecVent;
+  $('pVent').hidden = $('pVmg').hidden = !avecVent; $('pMan').hidden = !avecVent || !manVent;
   const avecSauts = sauts.length > 0; $('pSauts').hidden = !avecSauts;
   if (avecSauts) { $('sautsPan').hidden = true; $('pSauts').append($('sautsCorps')); }
-  const n = nPagesR(); $('rPoints').hidden = n < 2;
-  $('rPoints').innerHTML = Array.from({ length: n }, (_, i) => `<i data-p="${i}"></i>`).join('');
-  [...$('rPoints').children].forEach(d => d.onclick = () => allerPage(+d.dataset.p));
   $('fResume').hidden = false;
   if (avecSauts) dessinerSauts();
-  allerPage(Math.min(page, n - 1), false);
+  majPanneaux(page);
+}
+const NOMS_R = { pChiffres: 'Chiffres', pVent: 'Vent', pVmg: 'VMG', pMan: 'Jibes', pReg: 'Régate', pDuo: 'Comparaison', pSauts: 'Sauts', pPlus: 'À activer' };
+const pagesR = () => [...$('rPiste').children].filter(p => !p.hidden);
+// régate, comparaison, « À activer » et ligne de noms ; id : panneau à montrer (celui en cours sans id)
+function majPanneaux(id) {
+  const act = id || (pagesR()[pageR] || {}).id;
+  remplirRegate(); remplirDuo(); remplirActiver();
+  const l = pagesR(), n = Math.max(0, l.findIndex(p => p.id === act));
+  $('rNoms').hidden = l.length < 2; $('rNoms').innerHTML = l.map(p => `<button role="tab">${NOMS_R[p.id]}</button>`).join('');
+  [...$('rNoms').children].forEach((b, i) => b.onclick = () => allerPage(i));
+  allerPage(n, false);
+}
+const escR = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pageSeance = f => { location.href = f + '?id=' + encodeURIComponent(seanceCourante.id); };
+const btnR = (el, f) => { const b = el.querySelector('.largeR'); if (b) b.onclick = () => pageSeance(f); };
+let kManche = 0;   // manche montrée dans le panneau Régate
+function remplirRegate() {
+  const el = $('pReg'), M = regate.manches; el.hidden = !seanceCourante || manuelCourant || !M.length; if (el.hidden) return;
+  kManche = Math.min(kManche, M.length - 1); const m = M[kManche], T = Regate.troncons(pts, m, manVent), R = Regate.total(T), u = Seances.vit(0).u, vt = x => x == null ? '–' : Seances.vit(x).n;
+  const du = t => { t = Math.round(t); const h = Math.floor(t / 3600), z = x => String(x).padStart(2, '0'); return (h ? h + ':' + z(Math.floor(t / 60) % 60) : Math.floor(t / 60)) + ':' + z(t % 60); }, C = (x, l, v) => `<div><b>${x}${v ? `<u>${u}</u>` : ''}</b><small>${l}</small></div>`;
+  el.innerHTML = `<h2 style="display:flex">Régate<span class="sub" style="margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400">${heure(m.t0)} – ${heure(m.t1)}</span></h2>` +
+    (M.length > 1 ? `<div class="segR">${M.map((_, i) => `<button class="${i === kManche ? 'on' : ''}">Manche ${i + 1}</button>`).join('')}</div>` : '') +
+    `<div class="grilleR">${C(du(R.t), 'temps de parcours')}${C(vt(R.pres), 'VMG au près', R.pres != null)}${C(vt(R.portant), 'VMG au portant', R.portant != null)}</div>` +
+    `<table class="tabR"><tr><th></th><th>temps</th><th>vitesse ${u}</th><th>VMG ${u}</th>${R.man != null ? '<th>virages</th>' : ''}</tr>${T.map(x => `<tr><td>${x.nom}</td><td>${du((x.t1 - x.t0) / 1000)}</td><td>${vt(x.v)}</td><td class="g">${vt(x.vmg)}</td>${R.man != null ? `<td>${x.man}</td>` : ''}</tr>`).join('')}</table>` +
+    (m.marques.length ? '' : '<div class="sub" style="margin-top:8px">Place les bouées pour découper la manche en bords.</div>') + '<button class="primary largeR">⚑ Ouvrir le parcours : carte, bouées, manches</button>';
+  el.querySelectorAll('.segR button').forEach((b, i) => b.onclick = () => { kManche = i; remplirRegate(); }); btnR(el, 'regate.html');
+}
+// traces de collègues : lues après l'ouverture de la séance (jamais bloquant), relues au retour de duo.html
+let fichesDuo = null, tracesDuo = null, tourDuo = 0;
+async function chargerDuos() {
+  const s = seanceCourante, k = ++tourDuo; if (!s || manuelCourant) { fichesDuo = tracesDuo = null; return; }
+  try { const l = await Seances.collegues(s); if (k !== tourDuo) return; fichesDuo = l; tracesDuo = null; if (!$('fResume').hidden) majPanneaux(); } catch (e) { console.warn('collègues', e); }
+}
+async function remplirDuo() {
+  const el = $('pDuo'); el.hidden = !fichesDuo || !fichesDuo.length; if (el.hidden) return;
+  if (!tracesDuo) { el.innerHTML = '<h2>Comparaison</h2><div class="sub">Lecture…</div>'; const f = fichesDuo, G = await Duo.traces(seanceCourante, pts, f); if (f !== fichesDuo) return; tracesDuo = G; }
+  const G = tracesDuo; let { a, b, vide } = Duo.commun(G), court = false;
+  if (estZoome()) { const [x, y] = fenetre(), a2 = Math.max(a, x), b2 = Math.min(b, y); if (b2 - a2 >= 60000) { a = a2; b = b2; } else court = true; }
+  el.innerHTML = `<h2 style="display:flex">Comparaison<span class="sub" style="margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400">${vide ? 'pas de moment commun' : (estZoome() && !court ? 'portion ' : 'période commune ') + heure(a).slice(0, 5) + ' – ' + heure(b).slice(0, 5)}</span></h2>` +
+    Duo.table(G, seanceCourante.sport, a, b).replace('<table>', '<table class="tabR">') + '<button class="primary largeR">👥 Ouvrir la comparaison : rejeu à deux</button>';
+  btnR(el, 'duo.html');
+}
+// ce qui manque à la séance, avec de quoi l'activer
+function remplirActiver() {
+  const el = $('pPlus'), s = seanceCourante, L = [], av = !s || Seances.aVent(s.sport);
+  const ajout = (ic, t, d, b, f) => L.push({ ic, t, d, b, f });
+  if (!manuelCourant && pts.length) {
+    if (!ventCourant && idVent && !ventCherche) ajout('🌬', 'Vent', av ? 'Aucun vent connu pour cette séance. Renseigne-le pour obtenir la VMG, les allures, les jibes et les tacks.' : 'Aucun vent connu pour cette séance.', 'Renseigner le vent', () => { $('fResume').hidden = true; ouvrirVentModif(); });
+    if (s && av && !regate.manches.length) ajout('⚑', 'Mode régate', 'Déclare un parcours (départ, arrivée, bouées) pour obtenir le temps, la vitesse et la VMG de chaque bord.', 'Déclarer un parcours', () => pageSeance('regate.html'));
+    if (s && fichesDuo && !fichesDuo.length) ajout('👥', 'Comparaison', 'Ajoute la trace FIT ou GPX d’un collègue sorti en même temps pour comparer les chiffres et rejouer à deux.', 'Ajouter une trace', () => pageSeance('duo.html'));
+    if ($('pSauts').hidden) ajout('🦘', 'Sauts', sauts.length ? 'Aucun saut dans cette portion.' : 'Aucun saut détecté dans cette séance.');
+  }
+  el.hidden = !L.length; el.innerHTML = '<h2>À activer</h2>' + L.map(x => `<div class="act${x.b ? '' : ' off'}"><span class="ic">${x.ic}</span><div><b>${x.t}</b><small>${x.d}</small>${x.b ? `<button>${x.b}</button>` : ''}</div></div>`).join('');
+  [...el.querySelectorAll('.act')].forEach((d, i) => { const b = d.querySelector('button'); if (b) b.onclick = L[i].f; });
 }
 // pages du bandeau : piste translatée (page n à -n × 100 %), glissement latéral au doigt (voir les feuilles plus bas)
 let pageR = 0;
-const nPagesR = () => [...$('rPiste').children].filter(p => !p.hidden).length;
+const nPagesR = () => pagesR().length;
 function allerPage(n, doux = true) {
   pageR = Math.max(0, Math.min(nPagesR() - 1, n));
   const P = $('rPiste'); P.style.transition = doux ? '' : 'none'; P.style.transform = `translateX(${-pageR * 100}%)`;
@@ -1587,10 +1661,14 @@ if (window.ResizeObserver) {
   });
   [...$('rPiste').children].forEach(p => roR.observe(p));
 }
-function majPoints(n) { [...$('rPoints').children].forEach((d, i) => d.classList.toggle('on', i === n)); }
+// nom du panneau en cours, ramené au milieu de la ligne
+function majPoints(n) {
+  const R = $('rNoms'); [...R.children].forEach((d, i) => { d.classList.toggle('on', i === n); d.setAttribute('aria-selected', i === n); });
+  const b = R.children[n]; if (b) R.scrollTo({ left: b.offsetLeft - R.offsetLeft - (R.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' });
+}
 // Bandeau du bas : balayage vers le bas = replié (carte en grand), vers le haut = rouvert, encore vers le haut = tous les
 // chiffres (pages chiffres, vent, sauts). Il suit le doigt ; la frise garde ses propres gestes.
-$('resume').onclick = () => ouvrirResume();
+$('resume').onclick = $('tire').onclick = () => ouvrirResume();
 {
   const bas = $('bas'), H = () => bas.offsetHeight - 32; let replie = false, x0 = 0, y0 = null, axe = null, dep = 0, tD = 0, image = 0;
   const suivreCarte = () => { cancelAnimationFrame(image); image = requestAnimationFrame(() => map.invalidateSize({ pan: false, debounceMoveend: true })); };
@@ -1629,7 +1707,7 @@ document.querySelectorAll('.feuilleR').forEach(f => {
     if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     tx0 = e.touches[0].clientX; ty0 = e.touches[0].clientY; axe = null; tdy = 0;
     defile = e.target.closest('.page') || inn;   // zone qui défile verticalement sous le doigt
-    surFiche = !!e.target.closest('#sautDetail');   // la fiche du saut a son propre glissement latéral
+    surFiche = !!e.target.closest('#sautDetail, #rNoms');   // la fiche du saut et la ligne de noms ont leur propre glissement latéral
   }, { passive: true });
   inn.addEventListener('touchmove', e => {
     if (ty0 == null) return;
@@ -1769,12 +1847,12 @@ function analyseFenetre() {
 }
 function ouvrirVent() {
   if (!ventCourant) return ouvrirVentModif();
-  ouvrirResume(1);
+  ouvrirResume('pVent');
 }
 function remplirVent() {
   const [a, b] = fenetre(), r = Vent.resume(ventCourant, a, b), A = analyseFenetre() || {};
   $('vSrc').textContent = { saisi: 'Saisi', trace: 'Direction : trace' }[ventCourant.source] || 'AROME HD · prévision'; $('vSrc').className = 'srcV' + (ventCourant.source === 'arome' ? '' : ' saisi');
-  $('vPortion').textContent = estZoome() ? `Portion ${heure(a).slice(0, 5)} – ${heure(b).slice(0, 5)} (zoom de la frise)` : '';
+  const por = estZoome() ? `Portion ${heure(a).slice(0, 5)} – ${heure(b).slice(0, 5)} (zoom de la frise)` : ''; document.querySelectorAll('.vPortion').forEach(x => { x.textContent = por; });
   const V = x => { const v = Seances.vit(x); return `${v.n}<u>${v.u}</u>`; }, deg = d => `${Vent.cardinal(d)} <u>${Math.round(d)}°</u>`;
   $('vGrille').innerHTML = [[V(r.v), 'vent moyen'], [r.raf ? V(r.raf) : '–', 'rafale max'], [`${Seances.vit(r.deb.v).n} → ${Seances.vit(r.fin.v).n}`, `début → fin (${Seances.vit(0).u})`],
     [`${Vent.cardinal(r.deb.dir)} → ${Vent.cardinal(r.fin.dir)}`, `${Math.round(r.deb.dir)}° → ${Math.round(r.fin.dir)}°`]].map(([x, l]) => `<div><b>${x}</b><small>${l}</small></div>`).join('');
@@ -1798,6 +1876,7 @@ function remplirVent() {
   const al = A.allures || [0, 0, 0], C = ['#ff7ab6', '#9be15d', '#5ac8fa'];
   $('vBarre').innerHTML = al.map((x, i) => `<i style="width:${x * 100}%;background:${C[i]}"></i>`).join('');
   $('vK').innerHTML = al.map((x, i) => `<span><i style="background:${C[i]}"></i>${Vent.NOMS[i]} ${Math.round(x * 100)} %</span>`).join('');
+  document.querySelectorAll('.alV2').forEach(x => { x.hidden = !ventAlerte; x.onclick = () => allerPage(pagesR().indexOf($('pVent'))); });
   remplirAlerte(); $('vTrace').hidden = !ventT || ventAlerte || ventCourant.source === 'trace'; if (ventT) $('vTrace').textContent = `Direction d'après la trace (${Math.round(ventT.dir) % 360}°)`;
   $('vArome').hidden = ventCourant.source === 'arome' || !Vent.lire(idVent).arome;
   $('vNote').textContent = ventCourant.source === 'trace'
@@ -1974,7 +2053,7 @@ majLegendeC();
     r.onclick = e => { try { if (document.referrer && new URL(document.referrer).pathname.endsWith('/seance.html')) { e.preventDefault(); history.back(); } } catch {} };
     const v = q.get('vue');
     if (v === 'sauts' && !$('bSauts').hidden) ouvrirSauts();
-    else if (v === 'vitesses') ouvrirResume(0);
+    else if (v === 'vitesses') ouvrirResume();
     // ouvert depuis un jibe ou un tack (manoeuvres.html) : portion d'une minute autour de l'instant
     const ti = +q.get('t');
     if (ti && pts.length && ti >= pts[0].t && ti <= pts[pts.length - 1].t) {

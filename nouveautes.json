@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 142,
+      "date": "2026-12-28",
+      "titre": "Détail de la séance : un panneau par sujet",
+      "points": [
+        "Vent et mer, VMG et allures, jibes et tacks ont chacun leur panneau. Touche son nom en haut, ou glisse à gauche ou à droite.",
+        "Régate et comparaison avec un collègue s'ajoutent quand elles existent. Le dernier panneau, « À activer », propose ce qui manque : parcours, trace d'un collègue, vent.",
+        "Un chevron sous la frise montre où ouvrir les stats détaillées."
+      ]
+    },
+    {
       "id": 141,
       "date": "2026-12-28",
       "titre": "Jibes et tacks : réussis et enchaînés",
