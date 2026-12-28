@@ -26,7 +26,7 @@
   #act { padding: 6px 10px 10px; } .rang { display: flex; gap: 6px; margin-top: 6px; } .rang button { flex: 1; justify-content: center; padding: 10px 4px; min-height: 46px; font-size: 14px; white-space: nowrap; }
   .rang .pt { flex: 0 0 46px; font-size: 17px; } #info { font-size: 13px; color: var(--mu); min-height: 20px; font-variant-numeric: tabular-nums; } #info b { color: var(--tx); }
   .vague { background: #22c55e !important; color: #04210f !important; } .houle { background: #c084fc !important; color: #1f0637 !important; } .non { background: #f0596b !important; color: #2b0309 !important; } .doute { background: #f5b83d !important; color: #2b1c00 !important; } .essai { background: #fb923c !important; color: #2d1200 !important; }
-  .rang.types button { border-color: transparent; font-weight: 600; } .rang.types button:disabled { opacity: .35; }
+  .rang.types button { border-color: transparent; font-weight: 600; } .rang.types button:disabled, .rang [data-r]:disabled { opacity: .35; }
   #act select, #act input[type=text] { flex: 1; min-width: 0; } label.cpl { display: flex; gap: 10px; align-items: center; padding: 10px 0; }
 </style>
 </head>
@@ -142,8 +142,15 @@ const proposer = a => { const q = enAttente(a)[0]; rs = q ? [q.t0, q.t1] : [null
 function ouvrirReco(a) { sel = deb = null; choix = -1; rec = a; const q = proposer(a); cur = q ? q.t0 : (a.t0 + a.t1) / 2; actions(); carte.invalidateSize({ animate: false }); cadrer(a); tout(); }   // boutons d'abord : ils réduisent la carte
 function actionReco(k) {
   const a = rec, q = enAttente(a)[0], t = Math.round(Math.max(a.t0, Math.min(a.t1, cur)));
-  if (k === 'sortie') { rs[0] = t; if (rs[1] != null && rs[1] <= t) rs[1] = null; return tout(); }
-  if (k === 'entree') { rs[1] = t; if (rs[0] != null && rs[0] >= t) rs[0] = null; return tout(); }
+  if ((k === 'sortie' || k === 'entree') && !dansRec()) return;
+  if (k === 'sortie' || k === 'entree') {   // ordre libre : un bout déjà posé n'est jamais effacé, les deux se rangent d'eux-mêmes dans le temps
+    const i = k === 'sortie' ? 0 : 1, autre = rs[1 - i];
+    if (autre == null) rs[i] = t;
+    else if (Math.abs(t - autre) < 1000) { /* même endroit : le trait bleu doit d'abord bouger */ }
+    else if (i ? t > autre : t < autre) rs[i] = t;
+    else rs = rs[i] == null ? [Math.min(t, autre), Math.max(t, autre)] : i ? [t, rs[1]] : [rs[0], t];
+    if (navigator.vibrate) navigator.vibrate(15); return tout();
+  }
   if ((k === 'oui' || k === 'ici') && !rsOk()) return;
   if (k === 'fini') { memo(); a.reco = a.reco || []; a.recoVue = true; rec = null; garder(); return val ? suivant() : tout(); }
   memo(); a.reco = a.reco || []; a.prop = a.prop || [];
@@ -190,8 +197,14 @@ function dessiner() {
   const pas = [5, 10, 30, 60, 120, 300, 600, 1200, 1800].find(k => duree / 1000 / k < 6) * 1000 || 3600000; for (let t = Math.ceil(a0 / pas) * pas; t < a1; t += pas) { x.fillRect(X(t), y0 + hc, 1, 4); x.fillText(hms(t).slice(0, pas < 60000 ? 8 : 5), X(t) + 3, h - 3); }
   x.fillStyle = '#0ea5e9'; x.fillRect(w / 2 - 1, 0, 2.5, y0 + hc); x.beginPath(); x.moveTo(w / 2 - 6, 0); x.lineTo(w / 2 + 6, 0); x.lineTo(w / 2, 8); x.fill();
 }
-function info() { const e = $('info'); if (!e) return;
-  if (rec) { const q = enAttente(rec), n = (rec.reco || []).length; const z = rsOk() ? mesure(rs[0], rs[1]) : null; e.innerHTML = z ? `<b>Reconnexion ${dur(rs[1] - rs[0])}</b> · ${z.d} m · ${hms(rs[0])}${q.length ? ` · encore ${q.length} à valider` : ''}` : `<b>${hms(cur)}</b> · ${rs[0] != null || rs[1] != null ? 'place l\'autre bout' : n ? `${n} reconnexion${n > 1 ? 's' : ''}` : 'aucune reconnexion'}`; const b = $('act').querySelector('[data-a=enlever]'); if (b) b.disabled = proche(rec) < 0; return; }
+// reconnexions : le take-off revu est celui où se trouve le trait bleu ; ailleurs, les deux boutons de bout sont grisés
+const dansRec = () => cur >= rec.t0 - 500 && cur <= rec.t1 + 500;
+function suivreRec() {
+  if (!rec || dansRec()) return; const a = lireF(s.id).annotations.find(y => y.type === 'vague' && cur >= y.t0 && cur <= y.t1); if (!a) return;
+  rec = a; if (val) val = { t0: a.t0, t1: a.t1 }; proposer(a); actions();
+}
+function info() { suivreRec(); const e = $('info'); if (!e) return;
+  if (rec) { const q = enAttente(rec), n = (rec.reco || []).length; const z = rsOk() ? mesure(rs[0], rs[1]) : null; e.innerHTML = z ? `<b>Reconnexion ${dur(rs[1] - rs[0])}</b> · ${z.d} m · ${hms(rs[0])}${q.length ? ` · encore ${q.length} à valider` : ''}` : `<b>${hms(cur)}</b> · ${rs[0] != null || rs[1] != null ? `un bout posé à ${hms(rs[0] ?? rs[1])}, ${Math.abs(cur - (rs[0] ?? rs[1])) < 1000 ? 'déplace le trait bleu jusqu\'à l\'autre' : 'pose l\'autre ici'}` : n ? `${n} reconnexion${n > 1 ? 's' : ''}` : 'aucune reconnexion'}`; const b = $('act').querySelector('[data-a=enlever]'); if (b) b.disabled = proche(rec) < 0; const la = dansRec(); for (const k of ['sortie', 'entree']) $('act').querySelector(`[data-r=${k}]`).disabled = !la; if (!la) e.innerHTML = `<b>${hms(cur)}</b> · hors d'un take-off réussi (bande verte)`; return; }
   if (val && sel) { const l = aValider(), k = l.findIndex(y => y.t0 === val.t0), m = mesure(sel[0], sel[1]); e.innerHTML = `<b>Détection ${k + 1} sur ${l.length}</b> · ${hms(sel[0])} · ${dur(sel[1] - sel[0])} · ${m.d} m · max ${String(m.vmax).replace('.', ',')} km/h`; return; }
   const p = P[idx(cur)], z = portion(); if (z) { const m = mesure(z[0], z[1]); e.innerHTML = `<b>${dur(z[1] - z[0])}</b> · ${m.d} m · max ${String(m.vmax).replace('.', ',')} km/h · cap ${m.cap}°`; } else e.innerHTML = `<b>${hms(cur)}</b> · ${(p.v * 3.6).toFixed(1).replace('.', ',')} km/h${deb == null ? ' · place le trait bleu sur le début' : ''}`; for (const b of document.querySelectorAll('.types button')) b.disabled = !z || z[1] - z[0] < 2000; }
 const OUTILS = () => `<button class="pt" data-a="lire" title="Lecture">${lect ? '❚❚' : '▶'}</button><button class="pt" data-a="z-" title="Voir plus large">−</button><button class="pt" data-a="z+" title="Zoomer">+</button>`;
@@ -200,7 +213,7 @@ function actions() {
   if (rec) { const q = enAttente(rec).length; $('act').innerHTML = `<div id="info"></div><div class="rang"><button class="pt" data-a="m1" title="Une seconde avant">‹</button><button class="pt" data-a="p1" title="Une seconde après">›</button>${OUTILS()}<button data-a="${val ? 'passer' : 'quitter'}">${val ? 'Passer' : 'Fermer'}</button></div>` +
     '<div class="rang"><button data-r="sortie">Sortie de vague ici</button><button data-r="entree">Vague suivante ici</button></div>' +
     (q ? `<div class="rang types"><button class="vague" data-r="oui"${rsOk() ? '' : ' disabled'}>Oui, reconnexion</button><button class="non" data-r="nonr">Non</button></div>` : `<div class="rang"><button data-r="ici"${rsOk() ? '' : ' disabled style="opacity:.4"'}>Ajouter</button><button data-r="enlever" data-a="enlever">Enlever</button><button class="prim" data-r="fini">Terminé</button></div>`) +
-    `<div class="sub" style="margin-top:6px">${q ? 'En blanc : le retour au large entre deux vagues. Bouts mal placés ? Mets-y le trait bleu et touche le bouton du bout à corriger.' : 'Il en manque une ? Marque ses deux bouts avec le trait bleu, puis « Ajouter ».'}</div>`; return info(); }
+    `<div class="sub" style="margin-top:6px">${q ? 'En blanc : le retour au large entre deux vagues. Bouts mal placés ? Mets-y le trait bleu et touche le bouton du bout à corriger.' : 'Il en manque une ? Mets le trait bleu sur un bout et touche son bouton, glisse la courbe jusqu\'à l\'autre bout et touche le second bouton, puis « Ajouter ».'}</div>`; return info(); }
   if (val && val.fin) { const c = lireF(s.id).complete; $('act').innerHTML = `<div class="sub"><b style="color:var(--ok)">Tout est validé pour cette séance.</b>${c ? '' : ' S\'il manque une vague, marque-la à la main ; sinon, indique que tout y est.'}</div><div class="rang"><button data-a="main">Marquer à la main</button>${c ? '<button class="prim" data-a="liste">Autre séance</button>' : '<button class="prim" data-a="complet">Tout y est</button>'}</div>`; return; }
   if (val && sel) { $('act').innerHTML = `<div id="info"></div><div class="rang"><button class="pt" data-a="prec" title="Détection précédente">‹</button><button class="pt" data-a="passer" title="Détection suivante">›</button>${OUTILS()}<button data-a="main">À la main</button></div>` + (surfe(s) ? `<div class="rang types">${bType('vague', 'Take-off réussi')}${bType('essai')}</div>` : `<div class="rang types">${bType('vague')}${bType('houle')}</div>`) + `<div class="rang types">${bType('non')}${bType('doute')}</div>`; return info(); }
   const an = lireF(s.id).annotations, a = an[choix];

@@ -2,6 +2,15 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 144,
+      "date": "2026-12-28",
+      "titre": "Annotation des reconnexions corrigée",
+      "points": [
+        "Outil d'annotation : les boutons « Sortie de vague ici » et « Vague suivante ici » agissent sur la vague où se trouve le trait bleu, dans l'ordre que tu veux.",
+        "Frise : les valeurs tiennent sur une seule ligne, et les courbes VMG, cap et angle au vent sont lissées en vue entière. Zoome pour tout le détail."
+      ]
+    },
+    {
       "id": 143,
       "date": "2026-12-28",
       "titre": "Frise : VMG, cap et angle au vent",

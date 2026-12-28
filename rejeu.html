@@ -118,17 +118,18 @@
   #ctrl { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
   #play { width: 44px; font-size: 18px; padding: 4px; }
   #speed { width: 56px; padding: 4px; }
+  #heures { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; }
   #clock { font-variant-numeric: tabular-nums; font-size: 13px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  @media (max-width: 520px) { #clock { order: 9; flex-basis: 100%; } .zoom { margin-left: auto; } }
+  @media (max-width: 520px) { #heures { order: 9; flex-basis: 100% !important; } .zoom { margin-left: auto; } }
   .zoom { display: flex; gap: 4px; } .zoom button { padding: 4px 6px; min-width: 34px; }
   .suivre { font-size: 12px; color: var(--muted); display: inline-flex; gap: 5px; align-items: center; }
-  #lecture { display: flex; align-items: flex-end; gap: 14px; margin: 2px 0 4px; flex-wrap: wrap; }
+  #lecture { display: flex; align-items: flex-end; gap: 6px 12px; margin: 2px 0 4px; flex-wrap: wrap; }
   #lecture .val { display: grid; grid-template-columns: 4px auto; column-gap: 8px; align-items: center; }
   #lecture .val i { grid-row: span 2; align-self: stretch; border-radius: 2px; }
   .jauge { --n: 0; --c: #5ac8fa; background: linear-gradient(to top, var(--c) calc(var(--n) * 100%), #3a4654 calc(var(--n) * 100%)); }
   #lecture .val b { font-size: 16px; font-variant-numeric: tabular-nums; }
   #lecture .val small { color: var(--muted); font-size: 11px; }
-  #lecture .fen { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  #heures .fen { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
   #courbes { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 6px; scrollbar-width: none; touch-action: pan-x; } #courbes::-webkit-scrollbar { display: none; }
   #courbes button { flex: none; padding: 5px 11px; border-radius: 14px; font-size: 12.5px; color: var(--muted); background: none; border: 1px solid var(--line); } #courbes button.on { color: #06201d; background: var(--c); border-color: var(--c); font-weight: 600; }
   #tl { width: 100%; height: 104px; display: block; cursor: pointer; touch-action: none; border-radius: 6px; }
@@ -256,19 +257,18 @@
   <div id="ctrl">
     <button id="play" disabled>▶</button>
     <select id="speed" title="Vitesse de lecture"><option selected>1</option><option>2</option><option>5</option><option>10</option><option>30</option><option>60</option></select>
-    <span id="clock">–</span>
+    <div id="heures"><span id="clock">–</span><span class="fen" id="lFen"></span></div>
     <label class="suivre"><input type="checkbox" id="follow"> Suivre</label>
     <span class="zoom"><button id="zHaut" title="Hauteur de la frise">↕</button></span>
   </div>
   <div id="lecture">
-    <span class="val"><i class="jauge" id="jFond" style="--c:#c2a46b"></i><b id="lFond">–</b><small>fond sous le rider</small></span>
-    <span class="val"><i class="jauge" id="jEau" style="--c:#5ac8fa"></i><b id="lEau">–</b><small>hauteur d'eau</small></span>
+    <span class="val"><i class="jauge" id="jFond" style="--c:#c2a46b"></i><b id="lFond">–</b><small>fond</small></span>
+    <span class="val"><i class="jauge" id="jEau" style="--c:#5ac8fa"></i><b id="lEau">–</b><small>eau</small></span>
     <span class="val" id="valVit"><i class="jauge" id="jVit" style="--c:#ff6482"></i><b id="lVit">–</b><small>vitesse</small></span>
     <span class="val valC" data-k="vent" hidden><i style="background:#c9b6ff"></i><b>–</b><small>vent</small></span>
     <span class="val valC" data-k="vmg" hidden><i style="background:#ffd15c"></i><b>–</b><small>VMG</small></span>
     <span class="val valC" data-k="cap" hidden><i style="background:#fff"></i><b>–</b><small>cap magnétique</small></span>
     <span class="val valC" data-k="ang" hidden><i style="background:#4cd07d"></i><b>–</b><small>au vent</small></span>
-    <span class="fen" id="lFen"></span>
   </div>
   <div id="courbes" role="group" aria-label="Courbes de la frise"><button data-k="vit" style="--c:#ff6482">Vitesse</button><button data-k="vent" style="--c:#c9b6ff">Vent</button><button data-k="vmg" style="--c:#ffd15c">VMG</button><button data-k="cap" style="--c:#ffffff">Cap</button><button data-k="ang" style="--c:#5ee6d6">Au vent</button></div>
   <canvas id="tl"></canvas>
@@ -786,21 +786,30 @@ function dessinerFrise() {
     }
     if (p) g.stroke();
   };
+  // vue large : une valeur par tranche de 3 px, celle de l'amure (ou de l'allure) la plus présente, pour ne pas mélanger deux bords ; détail complet en zoomant
+  const lisse = SF && (t1 - t0) / (W / k) > 1500, nT = Math.round(W / k / 3);
+  const tranches = (val, signe, y, coul, saut, l) => {
+    const T = Array.from({ length: nT + 1 }, () => [[], []]); for (let i = i0; i <= i1; i++) { const v = val(i); if (v != null) { const n = Math.floor((pts[i].t - t0) / (t1 - t0) * nT); if (T[n]) T[n][signe(i) > 0 ? 1 : 0].push(v); } }
+    let p = null; g.lineWidth = l * k; g.lineJoin = 'round';
+    T.forEach((q, n) => { const a = q[1].length >= q[0].length ? q[1] : q[0]; if (!a.length) { p = null; return; }
+      let v; if (saut) { const r = Math.PI / 180; v = (Math.atan2(a.reduce((z, u) => z + Math.sin(u * r), 0), a.reduce((z, u) => z + Math.cos(u * r), 0)) / r + 360) % 360; } else v = a.reduce((z, u) => z + u, 0) / a.length;
+      const X = (n + .5) / nT * W, Y = y(v); g.strokeStyle = g.fillStyle = coul(v); if (p && !(saut && Math.abs(v - p.v) > saut)) { g.beginPath(); g.moveTo(p.X, p.Y); g.lineTo(X, Y); g.stroke(); } else g.fillRect(X - k, Y - k, 2 * k, 2 * k); p = { X, Y, v }; });
+  };
   const cVmg = v => v > 0 ? '#ffd15c' : '#d9962a', cAng = v => v > 0 ? '#4cd07d' : '#ff6b5b', yAng = v => yC + hC * Math.abs(v) / 180, dM = capOn ? Magnetique.decl(pts[pts.length >> 1]) : 0, capM = i => SF.cap[i] == null ? null : (SF.cap[i] - dM + 360) % 360, yCap = v => yC + hC * (1 - v / 360);
   if (vitOn) {
     g.strokeStyle = '#ff6482'; g.lineWidth = 1.5 * k; g.beginPath();
     visibles.forEach((p, i) => i ? g.lineTo(x(p.t), yV(p.v * 3.6)) : g.moveTo(x(p.t), yV(p.v * 3.6))); g.stroke();
     g.fillStyle = '#ff6482'; g.textAlign = 'right'; g.fillText(Seances.vit(vmax / 1.08 / 3.6, 0).n + ' ' + Seances.vit(0).u, xNd, yC + 10 * k); g.textAlign = 'left';
   }
-  if (vmgOn) { trait(i => SF.vmg[i], v => yV(Math.abs(v) * 3.6), cVmg); if (!vitOn) { g.fillStyle = '#ffd15c'; g.textAlign = 'right'; g.fillText(Seances.vit(vmax / 1.08 / 3.6, 0).n + ' ' + Seances.vit(0).u, xNd, yC + 10 * k); g.textAlign = 'left'; } }
+  if (vmgOn) { if (lisse) tranches(i => SF.vmg[i], i => SF.vmg[i], v => yV(Math.abs(v) * 3.6), cVmg, 0, 1.8); else trait(i => SF.vmg[i], v => yV(Math.abs(v) * 3.6), cVmg); if (!vitOn) { g.fillStyle = '#ffd15c'; g.textAlign = 'right'; g.fillText(Seances.vit(vmax / 1.08 / 3.6, 0).n + ' ' + Seances.vit(0).u, xNd, yC + 10 * k); g.textAlign = 'left'; } }
   if (ventOn) { // vent : trait violet, même échelle que la vitesse
     g.strokeStyle = '#c9b6ff'; g.lineWidth = 2 * k; g.beginPath();
     for (let t = t0, i = 0; t <= t1; t += (t1 - t0) / 120, i++) { const y = yV(Vent.a(ventCourant, t).v * 3.6); i ? g.lineTo(x(t), y) : g.moveTo(x(t), y); }
     g.stroke();
     g.fillStyle = '#c9b6ff'; g.textAlign = 'right'; g.fillText('vent', xNd, yC + (vitOn || vmgOn ? 22 : 10) * k); g.textAlign = 'left';
   }
-  if (capOn) trait(capM, yCap, () => '#fff', 180);
-  if (angOn) trait(i => SF.ang[i], yAng, cAng, 0, 2);
+  if (capOn) if (lisse) tranches(capM, i => SF.ang[i] ?? 1, yCap, () => '#fff', 180, 1.8); else trait(capM, yCap, () => '#fff', 180);
+  if (angOn) if (lisse) tranches(i => SF.ang[i], i => SF.ang[i], yAng, cAng, 0, 2); else trait(i => SF.ang[i], yAng, cAng, 0, 2);
   if (SF && manVent) { g.fillStyle = '#fff'; for (const m of manVent) if (m.type !== 'droit' && m.t >= t0 && m.t <= t1) { g.beginPath(); g.arc(x(m.t), 4.5 * k, 2.4 * k, 0, 7); g.fill(); } }   // jibes et tacks
   // curseur : trait pointillé, points sur la surface et sur le fond
   const xc = x(cur), pc = etatA(cur), pi = pts[Math.min(pts.length - 1, pc.i ?? 0)];
@@ -815,9 +824,9 @@ function dessinerFrise() {
     if (y) { g.fillStyle = c(v); g.beginPath(); g.arc(xc, y(v), 4 * k, 0, 7); g.fill(); }
   };
   valC('vent', ventOn, ventOn ? Vent.a(ventCourant, cur).v : null, fmtVit, () => 'vent', () => '#c9b6ff');
-  valC('vmg', vmgOn, vmgOn ? SF.vmg[ic] : null, v => fmtVit(Math.abs(v)), v => v > 0 ? 'VMG au près' : 'VMG au portant', cVmg, v => yV(Math.abs(v) * 3.6));
-  valC('cap', capOn, capOn ? capM(ic) : null, enCap, () => 'cap magnétique', () => '#fff', yCap);
-  valC('ang', angOn, angOn ? SF.ang[ic] : null, v => Math.round(Math.abs(v)) + '°', v => 'au vent, ' + (v > 0 ? 'tribord' : 'bâbord'), cAng, yAng);
+  valC('vmg', vmgOn, vmgOn ? SF.vmg[ic] : null, v => fmtVit(Math.abs(v)), v => v > 0 ? 'VMG près' : 'VMG portant', cVmg, v => yV(Math.abs(v) * 3.6));
+  valC('cap', capOn, capOn ? capM(ic) : null, enCap, () => 'cap mag.', () => '#fff', yCap);
+  valC('ang', angOn, angOn ? SF.ang[ic] : null, v => Math.round(Math.abs(v)) + '°', v => 'vent ' + (v > 0 ? 'tribord' : 'bâbord'), cAng, yAng);
   $('valVit').hidden = !vitOn;
   if (vitOn) { const vv = Seances.vit(pc.speed); $('lVit').textContent = vv.n + ' ' + vv.u; $('lVit').nextElementSibling.textContent = 'vitesse'; }
   // jauges façon Suunto : valeur à l'instant sur l'étendue de la portion affichée
@@ -828,10 +837,10 @@ function dessinerFrise() {
   $('jFond').style.setProperty('--c', FOND[pi && pi.nature] || FOND.lisse);
   if (vitOn) jauge($('jVit'), pc.speed * 3.6, 0, Math.max(...vs, 1));
   $('lFond').textContent = !pi || pi.prof == null ? '–' : pi.prof === Infinity ? '> ' + fr1(pi.W - meta.cote_min) + ' m' : fr1(pi.prof) + ' m';
-  $('lFond').nextElementSibling.textContent = 'fond sous le rider' + (pi && pi.nature ? ' · ' + { roche: 'roche', lisse: 'sable, vase', terre: 'terre', profond: 'profond' }[pi.nature] : '');
+  $('lFond').nextElementSibling.textContent = 'fond' + (pi && pi.nature ? ' · ' + { roche: 'roche', lisse: 'sable', terre: 'terre', profond: 'profond' }[pi.nature] : '');
   $('lEau').textContent = pi ? fr1(pi.W) + ' m' : '–';
   const [a0, b0] = bornes(), zoom = t0 > a0 + 1 || t1 < b0 - 1;
-  $('lFen').textContent = (zoom ? 'Zoom ' : 'Session ') + heure(t0) + ' – ' + heure(t1) + ' · ' + fmtDuree(t1 - t0);
+  $('lFen').textContent = (zoom ? heure(t0) + ' – ' + heure(t1) : heure(t0).slice(0, 5) + ' – ' + heure(t1).slice(0, 5)) + ' · ' + fmtDuree(t1 - t0);
   surFenetre();
 }
 const fr1 = v => Number.isFinite(v) ? v.toFixed(1).replace('.', ',') : '–';   // marée pas encore calculée au premier tracé
