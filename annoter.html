@@ -277,7 +277,7 @@ $('fic').onchange = async e => { const f = e.target.files[0]; e.target.value = '
 { let n = 0; for (const f of Object.values(D.seances)) n += migrer(f); if (n) garder(); }
 etat();
 (async () => {
-  try { LISTE = (await S.liste((a, n) => { $('res').innerHTML = `<p class="sub">Lecture des séances ${a} / ${n}…</p>`; })).filter(x => !x.manuel); liste(); } catch (e) { $('res').innerHTML = '<p class="sub"></p>'; $('res').firstChild.textContent = 'Lecture impossible : ' + e.message; }
+  try { LISTE = (await S.liste((a, n) => { $('res').innerHTML = `<p class="sub">Lecture des séances ${a} / ${n}…</p>`; })).filter(x => !x.manuel); liste(); const q = new URLSearchParams(location.search).get('seance'); if (q && LISTE.some(x => x.id === q)) ouvrir(q); } catch (e) { $('res').innerHTML = '<p class="sub"></p>'; $('res').firstChild.textContent = 'Lecture impossible : ' + e.message; }
   if (!localStorage.getItem(CLE + '.aide')) { feuille(AIDE); try { localStorage.setItem(CLE + '.aide', '1'); } catch {} }
 })();
 </script>

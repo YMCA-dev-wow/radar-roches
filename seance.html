@@ -76,6 +76,8 @@
 <script src="vent.js"></script>
 <script src="manoeuvres.js"></script>
 <script src="aide.js"></script>
+<script src="vagues.js"></script>
+<script src="surf.js"></script>
 <script src="achievements.js"></script>
 <script src="meteo_seances.js"></script>
 <script src="regles_matos.js"></script>
@@ -187,7 +189,7 @@ function rendre() {
   // blocs : chacun construit s'il a des données, puis affichés dans l'ordre choisi (resume_perso.html)
   const X = {}, corr = S.corrDe(s.sources);
   if (man) MM.set(s.id, { ...(MM.get(s.id) || {}), l: man });
-  const badges = Achievements.de(s, toutes, MM, bilans);
+  const badges = Achievements.de(s, toutes, MM, bilans, VG);
   if (badges.length) X.ach = `<div class="bloc"><div class="titreB">Achievements <a href="achievements.html">Choisir ›</a></div>${badges.map((b, i) => `<div class="ach ${b.g}${b.old ? ' old' : ''}" data-a="${i}"><span class="e">${b.e}</span><span class="x"><b>${esc(b.t)}</b><small>${esc(b.s)}</small></span><span class="v">${b.v[0]}${b.v[1] ? `<u>${b.v[1]}</u>` : ''}</span></div>`).join('')}</div>`;
   X.cles = `<div class="bloc"><div class="grille">${cles.map(([b, l]) => cellule(b, l)).join('')}</div></div>`;
   if (tri) {
@@ -248,7 +250,13 @@ async function lireMeteo() { try { meteo = await S.cacheLire('meteo:' + s.id); h
 
 // recalculé si le sport ou le vent change ; sport sans vent : pas de bloc
 async function majMan() { try { const m = pts ? await Manoeuvres.deSeance(s, pts) : null; if (m || man) { man = m; rendre(); } } catch (e) { console.warn('manœuvres', e); } }
-const apresModif = () => { S.majMarches(s); rendre(); majMan().then(comparerAch); };
+const apresModif = () => { S.majMarches(s); rendre(); majMan().then(comparerAch); comparerVagues(); };
+// vagues surfées : cette séance d'abord, puis les autres (records, cumul), en cache ou calculées une fois
+const VG = new Map(); let tourVG = 0;
+async function comparerVagues() {
+  const k = ++tourVG; VG.clear(); VG.tout = false; if (s.manuel || !Surf.surfe(s.sport) || !S.blocsResume().some(b => b.id === 'ach' && b.on)) return;
+  try { const r = await Surf.complet(s, pts); if (k !== tourVG) return; if (r) { VG.set(s.id, r.st); rendre(); } const ok = await Surf.plusieurs(toutes, VG, null, () => k !== tourVG); if (k !== tourVG) return; VG.tout = ok; rendre(); } catch (e) { console.warn('vagues', e); }
+}
 // records de jibes, de tacks et d'angle : manœuvres des autres séances du sport, en cache ou calculées une fois (vent déjà connu)
 async function comparerAch() {
   const sp = s.sport; if (s.manuel || !S.aVent(sp) || !S.blocsResume().some(b => b.id === 'ach' && b.on)) return;
@@ -343,6 +351,7 @@ $('bMenu').onclick = () => {
     pts = Traces.fusionner(R).pts;
     ch = pts.length > 1 ? Traces.chiffres(pts, S.seuilDepl()) : null;
     rendre();
+    comparerVagues();
     await majMan();
     await comparerAch();
   } catch { /* fichier illisible : résumé sans les vitesses détaillées */ }

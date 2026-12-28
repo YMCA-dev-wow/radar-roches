@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 146,
+      "date": "2026-12-28",
+      "titre": "Vagues surfées",
+      "points": [
+        "Surf, surfoil, SUP foil et beachstart : panneau « Vagues surfées » dans le détail de séance, trace colorée et bandes sur la frise. Touche une vague pour zoomer dessus.",
+        "Une fausse vague se retire d'un appui sur ✕ ; tes annotations l'emportent sur la détection.",
+        "Nouveaux achievements et records en vagues : vague la plus longue, vagues enchaînées, shore runner, cumul de vagues…"
+      ]
+    },
+    {
       "id": 145,
       "date": "2026-12-28",
       "titre": "Détection des vagues plus juste",

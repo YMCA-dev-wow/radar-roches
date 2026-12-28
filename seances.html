@@ -207,6 +207,7 @@
     <div id="rClasse"></div>
     <div class="sel" id="rGroupe"><button data-v="seance">Séance</button><button data-v="semaine">Semaine</button><button data-v="mois">Mois</button><button data-v="annee">Année</button></div>
     <div id="rRec"></div>
+    <div id="rVag"></div>
     <div id="rMar"></div>
     <div class="groupe" id="rTitreB">Heures</div>
     <div class="barres" id="rBarres"></div>
@@ -222,6 +223,8 @@
 <script src="seances.js"></script>
 <script src="vent.js"></script>
 <script src="manoeuvres.js"></script>
+<script src="vagues.js"></script>
+<script src="surf.js"></script>
 <script src="criteres.js"></script>
 <script src="garmin.js"></script>
 <script src="fonds.js"></script>
@@ -764,7 +767,24 @@ function cleGroupe(s, g) {
 }
 // records des séances filtrées : toucher une ligne ouvre la séance ; « Top 5 » : les quatre suivants de chacun
 let top5 = false;
+// records en vagues : vagues.js + surf.js, calculés une fois par séance puis gardés
+const VG = new Map(); let tourVG = 0;
+async function rendreVagues(ss) {
+  const k = ++tourVG, box = $('rVag'), l = ss.filter(s => !s.manuel && Surf.surfe(s.sport)); if (!l.length) { box.innerHTML = ''; return; }
+  const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const ok = await Surf.plusieurs(l, VG, (n, t) => { if (k === tourVG) box.innerHTML = `<div class="recs"><div class="ti"><span>🌊 Vagues surfées</span></div><div class="sub" style="padding:8px 0">Calcul des vagues : séance ${n + 1} sur ${t}…</div></div>`; }, () => k !== tourVG);
+  if (k !== tourVG) return;
+  const T = l.map(s => ({ s, v: VG.get(s.id) })).filter(x => x.v && x.v.n); box.innerHTML = ''; if (!T.length) return;
+  const d = document.createElement('div'), ms = x => x ? x.t1 - x.t0 : 0, n = T.reduce((a, x) => a + x.v.n, 0), t = T.reduce((a, x) => a + x.v.t, 0); d.className = 'recs';
+  d.innerHTML = `<div class="ti"><span>🌊 Vagues surfées</span></div>`;
+  for (const [lib, f, txt] of [['Vague la plus longue', v => v.longue.d, x => `${x}<u>m</u>`], ['Temps sur une vague', v => ms(v.duree), Surf.duree], ['Plus de vagues', v => v.n, x => x], ['Vagues enchaînées', v => v.foil && v.chaine > 1 ? v.chaine : 0, x => x], ['Plus long vol', v => v.foil ? ms(v.vol) : 0, Surf.duree]]) {
+    const x = T.reduce((a, b) => f(b.v) > f(a.v) ? b : a); if (!f(x.v)) continue; const b = document.createElement('button'); b.className = 'rec';
+    b.innerHTML = `<span>${lib}<small>${new Date(x.s.t0).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })} · ${esc([S.titre(x.s), x.s.lieu].filter(Boolean).join(' · '))}</small></span><b>${txt(f(x.v))}</b>`; b.onclick = () => ouvrirSeance(x.s.id); d.append(b);
+  }
+  d.insertAdjacentHTML('beforeend', `<div class="rec" style="cursor:default"><span>${n} vague${n > 1 ? 's' : ''} au total<small>${T.length} séance${T.length > 1 ? 's' : ''}, estimation d'après les traces${ok ? '' : ' · certaines séances n’ont pas pu être lues'}</small></span><b>${Surf.duree(t)}</b></div>`); box.append(d);
+}
 function rendreRecords(ss) {
+  rendreVagues(ss);
   const box = $('rRec'); box.innerHTML = '';
   const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), d = document.createElement('div'); d.className = 'recs';
   d.innerHTML = `<div class="ti"><span>Records</span><button>${top5 ? 'Réduire' : 'Top 5 ›'}</button></div>`;

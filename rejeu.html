@@ -168,6 +168,10 @@
   .largeR { width: 100%; margin-top: 12px; justify-content: center; }
   .grilleR { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .grilleR b { overflow-wrap: anywhere; }
+  .vagL { display: flex; align-items: center; border-top: 1px solid var(--line); } .vagL > button { border: 0; background: none; border-radius: 0; }
+  .vagL .va { flex: 1; min-width: 0; display: grid; grid-template-columns: 46px 1fr auto; gap: 9px; align-items: center; min-height: 42px; padding: 4px 0; text-align: left; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .vagL .ba { display: flex; height: 14px; border-radius: 4px; overflow: hidden; } .vagL .ba i { height: 100%; } .vagL .tx { text-align: right; } .vagL .tx small { color: var(--muted); display: block; font-size: 11.5px; }
+  .vagL .su { flex: none; width: 40px; min-height: 42px; padding: 0; color: var(--muted); font-size: 14px; } .vagL span.su { display: grid; place-items: center; } .vagL.non .va { opacity: .55; } .vagL .re { flex: none; color: var(--accent); font-size: 13px; padding: 8px 0 8px 10px; }
   #vGrille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grilleR div { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
   .grilleR b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; } .grilleR b u { text-decoration: none; font-size: 11px; color: var(--muted); font-weight: 400; margin-left: 2px; }
@@ -247,7 +251,8 @@
   <button id="medAfficher" class="rondM" title="Afficher le médaillon" aria-label="Afficher le médaillon" hidden></button>
   <div id="pastilles"><div id="ventP" class="past" hidden title="Vent : touche pour le détail"></div><button id="ventR" class="rondM plein" title="Afficher le vent" aria-label="Afficher le vent" hidden></button>
     <div id="vagP" class="past" hidden title="Vagues : touche pour le détail"></div><button id="vagR" class="rondM plein" title="Afficher les vagues" aria-label="Afficher les vagues" hidden></button></div>
-  <div id="legendeC"><button id="legR"></button><span id="legV" hidden>Couleur de la trace</span><div class="modes"><button data-v="vitesse">Vitesse</button><button data-v="profondeur">Profondeur</button><button data-v="allure" id="modeAllure" hidden>Allure</button><button data-v="aucune">Aucune</button></div>
+  <div id="legendeC"><button id="legR"></button><span id="legV" hidden>Couleur de la trace</span><div class="modes"><button data-v="vitesse">Vitesse</button><button data-v="profondeur">Profondeur</button><button data-v="allure" id="modeAllure" hidden>Allure</button><button data-v="vagues" id="modeVagues" hidden>Vagues</button><button data-v="aucune">Aucune</button></div>
+    <div id="legendeVag" class="sub" style="margin-top:5px" hidden><span style="color:#22c55e">━</span> en vague <span id="legendeRec"><span style="color:#ff7ab6">━</span> reconnexion</span></div>
     <div id="legendeAll" hidden><span><i style="background:#ff7ab6"></i>près</span><span><i style="background:#9be15d"></i>travers</span><span><i style="background:#5ac8fa"></i>portant</span></div>
     <div id="legendeGrad"><div class="grad" id="gradC"></div><div class="ech"><span id="gradMin"></span><span id="gradMil"></span><span id="gradMax"></span></div></div><div class="points"><button id="bMan" hidden title="Afficher les jibes et tacks sur la carte"><i></i>Jibes et tacks</button><button id="bBords" hidden title="Angle et vitesse de chaque bord sur la carte">∠ Bords</button><button id="bPSauts" hidden title="Afficher les sauts sur la carte"><i></i>Sauts</button></div><div id="choixB" hidden><div><button data-a="vent">Au vent</button><button data-a="cap">Cap</button></div><div><button data-c="vitesse">Vitesse</button><button data-c="vmg">VMG vent</button><button data-c="parcours" id="cParcours" hidden>VMG parcours</button></div></div><div id="aideB" class="sub" hidden style="margin-top:5px">Zoome sur la trace pour voir les étiquettes.</div></div>
   <div id="bandeauEx" hidden></div>
@@ -289,6 +294,7 @@
   <div id="rBarreS"></div>
   <div class="sub" id="info" style="margin-top:10px">Charge une séance pour rejouer les alertes du radar.</div>
 </section>
+<section class="page" id="pVag" hidden></section>
 <section class="page" id="pVent">
   <h2 style="display:flex;align-items:center;gap:6px">Vent <span class="srcV" id="vSrc" style="margin-left:auto"></span></h2>
   <div id="vAlerte" hidden></div>
@@ -386,6 +392,8 @@
 <script src="seances.js"></script>
 <script src="vent.js"></script>
 <script src="manoeuvres.js"></script>
+<script src="vagues.js"></script>
+<script src="surf.js"></script>
 <script src="regate.js"></script>
 <script src="magnetique.js"></script>
 <script src="duo.js"></script>
@@ -600,12 +608,36 @@ async function calculer() {
 }
 function busy(txt) { $('busy').hidden = !txt; if (txt) $('busy').textContent = txt; }
 
+// vagues surfées : calculées à l'ouverture (vent et relief inutiles)
+let surfR = null, surfM = null, vagueSel = null, vagTout = false; const vagLayer = L.layerGroup().addTo(map);
+function chargerSurf() {
+  surfR = surfM = null; vagueSel = null; vagTout = false; vagLayer.clearLayers(); const s = seanceCourante;
+  if (s && !manuelCourant && pts.length > 30 && Surf.surfe(s.sport)) try { surfR = Surf.composer(s, pts); } catch (e) { console.warn('vagues surfées', e); }
+  const ok = !!surfR && surfR.G.length > 0; $('modeVagues').hidden = !ok; if (!ok && modeTrace === 'vagues') modeTrace = 'vitesse'; else if (ok && Seances.pref('fiche.couleur', '') === 'vagues') modeTrace = 'vagues';
+}
+// portions à colorer, dans l'ordre : { t0, t1, c : 0 en vague, 1 reconnexion }
+function morceauxSurf() { if (surfM && surfM.R === surfR) return surfM.l; const l = surfR.G.flatMap(g => g.V.flatMap((v, i) => [...(i ? [{ t0: g.V[i - 1].t1, t1: v.t0, c: 1 }] : []), { t0: v.t0, t1: v.t1, c: 0 }])); surfM = { R: surfR, l }; return l; }
+const vagueA = (t, m) => { let b = null, d = m; for (const g of surfR.G) { const e = Math.max(0, g.t0 - t, t - g.t1); if (e <= d) { d = e; b = g; } } return b; };
+// une vague (ou un take-off) touchée : carte et frise zoomées dessus, reste de la trace grisé ; toucher la carte pour revenir
+function choisirVague(g) {
+  $('fResume').hidden = true; vagueSel = g; bordSel = { t0: g.t0, t1: g.t1 }; const [a, b] = bornes(), m = Math.max(8000, (30000 - (g.t1 - g.t0)) / 2); vue.t0 = Math.max(a, g.t0 - m); vue.t1 = Math.min(b, g.t1 + m);
+  clearTimeout(recadrage); const l = pts.filter(p => p.t >= g.t0 && p.t <= g.t1); if (l.length > 1) map.fitBounds(L.latLngBounds(l.map(p => [p.lat, p.lon])), { paddingTopLeft: [30, 135], paddingBottomRight: [70, 75], maxZoom: 19 });
+  if (pts[0].W != null) dessinerTrace(); seek(g.t0); dessinerFrise();
+}
+function quitterVague() { vagueSel = null; bordSel = null; vueTout(); map.fitBounds(L.latLngBounds(pts.map(p => [p.lat, p.lon])), { padding: [30, 30] }); if (pts[0].W != null) dessinerTrace(); }
+function dessinerVagueSel() {
+  vagLayer.clearLayers(); if (!vagueSel) return; const g = vagueSel, de = t => pts.find(p => p.t >= t) || pts[pts.length - 1];
+  if (surfR && surfR.foil) for (const v of g.V) { const p = de(v.t0); L.circleMarker([p.lat, p.lon], { radius: 5, color: '#071318', weight: 1.5, fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(vagLayer); }
+  const w = g.V.reduce((a, b) => b.d > a.d ? b : a), p = de((w.t0 + w.t1) / 2);
+  L.marker([p.lat, p.lon], { icon: L.divIcon({ className: 'etiqB', html: `<span><b>${w.d} m</b> · ${Surf.duree(w.t1 - w.t0)} · ${fmtVit(w.v)}</span>`, iconSize: null }), keyboard: false, interactive: false }).addTo(vagLayer);
+}
+
 function dessinerTrace() {
   trackLayer.clearLayers();
   // trace de base : couleur selon le réglage (vitesse, profondeur) par petits tronçons de même teinte, ou bleu uni
   // hors de la portion de frise affichée (zoom) : trace grisée
   const [f0, f1] = fenetre(), dedans = p => p.t >= f0 && p.t <= f1, hors = p => bordSel && (p.t < bordSel.t0 || p.t > bordSel.t1);   // hors : un bord est mis en évidence, le reste est grisé
-  const ALL_C = ['#ff7ab6', '#9be15d', '#5ac8fa']; // près, travers, portant
+  const ALL_C = modeTrace === 'vagues' ? ['#22c55e', '#ff7ab6'] : ['#ff7ab6', '#9be15d', '#5ac8fa']; // vague, reconnexion ; ou près, travers, portant
   const e = echelleTrace(), base = e && !e.categ ? RAMPE[modeTrace] : null, cle = p => { if (!dedans(p) || p.terre) return -2; if (hors(p)) return -3; const x = e && e.f(p); return x == null ? -1 : e.categ ? x : Math.round(Math.max(0, Math.min(1, x)) * 16); };
   let run = [pts[0]], k = cle(pts[0]);
   const flushB = () => {
@@ -624,7 +656,7 @@ function dessinerTrace() {
   const flushA = () => modeTrace === 'profondeur' && run.length > 1 && lvl && L.polyline(run.map(p => [p.lat, p.lon]), { color: lvl === 'pre' ? '#ffd60a' : COLS[lvl], weight: 6, opacity: 0.95 }).addTo(trackLayer);
   for (let i = 0; i < pts.length; i++) { const c = cls(pts[i]); if (c !== lvl) { if (c && lvl) run.push(pts[i]); flushA(); run = []; lvl = c; } if (c) run.push(pts[i]); }
   flushA();
-  boat.addTo(trackLayer);
+  boat.addTo(trackLayer); dessinerVagueSel();
   majLegendeC();
   manLayer.eachLayer(c => { const dehors = c._man.t < f0 || c._man.t > f1; c.setStyle({ opacity: dehors ? .25 : 1, fillOpacity: dehors ? .25 : 1 }); });
   sautsLayer.eachLayer(m => m.setOpacity(m._saut && (m._saut.t < f0 || m._saut.t0 > f1) ? 0.3 : 1));
@@ -716,6 +748,7 @@ function dessinerFrise() {
   const i0 = Math.max(0, pts.findIndex(p => p.t >= t0) - 1), i1 = Math.min(pts.length - 1, (pts.findIndex(p => p.t > t1) + pts.length) % pts.length + 1);
   const visibles = pts.slice(i0, i1 + 1);
   g.font = `${10 * k}px system-ui`;
+  if (surfR) for (const m of morceauxSurf()) if (m.t1 > t0 && m.t0 < t1) { const X = x(m.t0), l = Math.max(1.5 * k, x(m.t1) - X), c = m.c ? '#ff7ab6' : '#22c55e'; g.fillStyle = c; g.fillRect(X, 0, l, 6 * k); g.fillStyle = c + '1f'; g.fillRect(X, 6 * k, l, H); }
   // bandeau du haut : veille (triangles bleus), envois montre (losanges violets), puis pré-alerte et alertes
   const hm = 9 * k, ha = 10 * k, yA = hm + 2 * k, yC = yA + ha + 4 * k, hC = H - yC - 2 * k; // zone des courbes : yC .. yC + hC
   g.fillStyle = '#5ac8fa';
@@ -859,6 +892,7 @@ tl.addEventListener('pointerdown', e => {
   if (doigts.size > 2) return;
   if (Date.now() - dernierToucher < 300) { vueTout(); recadrerCarte(); geste = null; dernierToucher = 0; return; }
   dernierToucher = Date.now();
+  if (surfR && e.clientY - tl.getBoundingClientRect().top < 16) { const v = vagueA(tDe(e.clientX), 8 / tl.getBoundingClientRect().width * (vue.t1 - vue.t0)); if (v) { geste = null; dernierToucher = 0; choisirVague(v); return; } }   // bande des vagues touchée
   const r = tl.getBoundingClientRect(), xCur = r.left + (cur - vue.t0) / (vue.t1 - vue.t0) * r.width;
   if (!zoome()) { geste = { mode: 'curseur' }; seek(tDe(e.clientX)); }
   else if (Math.abs(e.clientX - xCur) < 14) geste = { mode: 'curseur' };                      // on attrape le curseur
@@ -962,9 +996,9 @@ function dessinerMan() {
 }
 $('bBords').onclick = () => { Seances.setPref('fiche.bords', !Seances.pref('fiche.bords', false)); if (bordSel) choisirBord(null); else dessinerBords(); };
 $('choixB').onclick = e => { const x = e.target.closest('button'); if (!x) return; Seances.setPref(x.dataset.a ? 'fiche.bordsA' : 'fiche.bordsC', x.dataset.a || x.dataset.c); dessinerBords(); };
-map.on('click', () => { if (bordSel) choisirBord(null); });
+map.on('click', () => { if (vagueSel) quitterVague(); else if (bordSel) choisirBord(null); });
 // parcours modifié dans regate.html : relu au retour
-addEventListener('pageshow', () => { if (seanceCourante && pts.length) { regate = Regate.lire(seanceCourante.id); dessinerBords(); chargerDuos(); if (!$('fResume').hidden) majPanneaux(); } });
+addEventListener('pageshow', () => { if (seanceCourante && pts.length) { regate = Regate.lire(seanceCourante.id); dessinerBords(); chargerDuos(); if (surfR && Surf.surfe(seanceCourante.sport)) { surfR = Surf.composer(seanceCourante, pts); if (pts[0].W != null) { dessinerTrace(); dessinerFrise(); } } if (!$('fResume').hidden) majPanneaux(); } });
 $('bMan').onclick = () => { Seances.setPref('fiche.man', !Seances.pref('fiche.man', false)); dessinerMan(); };
 const fr = (v, n = 1) => v.toFixed(n).replace('.', ',');
 function ptA(t) { // position et vitesse interpolées à l'instant t (recherche dichotomique)
@@ -1454,6 +1488,7 @@ async function ouvrirContenus(contenus, nom) {
   map.fitBounds(L.latLngBounds(pts.map(p => [p.lat, p.lon])), { padding: [30, 30] });
   cur = pts[0].t; idx = 0; Wmap = null; vue.t0 = vue.t1 = 0;
   $('play').disabled = false;
+  chargerSurf();
   preparerSauts();
   majResume();
   if (manuelCourant) { busy(null); dessinerTrace(); listerEvenements(); dessinerFrise(); seek(cur); } // pas d'analyse des roches
@@ -1585,12 +1620,13 @@ function echelleTrace() {
     const tri = pts.map(p => Math.min(p.v, 30)).sort((a, b) => a - b), vm = Math.max(3, tri[Math.floor(tri.length * 0.98)] || 0); return { max: vm, f: p => Math.min(p.v, 30) / vm, lib: [Seances.vit(0, 0).n, Seances.vit(vm / 2, 0).n, Seances.vit(vm, 0).n + ' ' + Seances.vit(0).u] };
   }
   if (modeTrace === 'profondeur') return { max: 10, f: p => p.prof == null ? null : p.prof === Infinity ? 1 : p.prof / 10, lib: ['0', '5', '10 m et +'] };
+  if (modeTrace === 'vagues' && surfR) { const T = morceauxSurf(); let i = 0; return { categ: true, f: p => { if (i && T[i - 1] && p.t < T[i - 1].t1) i = 0; while (i < T.length && T[i].t1 < p.t) i++; return T[i] && p.t >= T[i].t0 ? T[i].c : null; } }; }
   if (modeTrace === 'allure' && analyseVent) { const tw = analyseVent.twa; return { categ: true, f: p => p.v < 2.5 || p._i == null ? null : Vent.allure(tw[p._i]) }; }
   return null;
 }
 function majLegendeC() {
   document.querySelectorAll('#legendeC .modes button').forEach(b => b.classList.toggle('sel', b.dataset.v === modeTrace));
-  const e = echelleTrace(); $('legendeGrad').hidden = !e || e.categ; $('legendeAll').hidden = !(e && e.categ);
+  const e = echelleTrace(); $('legendeGrad').hidden = !e || e.categ; $('legendeAll').hidden = !(e && e.categ) || modeTrace === 'vagues'; $('legendeVag').hidden = !(e && modeTrace === 'vagues'); $('legendeRec').hidden = !surfR || !surfR.foil;
   const red = Seances.pref('fiche.legReduite', false); $('legendeC').classList.toggle('red', red); $('legV').hidden = !red || !!e;
   $('legR').textContent = red ? '▴' : '▾'; $('legR').title = red ? 'Afficher les réglages de couleur' : 'Réduire à l\'échelle'; $('legR').setAttribute('aria-label', $('legR').title);
   if (e && !e.categ) { $('gradC').style.background = `linear-gradient(90deg,${RAMPE[modeTrace].join(',')})`; [$('gradMin').textContent, $('gradMil').textContent, $('gradMax').textContent] = e.lib; }
@@ -1649,14 +1685,14 @@ function ouvrirResume(page = 'pChiffres') {
   if (manuelCourant) $('rBarreS').innerHTML = '<div class="legS"><span class="sub">Séance manuelle : trace dessinée parcourue à vitesse constante (moyenne = distance ÷ durée, pauses comprises). Pas de vitesse max, de sauts ni de détection des roches ; la séance ne compte pas dans les records.</span></div>';
   const avecVent = !!ventCourant; if (avecVent) remplirVent();
   $('pVent').hidden = !avecVent; $('pVmg').hidden = !avecVent || !!s && !Seances.aVent(s.sport);   // VMG et allures : sports à vent seulement
-  $('pMan').hidden = !avecVent || !manVent;
+  $('pMan').hidden = !avecVent || !manVent; remplirSurf();
   const avecSauts = sauts.length > 0; $('pSauts').hidden = !avecSauts;
   if (avecSauts) { $('sautsPan').hidden = true; $('pSauts').append($('sautsCorps')); }
   $('fResume').hidden = false;
   if (avecSauts) dessinerSauts();
   majPanneaux(page);
 }
-const NOMS_R = { pChiffres: 'Chiffres', pVent: 'Vent', pVmg: 'VMG', pMan: 'Jibes', pReg: 'Régate', pDuo: 'Comparaison', pSauts: 'Sauts', pPlus: 'À activer' };
+const NOMS_R = { pChiffres: 'Chiffres', pVag: 'Vagues surfées', pVent: 'Vent', pVmg: 'VMG', pMan: 'Jibes', pReg: 'Régate', pDuo: 'Comparaison', pSauts: 'Sauts', pPlus: 'À activer' };
 const pagesR = () => [...$('rPiste').children].filter(p => !p.hidden);
 // régate, comparaison, « À activer » et ligne de noms ; id : panneau à montrer (celui en cours sans id)
 function majPanneaux(id) {
@@ -1705,10 +1741,31 @@ function remplirActiver() {
     if (!ventCourant && idVent && !ventCherche) ajout('🌬', 'Vent', av ? 'Aucun vent connu pour cette séance. Renseigne-le pour obtenir la VMG, les allures, les jibes et les tacks.' : 'Aucun vent connu pour cette séance.', 'Renseigner le vent', () => { $('fResume').hidden = true; ouvrirVentModif(); });
     if (s && av && !regate.manches.length) ajout('⚑', 'Mode régate', 'Déclare un parcours (départ, arrivée, bouées) pour obtenir le temps, la vitesse et la VMG de chaque bord.', 'Déclarer un parcours', () => pageSeance('regate.html'));
     if (s && fichesDuo && !fichesDuo.length) ajout('👥', 'Comparaison', 'Ajoute la trace FIT ou GPX d’un collègue sorti en même temps pour comparer les chiffres et rejouer à deux.', 'Ajouter une trace', () => pageSeance('duo.html'));
+    if (surfR && !surfR.G.length) ajout('🌊', 'Vagues surfées', surfR.essais ? `Aucune vague retenue : ${surfR.essais} essai${surfR.essais > 1 ? 's' : ''} trop court${surfR.essais > 1 ? 's' : ''} ou trop lent${surfR.essais > 1 ? 's' : ''}. Tu peux déclarer les vraies vagues à la main.` : 'Aucune vague trouvée sur la trace.', 'Annoter les vagues', () => { location.href = 'annoter.html?seance=' + encodeURIComponent(s.id); });
     if ($('pSauts').hidden) ajout('🦘', 'Sauts', sauts.length ? 'Aucun saut dans cette portion.' : 'Aucun saut détecté dans cette séance.');
   }
   el.hidden = !L.length; el.innerHTML = '<h2>À activer</h2>' + L.map(x => `<div class="act${x.b ? '' : ' off'}"><span class="ic">${x.ic}</span><div><b>${x.t}</b><small>${x.d}</small>${x.b ? `<button>${x.b}</button>` : ''}</div></div>`).join('');
   [...el.querySelectorAll('.act')].forEach((d, i) => { const b = d.querySelector('button'); if (b) b.onclick = L[i].f; });
+}
+// ---------- vagues surfées (surf.js) : sports de vagues seulement ; surfR : { foil, G, essais } ou null ----------
+function remplirSurf() {
+  const el = $('pVag'); el.hidden = !surfR || (!surfR.G.length && !Surf.retirees(seanceCourante).length); if (el.hidden) return;
+  const s = seanceCourante, G = surfR.G, st = Surf.stats(surfR, (chiffresSeance ? chiffresSeance.duree : s.duree) / 3.6e6), du = Surf.duree, C = (x, l) => `<div><b>${x}</b><small>${l}</small></div>`, h5 = t => heure(t).slice(0, 5), ms = x => x.t1 - x.t0;
+  const cases = !G.length ? [] : surfR.foil ? [[st.nT, 'take-offs'], [st.n, st.n > 1 ? 'vagues' : 'vague'], [st.reco, st.reco > 1 ? 'reconnexions' : 'reconnexion'], [du(ms(st.vol)), 'plus long vol'], [st.chaine, 'vagues enchaînées'], [st.longue.d + '<u>m</u>', 'plus longue vague'], [du(st.t), 'temps en vague'], [du(ms(st.duree)), 'durée max d’une vague'], [du(st.tReco), 'à pomper']]
+    : [[st.n, st.n > 1 ? 'vagues' : 'vague'], [st.longue.d + '<u>m</u>', 'la plus longue'], [du(ms(st.duree)), 'durée max'], [du(st.med), 'durée typique'], [du(st.t), 'temps en vague'], [Math.round(st.parH), 'vagues par heure']];
+  const l = surfR.foil || vagTout ? G : [...G].sort((a, b) => b.V[0].d - a.V[0].d).slice(0, 7), mx = Math.max(1, ...G.map(g => surfR.foil ? ms(g) : g.V[0].d));
+  const barre = g => { if (!surfR.foil) return `<i style="width:${100 * g.V[0].d / mx}%;background:#22c55e;border-radius:4px"></i>`; let t = g.t0, h = ''; const p = (a, b, c) => b > a ? `<i style="width:${100 * (b - a) / mx}%;background:${c}"></i>` : ''; g.V.forEach((v, j) => { h += p(t, v.t0, j ? '#ff7ab6' : '#3a5a60') + p(v.t0, v.t1, '#22c55e'); t = v.t1; }); return h + p(t, g.t1, '#3a5a60'); };
+  const R = Surf.retirees(s), quoi = surfR.foil ? 'ce take-off' : 'cette vague';
+  el.innerHTML = `<h2 style="display:flex">Vagues surfées<span class="sub" style="margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400">toute la séance</span></h2><div class="grilleR">${cases.map(c => C(...c)).join('')}</div>` +
+    (G.length ? `<h2 style="display:flex;align-items:center;margin-top:14px">${surfR.foil ? 'Chaque take-off' : vagTout ? 'Toutes les vagues' : 'Les plus longues'}${!surfR.foil && G.length > 7 ? `<button id="vagT" style="margin-left:auto;font-size:13px;padding:5px 11px;text-transform:none;letter-spacing:0">${vagTout ? 'Les plus longues' : `Toutes (${G.length})`}</button>` : ''}</h2>` : '') +
+    l.map((g, i) => `<div class="vagL"><button class="va" data-v="${i}" aria-label="Voir ${quoi} sur la carte"><span>${h5(g.t0)}</span><span class="ba">${barre(g)}</span><span class="tx">${surfR.foil ? `${g.V.length} vague${g.V.length > 1 ? 's' : ''}<small>${du(ms(g))}</small>` : `${g.V[0].d} m<small>${du(ms(g.V[0]))} · ${fmtVit(g.V[0].v)}</small>`}</span></button>${g.ann ? '<span class="su" title="Validée dans l’outil d’annotation">✓</span>' : `<button class="su" data-r="${i}" title="Pas une vague : retirer" aria-label="Retirer ${quoi}">✕</button>`}</div>`).join('') +
+    (R.length ? `<h2 style="margin-top:14px">Retirées</h2>${R.map((a, i) => `<div class="vagL non"><span class="va"><span>${h5(a.t0)}</span><span></span><span class="tx">${a.d} m<small>${du(ms(a))}</small></span></span><button class="re" data-b="${i}">Rétablir</button></div>`).join('')}` : '') +
+    `<div class="sub" style="margin-top:10px">${surfR.foil ? '<span style="color:#22c55e">Vert</span> : en vague. <span style="color:#ff7ab6">Rose</span> : reconnexion. ' : ''}Touche une ligne pour la voir sur la carte, ✕ si ce n'est pas une vague${G.some(g => g.ann) ? ' ; ✓ : validée par une annotation' : ''}. Estimation d'après la trace.</div>`;
+  if ($('vagT')) $('vagT').onclick = () => { vagTout = !vagTout; remplirSurf(); };
+  el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => choisirVague(l[+b.dataset.v]));
+  const maj = () => { surfR = Surf.composer(s, pts); if (vagueSel) quitterVague(); if (pts[0].W != null) dessinerTrace(); dessinerFrise(); remplirSurf(); };
+  el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { try { Surf.retirer(s, pts, l[+b.dataset.r]); } catch { return alert('Mémoire du téléphone pleine : la vague n’a pas pu être retirée.'); } maj(); });
+  el.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { Surf.retablir(s, R[+b.dataset.b]); maj(); });
 }
 // pages du bandeau : piste translatée (page n à -n × 100 %), glissement latéral au doigt (voir les feuilles plus bas)
 let pageR = 0;
@@ -1882,10 +1939,11 @@ function majVent() {
   pts.forEach((p, i) => { p._i = i; });
   analyseVent = ventCourant ? Vent.analyse(pts, ventCourant) : null; analyseCle = '';
   manVent = ventCourant && (!seanceCourante || Seances.aVent(seanceCourante.sport)) ? Manoeuvres.detecter(pts, ventCourant) : null;
-  bordSel = null; regate = seanceCourante ? Regate.lire(seanceCourante.id) : { manches: [] }; majVentTrace();
+  if (!vagueSel) bordSel = null; regate = seanceCourante ? Regate.lire(seanceCourante.id) : { manches: [] }; majVentTrace();
   bordsVent = manVent ? Manoeuvres.bords(pts, ventCourant).map(b => ({ ...b, q: pts.filter(p => p.t >= b.t0 && p.t <= b.t1) })).filter(b => b.q.length > 1 && !b.q.some(p => p.terre)) : []; dessinerMan();
-  $('modeAllure').hidden = !ventCourant;
-  if (!ventCourant && modeTrace === 'allure') modeTrace = 'vitesse';
+  const sansAll = !ventCourant || !!seanceCourante && Surf.surfe(seanceCourante.sport);   // allures sans intérêt dans les sports de vagues
+  $('modeAllure').hidden = sansAll;
+  if (sansAll && modeTrace === 'allure') modeTrace = 'vitesse';
   majPastilleVent(); if (pts.length && pts[0].W != null) dessinerTrace(); majLegendeC(); majResume(); dessinerFrise();
 }
 const roseSVG = (deg, taille = 38, houle) => `<svg viewBox="0 0 38 38" width="${taille}" height="${taille}"><circle cx="19" cy="19" r="17" fill="#0b2024" stroke="#1f5a57"/><text x="19" y="8" fill="#7fb8b2" font-size="6" text-anchor="middle">N</text>
