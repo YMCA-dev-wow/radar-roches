@@ -2,6 +2,15 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 145,
+      "date": "2026-12-28",
+      "titre": "Détection des vagues plus juste",
+      "points": [
+        "Outil d'annotation, en surf : bien plus de vagues sont trouvées, et chacune finit au dernier point qui va vers la plage.",
+        "En surfoil et beachstart : presque plus de fausses détections, et davantage de reconnexions repérées, même quand les vagues arrivent de biais."
+      ]
+    },
+    {
       "id": 144,
       "date": "2026-12-28",
       "titre": "Annotation des reconnexions corrigée",

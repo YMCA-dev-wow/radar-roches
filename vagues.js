@@ -1,12 +1,16 @@
 // Prototype (annoter.html et annotation_vagues/) : vagues d'une séance de surf, surfoil, SUP foil ou beachstart, d'après la trace seule.
 //   glisse  = portion continue au-dessus de la vitesse de take-off : un take-off (ou un départ de plage) ;
-//   vague   = portion d'une glisse qui avance dans le sens des vagues ; retour au large = portion qui recule.
+//   vague   = portion d'une glisse qui avance dans le sens des vagues ; retour au large = portion qui recule ;
+//   essai   = glisse trop lente ou trop courte pour compter (champ « courte »).
+// Seuils réglés sur les annotations du 28/12/2026 : 3 séances de surf, 9 en surfoil et beachstart.
 // Le découpage suit la distance parcourue le long de l'axe des vagues : un virage sur la vague ne la coupe pas,
 // un retour d'au moins RECUL mètres, si.
 'use strict';
 const Vagues = (() => {
-  const VERSION = 1;
-  const DEF = { debut: 10, fin: 7, finS: 3, dureeMin: 5, avance: 15, recul: 12, vagueS: 4, courte: 15 };   // km/h, km/h, s, s, m, m, s, s
+  const VERSION = 2;
+  const DEF = { debut: 10, fin: 7, finS: 3, dureeMin: 5, avance: 10, recul: 12, vagueS: 4,   // km/h, km/h, s, s, m, m, s
+    rapide: 13, rapideS: 20, derive: 60,                        // foil : au moins 20 s au-dessus de 13 km/h ; dérive retirée à partir de 60 s
+    depart: 4, departS: 6, finP: 5, distMin: 20 };              // surf : voir bornesSurf (km/h, s, s, m)
   const rad = Math.PI / 180, d180 = x => ((x % 360) + 540) % 360 - 180;
   const FOIL = /foil|beach|dock|prone/i, PLAGE = /beach|dock/i;
 
@@ -42,6 +46,17 @@ const Vagues = (() => {
     return { cap: (Math.atan2(x, y) / rad + 360) % 360, net: pr / tot };
   }
 
+  // Surf : la vague commence quand la planche démarre, et finit au dernier point GPS qui avance vers la plage :
+  // dès qu'un segment repart vers le large, il est exclu. min : fin de la vague d'avant. → [début, fin (indices de A), heure exacte de fin]
+  function bornesSurf(P, A, a, b, ux, uy, o, min) {
+    const lim = Math.max(min + 1, a - o.departS); while (a > lim && !A[a - 1].trou && A[a - 1].v > o.depart && A[a - 1].v <= A[a].v + .3) a--;
+    const T0 = A[0].t, k = Math.cos(P[0].lat * rad), z = i => P[i].lon * k * ux + P[i].lat * uy, der = A[b].t + o.finP * 1000;
+    let i = P.findIndex(p => p.t >= A[a].t - 500), f = i; for (let j = i; j < P.length && P[j].t <= A[b].t; j++) if (P[j].v > P[f].v) f = j;   // du pic de vitesse…
+    while (f > i && z(f) <= z(f - 1)) f--;
+    while (f + 1 < P.length && P[f + 1].t <= der && P[f + 1].t - P[f].t <= 15000 && z(f + 1) > z(f)) f++;   // … tant que le segment suivant va vers la plage
+    return [a, Math.max(a, Math.min(A.length - 1, Math.round((P[f].t - T0) / 1000))), P[f].t, f > i];
+  }
+
   function sens(A, G, plage) {
     // surf : caps des 2 à 7 premières secondes. Départ de plage ou de ponton : on part vers le large, sens opposé.
     const C = []; for (const [a, b] of G) { const i = a + 1, j = Math.min(b, a + (plage ? 9 : 7)), x = A[j].x - A[i].x, y = A[j].y - A[i].y, d = Math.hypot(x, y); if (d > 6) C.push([(Math.atan2(x, y) / rad + 360 + (plage ? 180 : 0)) % 360, 1]); }
@@ -53,11 +68,17 @@ const Vagues = (() => {
     const o = { ...DEF, ...opt }, foil = FOIL.test(sport || ''), plage = o.plage ?? PLAGE.test(sport || '');
     const vide = { version: VERSION, cap: null, net: 0, glisses: [], takeoffs: 0, vagues: 0, reconnectees: 0, courtes: 0, chaine: 0 };
     if (!P || P.length < 30) return vide;
-    const A = secondes(P), G = glisses(A, o); if (!G.length) return vide;
+    const A = secondes(P), G = glisses(A, foil ? o : { ...o, dureeMin: Math.min(3, o.dureeMin) }); if (!G.length) return vide;
     const S = o.cap != null ? { cap: o.cap, net: 1 } : sens(A, G, plage); if (!S) return vide;
-    const ux = Math.sin(S.cap * rad), uy = Math.cos(S.cap * rad), R = [];
-    for (const [a, b] of G) {
-      const z = []; for (let s = a; s <= b; s++) z.push(A[s].x * ux + A[s].y * uy);
+    const ux = Math.sin(S.cap * rad), uy = Math.cos(S.cap * rad), R = [], portion = (i, j, n) => { let d = 0, m = 0; for (let s = i; s <= j; s++) { m = Math.max(m, A[s].v); if (s > i) d += Math.hypot(A[s].x - A[s - 1].x, A[s].y - A[s - 1].y); } return { t0: A[i].t, t1: A[j].t, n, dist: d, vmax: m }; };
+    if (!foil) {   // surf : une seule vague par glisse
+      let min = -1; for (const [a0, b0] of G) { const [a, b, fin, avance] = bornesSurf(P, A, a0, b0, ux, uy, o, min); min = b; if (avance && b - a >= 2) R.push({ t0: A[a].t, t1: fin, courte: Math.hypot(A[b].x - A[a].x, A[b].y - A[a].y) < o.distMin, large: false, vagues: [{ ...portion(a, b, 1), t1: fin }] }); }
+    } else for (const [a, b] of G) {
+      const z = []; let vite = 0; for (let s = a; s <= b; s++) { z.push(A[s].x * ux + A[s].y * uy); if (A[s].v > o.rapide) vite++; }
+      const z0 = z.slice(), nz = z.length;
+      if (nz >= o.derive) {   // vol long : on retire l'avancée régulière. Avec des vagues de biais, on surfe longtemps parallèle à la côte : une reconnexion se voit à l'écart, pas à un vrai recul
+        let sx = 0, sy = 0, sxy = 0, sxx = 0; z.forEach((v, i) => { sx += i; sy += v; sxy += i * v; sxx += i * i; }); const p = (nz * sxy - sx * sy) / (nz * sxx - sx * sx); for (let i = 0; i < nz; i++) z[i] -= p * i;
+      }
       // points de retournement de l'avancée
       const V = []; let bas = 0, haut = 0, monte = null;
       const ajoute = (i, j) => { if (z[j] - z[i] >= o.avance && j - i >= o.vagueS) V.push([a + i, a + j]); };
@@ -68,8 +89,7 @@ const Vagues = (() => {
         else if (monte !== false && z[haut] - z[i] >= o.recul) { if (monte) ajoute(bas, haut); monte = false; bas = i; }
       }
       if (monte) ajoute(bas, haut);
-      const L = (foil ? V : V.slice(0, 1)).map(([i, j], n) => { let d = 0, m = 0; for (let s = i; s <= j; s++) { m = Math.max(m, A[s].v); if (s > i) d += Math.hypot(A[s].x - A[s - 1].x, A[s].y - A[s - 1].y); } return { t0: A[i].t, t1: A[j].t, n: n + 1, dist: d, vmax: m }; });
-      R.push({ t0: A[a].t, t1: A[b].t, courte: b - a < o.courte, large: !!V.length && z[V[0][0] - a] < z[0] - o.recul, vagues: L });
+      R.push({ t0: A[a].t, t1: A[b].t, courte: vite < o.rapideS, large: !!V.length && z0[V[0][0] - a] < z0[0] - o.recul, vagues: V.map(([i, j], n) => portion(i, j, n + 1)) });
     }
     const av = R.filter(g => g.vagues.length && !g.courte), nb = av.reduce((q, g) => q + g.vagues.length, 0);
     return { version: VERSION, cap: S.cap, net: S.net, glisses: R, takeoffs: av.length, vagues: nb, reconnectees: nb - av.length, courtes: R.filter(g => g.courte).length, chaine: Math.max(0, ...av.map(g => g.vagues.length)) };
