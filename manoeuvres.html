@@ -92,7 +92,7 @@ function rendre() {
   }
   h += l.length ? `<div class="bloc"><div class="titreB">Départ <span>entrée → mini → sortie (${sv.u})</span></div>${l.map((m, i) => `<button class="lig" data-i="${i}"><i class="${etat(m)}"></i><span>${hm(m.t)}</span><span class="q">${filtre === 'tous' ? NOM[m.type] + ' · ' : ''}${AM[m.amure]}</span><span class="v">${N(m.ve)} → <b class="${etat(m)}">${N(m.vmin)}</b> → ${N(m.vs)}</span></button>`).join('')}</div>`
     : '<div class="bloc sub">Aucune manœuvre ici.</div>';
-  h += `<div class="sub">Type lu au début de la manœuvre : en t'éloignant du vent, jibe ; vers le vent, tack. Vent ${W.source === 'saisi' ? 'saisi' : 'prévu par AROME'} : ${Vent.cardinal(Vent.a(W, s.t0).dir)} ${Math.round(Vent.a(W, s.t0).dir)}°. Si le classement semble faux, corrige la direction dans <a href="rejeu.html?seance=${encodeURIComponent(ID)}">le rejeu</a> (menu ⋮ → Vent).</div>`;
+  h += `<div class="sub">Type lu au début de la manœuvre : en t'éloignant du vent, jibe ; vers le vent, tack. Vent ${{ saisi: 'saisi', trace: 'déduit de la trace' }[W.source] || 'prévu par AROME'} : ${Vent.cardinal(Vent.a(W, s.t0).dir)} ${Math.round(Vent.a(W, s.t0).dir)}°. Si le classement semble faux, corrige la direction dans <a href="rejeu.html?seance=${encodeURIComponent(ID)}">le rejeu</a> (menu ⋮ → Vent).</div>`;
   $('page').innerHTML = h;
   const nS = $('page').querySelector('.seuil .sub'); if (nS) nS.textContent = 'Réglage du sport ' + sp.nom + ', pour toutes ses séances';
   $('page').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filtre = b.dataset.f; rendre(); });

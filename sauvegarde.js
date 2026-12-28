@@ -186,7 +186,7 @@ const Sauvegarde = (() => {
       else if (k === 'radar.quiver' && a && b && a.categories && b.categories) {
         const c = parId(a.categories, b.categories).map(x => { const p = a.categories.find(q => q.id === x.id), q = b.categories.find(y => y.id === x.id); return p && q ? { ...x, items: parId(p.items || [], q.items || []) } : x; });
         poser(k, JSON.stringify({ ...(remplacer ? b : a), categories: c }));
-      } else if (k.startsWith('radar.vent.')) { const x = 'radar.vent.' + id2(k.slice(11)); if (remplacer || localStorage.getItem(x) == null) poser(x, v); }
+      } else if (/^radar\.(vent|regate)\./.test(k)) { const n = k.indexOf('.', 6) + 1, x = k.slice(0, n) + id2(k.slice(n)); if (remplacer || localStorage.getItem(x) == null) poser(x, v); }
       else if (remplacer || t == null) poser(k, v);
     }
     if (z.noms.includes('caches.json')) { const C = obj(await z.texte('caches.json')) || {}; await ecrire(d, 'resumes', s => { for (const [k, v] of Object.entries(C)) { const i = k.indexOf(':') + 1; s.put(v, k.slice(0, i) + id2(k.slice(i))); } }); }

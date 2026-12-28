@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 140,
+      "date": "2026-12-28",
+      "titre": "Parcours de régate, étiquettes au choix",
+      "points": [
+        "Parcours de régate (⋮ d'une séance à vent) : bouées proposées d'après la trace, départ et arrivée réglables, plusieurs manches, et pour chaque bord temps, distances, vitesse et VMG dans l'axe du parcours.",
+        "Détail d'une séance, bouton « ∠ Bords » : angle au vent ou cap, vitesse ou VMG. Touche une étiquette pour mettre son bord en évidence.",
+        "Vent : un ⚠ sur la pastille signale une prévision qui ne colle pas à la trace. Touche-la pour prendre la direction déduite de tes bords de près ou saisir de vrais relevés."
+      ]
+    },
+    {
       "id": 139,
       "date": "2026-12-28",
       "titre": "Jibes ratés oubliés, angle au près des collègues",

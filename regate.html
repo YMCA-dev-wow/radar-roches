@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<script src="diagnostic.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Parcours de régate</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<meta name="theme-color" content="#071318">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="theme.css">
+<script src="nav.js"></script>
+<style>
+  /* Manches, bouées et chiffres par bord de parcours (calculs et stockage : regate.js) */
+  #tete { position: sticky; top: 0; z-index: 1100; display: flex; align-items: center; gap: 10px; padding: 10px 12px 8px; background: var(--bg); }
+  #tete .t { flex: 1; min-width: 0; } #tete b, #tete small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #tete b { font-size: 17px; } #tete small { color: var(--mu); font-size: 12px; }
+  .ico { width: 38px; height: 38px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: var(--p2); border: 1px solid var(--ln); color: var(--tx); font-size: 18px; padding: 0; flex: none; text-decoration: none; }
+  #page { padding: 0 12px 96px; max-width: 760px; margin: 0 auto; }
+  #map { height: 42vh; min-height: 250px; border-radius: 14px; border: 1px solid var(--ln); background: #0c2329; z-index: 0; }
+  .leaflet-control-attribution { font-size: 9px; background: rgba(7, 19, 24, .7) !important; color: var(--mu) !important; } .leaflet-control-attribution a { color: var(--mu) !important; }
+  .leaflet-bar a { background: var(--p2) !important; color: var(--tx) !important; border-color: var(--ln) !important; }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #0c2329; color: #d6f3f1; } .leaflet-popup-content { margin: 10px 12px; } .leaflet-popup-content select, .leaflet-popup-content button { width: 100%; margin-top: 6px; justify-content: center; }
+  .bouee { display: flex; align-items: center; gap: 5px; white-space: nowrap; font: 700 12px system-ui, sans-serif; color: #ffe2b0; text-shadow: 0 0 3px #071318, 0 0 3px #071318, 0 0 3px #071318; } .bouee.g { flex-direction: row-reverse; width: 22px; justify-content: flex-start; } .bouee i { width: 22px; height: 22px; flex: none; border-radius: 50%; background: #ff9f0a; border: 3px solid #071318; box-shadow: 0 0 0 1.5px #ff9f0a; box-sizing: border-box; }
+  .bloc { background: var(--p1); border: 1px solid var(--ln); border-radius: 14px; padding: 10px 12px; margin-top: 10px; }
+  .ti { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--mu); margin-bottom: 6px; }
+  #manches { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; } #manches button { flex: none; padding: 8px 13px; border-radius: 12px; } #manches button.on { background: var(--ac); color: #04221f; border-color: var(--ac); font-weight: 650; }
+  #courbe { position: relative; touch-action: pan-y; cursor: ew-resize; } #courbe svg { display: block; width: 100%; height: 72px; } #cur { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; pointer-events: none; }
+  .cde { display: flex; align-items: center; gap: 8px; margin-top: 8px; } .cde button { justify-content: center; padding: 8px 12px; } #heure { flex: 1; text-align: center; font-variant-numeric: tabular-nums; font-size: 15px; }
+  .hor { display: grid; grid-template-columns: 64px 1fr auto; gap: 8px; align-items: center; margin-top: 8px; } .hor input { min-width: 0; padding: 8px; } .hor button { padding: 9px 12px; justify-content: center; }
+  .def { overflow-x: auto; } table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } th, td { padding: 8px 3px; text-align: right; font-size: 14px; font-weight: 400; border-top: 1px solid var(--ln); white-space: nowrap; }
+  th { border-top: 0; font-size: 11.5px; color: var(--mu); white-space: normal; line-height: 1.25; vertical-align: bottom; } th:first-child, td:first-child { text-align: left; } td u { text-decoration: none; color: var(--mu); font-size: 11px; margin-left: 2px; } tr[data-i] { cursor: pointer; } tr.on td { background: #5ee6d61f; color: var(--ac); } tr.tot td { font-weight: 700; } td.g { color: var(--ac); font-weight: 700; }
+  #tab th, #tab td { font-size: 13px; padding-left: 2px; padding-right: 2px; } #tab th { font-size: 11px; } #axe u { text-decoration: none; color: var(--mu); font-size: 12px; margin-left: 2px; }
+  .note { color: var(--mu); font-size: 12px; line-height: 1.45; margin: 8px 2px 0; }
+  #brouillon { border-color: var(--ac); } #brouillon button { width: 100%; justify-content: center; margin-top: 8px; }
+</style>
+</head>
+<body data-onglet="seances">
+<div id="tete"><a class="ico" href="seances.html" id="retour" title="Retour">‹</a><div class="t"><b>Parcours de régate</b><small id="sous"></small></div></div>
+<div id="page">
+  <p class="note" id="etat">Lecture de la séance…</p>
+  <div id="vue" hidden>
+    <div id="map"></div>
+    <div id="manches"></div>
+    <div class="bloc" id="brouillon" hidden><b>Proposition d'après la trace</b><div class="note">Vérifie le départ, l'arrivée et les bouées. Glisse une bouée pour la déplacer, touche-la pour changer son type.</div><button class="prim" id="garder">Garder ce parcours</button></div>
+    <div class="bloc"><div class="ti">Départ et arrivée</div><div id="courbe"><div id="svg"></div><div id="cur"></div></div>
+      <div class="cde"><button id="moins" title="Une seconde avant">‹</button><span id="heure"></span><button id="plus1" title="Une seconde après">›</button></div>
+      <div class="hor"><span>Départ</span><input type="time" step="1" id="h0"><button id="ici0">Au curseur</button><span>Arrivée</span><input type="time" step="1" id="h1"><button id="ici1">Au curseur</button></div></div>
+    <div class="bloc"><div class="ti">Bords de parcours</div><div class="def" id="tab"></div><p class="note" id="nTab"></p></div>
+    <div class="bloc" id="bComp" hidden><div class="ti">Manches comparées</div><div class="def" id="comp"></div></div>
+    <div class="bloc"><div class="ti">Bouées et axe</div><div id="axe"></div><div class="cde"><button id="ajB" style="flex:1">＋ Bouée</button><button id="prop" style="flex:1">Proposer</button></div>
+      <div class="hor" style="grid-template-columns:1fr 90px"><span>Axe annoncé (°)</span><input type="number" id="axS" min="0" max="359" inputmode="numeric" placeholder="bouées"></div>
+      <p class="note">La VMG parcours est la vitesse à laquelle tu progresses dans l'axe du parcours, de la bouée sous le vent à la bouée au vent. Un axe annoncé par le comité remplace celui des bouées. Vitesses et caps sont mesurés sur le fond : le courant est compris dedans.</p></div>
+    <button id="suppr" class="danger" style="width:100%;justify-content:center;margin-top:10px">Supprimer cette manche</button>
+  </div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="fonds.js"></script>
+<script src="traces.js"></script>
+<script src="seances.js"></script>
+<script src="vent.js"></script>
+<script src="manoeuvres.js"></script>
+<script src="regate.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), S = Seances, ID = new URLSearchParams(location.search).get('id'), hms = t => new Date(t).toLocaleTimeString('fr-FR');
+$('retour').href = 'seance.html?id=' + encodeURIComponent(ID || '');
+$('retour').onclick = e => { try { if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) { e.preventDefault(); history.back(); } } catch {} };
+// P : trace ; W : vent ; O : parcours enregistré (ou brouillon) ; k : manche affichée ; T : ses bords ; sel : bord mis en évidence ; cur : curseur
+let s = null, P = [], W = null, man = null, O = { manches: [] }, k = 0, T = [], sel = -1, cur = 0, brouillon = false, map = null, gT = null, gB = null, point = null;
+const M = () => O.manches[k], borne = (x, a, b) => Math.max(a, Math.min(b, x)), D0 = () => P[0].t, D1 = () => P[P.length - 1].t;
+const garder = () => { brouillon = false; try { Regate.ecrire(ID, O); } catch { alert('Mémoire des réglages pleine : le parcours n\'a pas pu être enregistré.'); } };
+
+function vide(a, b) { return { t0: a, t1: b, axe: null, marques: [] }; }
+function carte(cadrer) {
+  if (!map) {
+    map = L.map('map', { maxZoom: 20, zoomControl: false }); map.attributionControl.setPrefix(false); L.control.zoom({ position: 'bottomright' }).addTo(map); map.on('zoomend', () => { if (T.length) bouees(); }); photoAerienne(map); gT = L.layerGroup().addTo(map); gB = L.layerGroup().addTo(map);
+    point = L.circleMarker([0, 0], { radius: 7, color: '#071318', weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false });
+    map.setView([P[0].lat, P[0].lon], 14); point.addTo(map);
+  }
+  gT.clearLayers(); const m = M(), ll = (a, b) => [Regate.en(P, a), ...P.filter(p => p.t > a && p.t < b), Regate.en(P, b)].map(p => [p.lat, p.lon]), trait = (l, c, w, o) => L.polyline(l, { color: c, weight: w, opacity: o, interactive: false }).addTo(gT);
+  trait(P.map(p => [p.lat, p.lon]), '#dbe4e8', 1.2, .5);
+  const C = { pres: '#ff7ab6', portant: '#5ac8fa', deg: '#ffd60a', largue: '#9be15d', bord: '#5ee6d6' };
+  T.forEach((x, i) => { const l = ll(x.t0, x.t1), h = sel >= 0 && sel !== i; if (!h) trait(l, '#071318', 6, .45); trait(l, h ? '#aab4b9' : C[x.type], h ? 2.5 : 3.5, h ? .6 : 1); });
+  const A = Regate.axe(m), v = m.marques.find(b => b.type === 'vent'), so = m.marques.find(b => b.type === 'sous'); if (A && v && so) L.polyline([[so.lat, so.lon], [v.lat, v.lon]], { color: '#ff9f0a', weight: 2, dashArray: '7 6', interactive: false }).addTo(gT);
+  if (cadrer) { map.invalidateSize(); const l = ll(m.t0, m.t1); map.fitBounds(L.latLngBounds([...l, ...m.marques.map(b => [b.lat, b.lon])]), { padding: [28, 28], animate: false }); }
+}
+function bouees() {
+  gB.clearLayers();
+  M().marques.forEach((b, i) => {
+    // nom à gauche si une autre bouée est tout près à droite
+    const p = map.latLngToContainerPoint([b.lat, b.lon]), gauche = M().marques.some(o => { if (o === b) return false; const q = map.latLngToContainerPoint([o.lat, o.lon]); return Math.abs(q.y - p.y) < 22 && q.x >= p.x && q.x - p.x < 120; });
+    const q = L.marker([b.lat, b.lon], { draggable: true, icon: L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], html: `<div class="bouee${gauche ? ' g' : ''}"><i></i>${Regate.NOMS[b.type]}</div>` }) }).addTo(gB);
+    q.on('dragend', () => { const l = q.getLatLng(); b.lat = +l.lat.toFixed(6); b.lon = +l.lng.toFixed(6); change(); });
+    q.bindPopup(() => {
+      const d = document.createElement('div'); d.innerHTML = `<b>Bouée</b><select>${Object.entries(Regate.NOMS).map(([c, n]) => `<option value="${c}"${c === b.type ? ' selected' : ''}>${n}</option>`).join('')}</select><button class="danger">Enlever</button>`;
+      d.querySelector('select').onchange = e => { b.type = e.target.value; map.closePopup(); change(); }; d.querySelector('button').onclick = () => { map.closePopup(); M().marques.splice(i, 1); change(); }; return d;
+    }, { closeButton: false, minWidth: 150 });
+  });
+}
+const vt = x => x == null ? '–' : S.vit(x).n, n_ = x => Math.round(x).toLocaleString('fr-FR'), m_ = x => n_(x) + '<u>m</u>', du = t => { t = Math.round(t); const h = Math.floor(t / 3600), mi = Math.floor(t / 60) % 60, q = String(t % 60).padStart(2, '0'); return h ? `${h}:${String(mi).padStart(2, '0')}:${q}` : `${mi}:${q}`; };
+function tableaux() {
+  const u = S.vit(0).u, R = Regate.total(T), nb = R.man != null;
+  $('tab').innerHTML = `<table><tr><th></th><th>temps</th><th>parcouru<br>m</th><th>direct<br>m</th><th>vitesse ${u}</th><th>VMG ${u}</th>${nb ? '<th>virages</th>' : ''}</tr>${T.map((x, i) => `<tr data-i="${i}" class="${i === sel ? 'on' : ''}"><td>${x.nom}</td><td>${du((x.t1 - x.t0) / 1000)}</td><td>${n_(x.dist)}</td><td>${n_(x.direct)}</td><td>${vt(x.v)}</td><td class="g">${vt(x.vmg)}</td>${nb ? `<td>${x.man}</td>` : ''}</tr>`).join('')}<tr class="tot"><td>Manche</td><td>${du(R.t)}</td><td>${n_(R.dist)}</td><td>${n_(R.direct)}</td><td>${vt(R.v)}</td><td></td>${nb ? `<td>${R.man}</td>` : ''}</tr></table>`;
+  $('tab').querySelectorAll('tr[data-i]').forEach(r => r.onclick = () => { sel = sel === +r.dataset.i ? -1 : +r.dataset.i; if (sel >= 0) cur = T[sel].t0; carte(); tableaux(); courbe(); });
+  $('nTab').textContent = M().marques.length ? 'Touche un bord pour le voir sur la carte. Virages : virements et empannages détectés.' : 'Place au moins la bouée au vent et la bouée sous le vent pour découper la manche en bords.';
+  const plus = O.manches.length > 1; $('bComp').hidden = !plus;
+  if (plus) $('comp').innerHTML = `<table><tr><th></th><th>temps</th><th>parcouru</th><th>vitesse ${u}</th><th>VMG près</th><th>VMG portant</th></tr>${O.manches.map((m, i) => { const x = Regate.total(Regate.troncons(P, m, man)); return `<tr><td>Manche ${i + 1}</td><td>${du(x.t)}</td><td>${m_(x.dist)}</td><td>${vt(x.v)}</td><td class="g">${vt(x.pres)}</td><td class="g">${vt(x.portant)}</td></tr>`; }).join('')}</table>`;
+  const A = Regate.axe(M()); $('axe').innerHTML = A ? `<b>${String(Math.round(A.cap) % 360).padStart(3, '0')}°</b>${A.long ? ` · ${m_(A.long)} entre les bouées` : ''}${A.saisi ? ' · axe annoncé' : ''}` : '<span class="note">Pas encore d\'axe.</span>';
+}
+function courbe() {
+  const a = D0(), n = 320, q = new Array(n).fill(0), L_ = D1() - a, x = t => (t - a) / L_ * n; for (const p of P) { const i = Math.min(n - 1, Math.floor(x(p.t))); q[i] = Math.max(q[i], p.v); }
+  for (let i = 1; i < n; i++) if (!q[i]) q[i] = q[i - 1]; const tri = [...q].sort((i, j) => i - j), mx = Math.max(1, tri[Math.floor(n * .98)] * 1.1);
+  $('svg').innerHTML = `<svg viewBox="0 0 ${n} 72" preserveAspectRatio="none">${O.manches.map((m, i) => `<rect x="${x(m.t0)}" width="${Math.max(1, x(m.t1) - x(m.t0))}" height="72" fill="#5ee6d6" opacity="${i === k ? .28 : .1}"/>`).join('')}${sel >= 0 ? `<rect x="${x(T[sel].t0)}" width="${x(T[sel].t1) - x(T[sel].t0)}" height="72" fill="#5ee6d6" opacity=".35"/>` : ''}<path d="${q.map((v, i) => (i ? 'L' : 'M') + i + ' ' + (70 - Math.min(1, v / mx) * 64).toFixed(1)).join('')}" fill="none" stroke="#d6f3f1" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>`; aller(cur);
+}
+function aller(t) { cur = borne(t, D0(), D1()); const p = Regate.en(P, cur), v = S.vit(p.v || 0); $('cur').style.left = 100 * (cur - D0()) / (D1() - D0()) + '%'; $('heure').textContent = `${hms(cur)} · ${v.n} ${v.u}`; if (point) point.setLatLng([p.lat, p.lon]); }
+function rendre(cadrer) {
+  T = Regate.troncons(P, M(), man); if (sel >= T.length) sel = -1;
+  $('manches').innerHTML = O.manches.map((m, i) => `<button data-i="${i}" class="${i === k ? 'on' : ''}">Manche ${i + 1}</button>`).join('') + '<button id="ajM">＋ Manche</button>';
+  $('manches').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { k = +b.dataset.i; sel = -1; cur = M().t0; rendre(true); }); $('ajM').onclick = ajouterManche;
+  $('brouillon').hidden = !brouillon; $('suppr').hidden = brouillon; $('h0').value = hm(M().t0); $('h1').value = hm(M().t1); $('axS').value = M().axe ?? '';
+  carte(cadrer); bouees(); tableaux(); courbe();
+}
+const change = () => { garder(); sel = -1; rendre(); };
+const hm = t => { const d = new Date(t), z = x => String(x).padStart(2, '0'); return z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()); };
+// heure tapée → instant de la séance (jour du départ, ou lendemain si la séance passe minuit)
+function lireHeure(v) { const q = /^(\d\d):(\d\d)(?::(\d\d))?/.exec(v || ''); if (!q) return null; const d = new Date(D0()); d.setHours(+q[1], +q[2], +(q[3] || 0), 0); let t = +d; if (t < D0() - 60000 && t + 864e5 <= D1() + 60000) t += 864e5; return t < D0() - 60000 || t > D1() + 60000 ? null : borne(t, D0(), D1()); }
+function borneManche(q, t) {
+  const m = M(); if (t == null) { alert(`Cette heure est en dehors de la séance (${hms(D0())} – ${hms(D1())}).`); return rendre(); }
+  if (q ? t <= m.t0 + 30000 : t >= m.t1 - 30000) { alert('Le départ doit être avant l\'arrivée.'); return rendre(); } m[q ? 't1' : 't0'] = cur = Math.round(t); O.manches.sort((x, y) => x.t0 - y.t0); k = O.manches.indexOf(m); change();
+}
+$('ici0').onclick = () => borneManche(0, cur); $('ici1').onclick = () => borneManche(1, cur); $('h0').onchange = e => borneManche(0, lireHeure(e.target.value)); $('h1').onchange = e => borneManche(1, lireHeure(e.target.value));
+$('moins').onclick = () => aller(cur - 1000); $('plus1').onclick = () => aller(cur + 1000);
+{ const z = $('courbe'), va = e => { const r = z.getBoundingClientRect(); aller(D0() + (D1() - D0()) * (e.clientX - r.left) / r.width); }; z.onpointerdown = e => { try { z.setPointerCapture(e.pointerId); } catch {} va(e); z.onpointermove = va; }; z.onpointerup = z.onpointercancel = () => { z.onpointermove = null; }; }
+$('garder').onclick = () => { garder(); rendre(); };
+$('ajB').onclick = () => { const c = map.getCenter(), a = M().marques, type = !a.some(b => b.type === 'vent') ? 'vent' : !a.some(b => b.type === 'sous') ? 'sous' : 'autre'; a.push({ type, lat: +c.lat.toFixed(6), lon: +c.lng.toFixed(6) }); change(); };
+$('prop').onclick = () => {
+  if (!W) return alert('Vent inconnu pour cette séance : place les bouées à la main.'); const m = M(); if (m.marques.length && !confirm('Remplacer les bouées de cette manche par celles déduites de la trace ?')) return;
+  const r = Regate.proposer(P, W, m.t0, m.t1); if (!r) return alert('Pas de parcours reconnaissable sur cette manche : place les bouées à la main.'); m.marques = r.marques; change();
+};
+$('axS').onchange = e => { const v = e.target.value.trim(); M().axe = v === '' || !isFinite(+v) ? null : ((+v % 360) + 360) % 360; change(); };
+// nouvelle manche : la suite de la trace après la dernière ; bouées proposées, sinon celles de la manche précédente
+function ajouterManche() {
+  garder(); const d = O.manches.reduce((a, m) => m.t1 > a.t1 ? m : a), a = d.t1 + 60000, b = D1(); if (b - a < 180000) { rendre(); return alert('Il ne reste pas assez de trace après la dernière manche. Avance d\'abord son arrivée.'); }
+  const r = W && Regate.proposer(P, W, a, b); O.manches.push(r || { ...vide(a, b), marques: d.marques.map(x => ({ ...x })) }); O.manches.sort((x, y) => x.t0 - y.t0); k = O.manches.findIndex(m => m.t0 >= a); sel = -1; cur = M().t0; garder(); rendre(true);
+}
+$('suppr').onclick = () => { if (!confirm(`Supprimer la manche ${k + 1} ? Ses horaires et ses bouées sont effacés.`)) return; O.manches.splice(k, 1); garder(); if (!O.manches.length) { location.replace('seance.html?id=' + encodeURIComponent(ID)); return; } k = Math.max(0, k - 1); sel = -1; rendre(true); };
+
+(async () => {
+  try {
+    s = await S.seance(ID); if (!s) { $('etat').textContent = 'Séance introuvable (supprimée ou regroupée).'; return; }
+    if (s.manuel) { $('etat').textContent = 'Une séance manuelle n’a pas de vraie trace.'; return; } if (typeof L === 'undefined') { $('etat').textContent = 'La carte a besoin de réseau pour se charger. Réessaie une fois connecté.'; return; }
+    $('sous').textContent = [S.titre(s), new Date(s.t0).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }), s.lieu].filter(Boolean).join(' · ');
+    const R = []; for (const x of s.sources) R.push(S.corriger(x, Traces.lire(await S.contenu(x), await S.nomSource(x)))); P = Traces.fusionner(R).pts; if (P.length < 30) throw new Error('trace trop courte');
+    W = Vent.courant(s.id); if (!W && navigator.onLine) { try { await Vent.arome(s.id, P.map(p => ({ lat: p.lat, lon: p.lon, t: p.t })), D0(), D1()); } catch (e) { console.warn('vent', e); } W = Vent.courant(s.id); }
+    if (W && W.source === 'arome') { const v = Manoeuvres.ventTrace(P, W); if (v) W = { source: 'trace', pts: v.pts }; }   // direction plus sûre que la prévision
+    man = W ? Manoeuvres.detecter(P, W) : null; O = Regate.lire(s.id);
+    if (!O.manches.length) { brouillon = true; O = { manches: [(W && Regate.proposer(P, W, D0(), D1())) || vide(D0(), D1())] }; }
+    $('etat').hidden = true; $('vue').hidden = false; cur = M().t0; rendre(true);
+  } catch (e) { $('etat').hidden = false; $('etat').textContent = 'Lecture impossible : ' + e.message; }
+})();
+</script>
+</body>
+</html>

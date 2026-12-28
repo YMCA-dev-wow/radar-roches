@@ -1,7 +1,8 @@
 // Vent d'une séance : prévision AROME HD (Météo-France, via Open-Meteo, au quart d'heure) ou valeurs saisies à la main
 // (relevés Holfuy, WindsUp, anémo perso…), et ce qu'on en tire : vent à l'instant, VMG, allures (jibes et tacks : manoeuvres.js).
 // Stockage par séance dans localStorage « radar.vent.<id> » :
-//   { arome: { lat, lon, t0, t1, pts: [[t, v, raf, dir]], tr? }, saisi: { type: 'unique'|'heures', pts: [[t, v, raf, dir]], source }, mode: 'arome'|'saisi' }
+//   { arome: { lat, lon, t0, t1, pts: [[t, v, raf, dir]], tr? }, saisi: { type: 'unique'|'heures', pts: [[t, v, raf, dir]], source },
+//     trace: { pts } (direction déduite des bords de près, vitesses prévues : Manoeuvres.ventTrace), mode: 'arome'|'saisi'|'trace', traceNon: proposition refusée }
 // v, raf en m/s ; dir en degrés, d'où vient le vent ; t en ms.
 // Traversées (trace qui s'éloigne de plus de 5 km de son milieu) : arome.tr = { ancres: [[t, k]], locs: [[lat, lon]],
 // series: [pts par position] } ; le vent à l'instant t est pris aux repères de la trace qui encadrent t (position du rider).
@@ -102,10 +103,13 @@ const Vent = (() => {
   function courant(id) {
     const o = lire(id);
     if (o.mode === 'saisi' && o.saisi && o.saisi.pts && o.saisi.pts.length) return { source: 'saisi', pts: o.saisi.pts, type: o.saisi.type, src: o.saisi.source || '' };
+    if (o.mode === 'trace' && o.trace && o.trace.pts && o.trace.pts.length) return { source: 'trace', pts: o.trace.pts };
     if (o.arome && o.arome.pts && o.arome.pts.length) return { source: 'arome', pts: o.arome.pts, tr: o.arome.tr || null };
     return null;
   }
   function saisir(id, type, pts, source) { const o = lire(id); o.saisi = { type, pts, source: source || '' }; o.mode = 'saisi'; ecrire(id, o); }
+  function utiliserTrace(id, pts) { const o = lire(id); o.trace = { pts }; o.mode = 'trace'; ecrire(id, o); }
+  function refuserTrace(id) { const o = lire(id); o.traceNon = true; ecrire(id, o); }
   function revenirArome(id) { const o = lire(id); o.mode = 'arome'; ecrire(id, o); }
 
   // vent d'une série à l'instant t : interpolation linéaire (direction par le plus court chemin) ; constant si un seul point
@@ -377,5 +381,5 @@ const Vent = (() => {
     }
     return res;
   }
-  return { lire, cardinal, lireDir, arome, recharger, courant, saisir, revenirArome, a, resume, analyse, anglePres, allure, NOMS, lireReleves, UNITES };
+  return { lire, cardinal, lireDir, arome, recharger, courant, saisir, utiliserTrace, refuserTrace, revenirArome, a, resume, analyse, anglePres, allure, NOMS, lireReleves, UNITES };
 })();

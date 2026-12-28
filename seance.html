@@ -225,6 +225,7 @@ function rendre() {
     (cats.length ? chipsM : '<div class="vide"><a href="matos.html">Plus → Mon matos</a> pour ajouter du matos à ce sport.</div>') + '</div>';
   h += S.blocsResume().filter(b => b.on).map(b => X[b.id] || '').join('');
   h += `<a class="btnL" href="${detail()}">▶ Détail de la séance</a>`;
+  try { if (localStorage.getItem('radar.regate.' + ID)) h += `<a class="btnL" href="regate.html?id=${encodeURIComponent(ID)}">⚑ Parcours de régate</a>`; } catch {}
   if (duos.length) h += `<a class="btnL" href="duo.html?id=${encodeURIComponent(ID)}">👥 Comparer avec ${esc(duos.map(x => x.qui).join(', '))}</a>`;
   h += `<div class="pied">${s.fusion ? 'Radar du téléphone, complété par la montre' : s.sources.length > 1 ? s.sources.length + ' fichiers regroupés' : esc(s.sources[0].startsWith('j:') ? 'Journal du radar' : s.sources[0].startsWith('f:') ? 'Fichier importé' : 'Séance')}${manu ? ' · séance manuelle' : ''}${corr.a != null || corr.b != null ? ' · séance rognée' : ''}${!manu && !s.trie && s.sources.some(x => (S.terreDe(x) || {}).ko === 'zone') ? '<br>Pas de relief du fond ici : à terre et en mer non triés' : ''}</div>`;
   $('page').innerHTML = h;
@@ -300,6 +301,7 @@ $('bMenu').onclick = () => {
   }
   L.push('Partager', ['🖼', 'Partager en image', 'trace, chiffres et matos, en JPEG', () => { const W = Vent.courant(s.id), v = W ? Vent.resume(W, s.t0, s.t1) : null; ImageSeance.ouvrir({ s, pts, ch, vent: v, cote: COTE, man }); }]);
   if (!s.manuel) L.push('Comparer', ['👥', duos.length ? 'Comparer avec un collègue' : 'Ajouter la trace d’un collègue', 'fichier FIT ou GPX de la même sortie', () => { location.href = 'duo.html?id=' + encodeURIComponent(s.id); }]);
+  if (!s.manuel && S.aVent(s.sport)) L.push(['⚑', 'Parcours de régate', 'manches, bouées et VMG de chaque bord', () => { location.href = 'regate.html?id=' + encodeURIComponent(s.id); }]);
   L.push('Affichage', ['⇅', 'Personnaliser ce résumé', 'blocs affichés et leur ordre', () => { location.href = 'resume_perso.html'; }], s.manuel ? 'Séance' : 'Fichiers');
   if (!s.manuel) L.push(['⇩', 'Exporter…', 'trace GPX, fichier d’origine, logs', exporterS]);
   if (s.groupe) L.push(['⇹', 'Séparer', `${s.sources.length} enregistrements regroupés`, () => { S.separer(s.id); location.replace('seances.html'); }]);

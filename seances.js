@@ -577,7 +577,7 @@ const Seances = (() => {
     const hors = l.map(s => [s, (m.seances[s.id] || {}).sansMarche]).filter(([, h]) => h);
     if (hors.length) e.sansMarche = hors.flatMap(([s, h]) => h === true ? marchesDe(s.sources, s.sport).map(x => [x.a, x.b]) : h);
     m.seances[g] = e;
-    try { const v = l.map(s => localStorage.getItem('radar.vent.' + s.id)).find(Boolean); if (v && !localStorage.getItem('radar.vent.' + g)) localStorage.setItem('radar.vent.' + g, v); } catch {}
+    for (const c of ['radar.vent.', 'radar.regate.']) try { const v = l.map(s => localStorage.getItem(c + s.id)).find(Boolean); if (v && !localStorage.getItem(c + g)) localStorage.setItem(c + g, v); } catch {}
     setMeta(m); return g;
   }
   function separer(id) { const m = meta(); delete m.groupes[id]; setMeta(m); }
@@ -598,6 +598,7 @@ const Seances = (() => {
     delete m.groupes[s.id]; delete m.seances[s.id];
     for (const k of ['fusion:', 'man:', 'pol:', 'meteo:', 'houle:']) try { await idbDel('resumes', k + s.id); } catch {}
     m.supprimes = [...new Set(m.supprimes)].slice(-500);
+    try { localStorage.removeItem('radar.regate.' + s.id); } catch {}
     setMeta(m); for (const src of s.sources) await setTerre(src, null);
   }
 

@@ -50,6 +50,27 @@ const Manoeuvres = (() => {
       return { t0: at[l.a].t, t1: at[l.b].t, t: m.t, lat: m.lat, lon: m.lon, cap: c, ang: Math.abs(d180(Vent.a(W, m.t).dir - c)), v: v / (l.b - l.a + 1) };
     });
   }
+  // Direction du vent d'après la trace : deux bords de près qui se suivent, un sur chaque amure, encadrent le vent ; il vient du milieu des deux caps.
+  // Suppose le même angle au vent sur les deux amures (faux avec un fort courant). W : vent prévu, qui départage le près du portant (juste à 80° près)
+  // et garde ses vitesses. → { pts: [[t, v, raf, dir]], dir (moyenne), ecart (avec W, °, signé), n (paires), disp (dispersion, °) } ou null
+  function ventTrace(pts, W) {
+    const B = bords(pts, W).filter(b => b.t1 - b.t0 >= 25000), L = [];
+    for (let i = 1; i < B.length; i++) {
+      const a = B[i - 1], b = B[i], ec = d180(b.cap - a.cap); if (b.t0 - a.t1 > 120000 || Math.abs(ec) < 65 || Math.abs(ec) > 130) continue;
+      const t = (a.t1 + b.t0) / 2, d = (a.cap + ec / 2 + 360) % 360; if (Math.abs(d180(d - Vent.a(W, t).dir)) > 80) continue;
+      L.push({ t, d, p: Math.min(300000, a.t1 - a.t0, b.t1 - b.t0) / 1000 });
+    }
+    const med = (l, r) => { const q = l.map(x => [d180(x.d - r), x.p]).sort((x, y) => x[0] - y[0]), T = q.reduce((s, x) => s + x[1], 0); let s = 0; for (const x of q) if ((s += x[1]) >= T / 2) return (r + x[0] + 360) % 360; };
+    if (L.length < 2) return null;
+    // paires isolées écartées : virage de bouée, bord de largue
+    const loc = x => med(L.filter(y => Math.abs(y.t - x.t) < 30 * 60000), x.d), G = L.filter(x => { const l = L.filter(y => Math.abs(y.t - x.t) < 30 * 60000); return l.length < 3 ? Math.abs(d180(x.d - med(L, x.d))) < 25 : Math.abs(d180(x.d - loc(x))) < 20; });
+    if (G.length < 2 || G.length < L.length / 2) return null;
+    const lis = t => { let x = 0, y = 0; for (const g of G) { const w = g.p * Math.exp(-(((g.t - t) / 600000) ** 2) / 2) + 1e-9; x += w * Math.sin(g.d * rad); y += w * Math.cos(g.d * rad); } return (Math.atan2(x, y) / rad + 360) % 360; };
+    const ts = [pts[0].t, ...G.map(g => g.t), pts[pts.length - 1].t].filter((t, i, l) => !i || t - l[i - 1] > 1000), P = ts.map(t => { const w = Vent.a(W, t), g = t <= G[0].t ? G[0].t : t >= G[G.length - 1].t ? G[G.length - 1].t : t; return [Math.round(t), w.v, w.raf, Math.round(lis(g) * 10) / 10]; });
+    const ec = G.map(g => d180(g.d - Vent.a(W, g.t).dir)).sort((x, y) => x - y), disp = G.map(g => Math.abs(d180(g.d - lis(g.t)))).sort((x, y) => x - y);
+    let x = 0, y = 0; for (const g of G) { x += g.p * Math.sin(g.d * rad); y += g.p * Math.cos(g.d * rad); }
+    return { pts: P, dir: (Math.atan2(x, y) / rad + 360) % 360, ecart: ec[ec.length >> 1], ecartMax: Math.max(...ec.map(Math.abs)), n: G.length, sur: L.length, disp: disp[disp.length >> 1] };
+  }
   // angles autour d'une manœuvre → { avant, apres (au vent, °), entre (entre les deux caps, 0-180) } ou null. B : bords()
   function angles(B, m) {
     const a = B.filter(b => b.t0 < m.t0 && b.t1 >= m.t0 - 1000).pop(), p = B.find(b => b.t0 > m.t0 && b.t0 <= m.t1 && b.t1 >= m.t1 - 1000);
@@ -143,5 +164,5 @@ const Manoeuvres = (() => {
     return `<svg style="display:block;width:100%;height:52px;margin:8px 0 4px" viewBox="0 0 300 52" preserveAspectRatio="none">${l.map((m, i) => `<rect x="${(i * w + w * .12).toFixed(1)}" width="${(w * .76).toFixed(1)}" y="${Math.min(47, y(m.vmin)).toFixed(1)}" height="${Math.max(3, 50 - y(m.vmin)).toFixed(1)}" fill="${m.vmin >= seuil ? 'var(--ac, #5ee6d6)' : 'var(--warn, #ff9f0a)'}"/>`).join('')}<line x1="0" x2="300" y1="${s}" y2="${s}" stroke="var(--mu, #7fa7ae)" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/></svg>`;
   }
 
-  return { VERSION, cle, detecter, pointe, bords, angles, deSeance, complet, bilan, barres };
+  return { VERSION, cle, detecter, pointe, bords, angles, ventTrace, deSeance, complet, bilan, barres };
 })();

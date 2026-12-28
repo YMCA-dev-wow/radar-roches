@@ -93,12 +93,16 @@
   #roseV { display: block; margin: 8px auto; width: 170px; height: 170px; touch-action: none; cursor: pointer; }
   #legendeC .points { display: flex; gap: 5px; flex-wrap: wrap; } #legendeC .points button { white-space: nowrap; } #legendeC .points button { display: flex; align-items: center; gap: 6px; margin-top: 5px; padding: 2px 8px; font-size: 11px; line-height: 1.5; border-radius: 10px; }
   .points i { width: 9px; height: 9px; border-radius: 50%; background: #fff; border: 1.5px solid #071318; } #bPSauts i { width: 14px; border-radius: 5px; background: #b9f3c9; } #legendeC .points button.sel { background: var(--accent); color: #04221f; border-color: var(--accent); font-weight: 600; }
+  #choixB:not([hidden]) { max-width: 268px; display: flex; flex-wrap: wrap; gap: 5px 14px; margin-top: 5px; } #choixB > div { display: flex; gap: 5px; } #choixB button { padding: 2px 7px; font-size: 11px; line-height: 1.5; border-radius: 10px; white-space: nowrap; } #choixB button.sel { background: var(--accent); color: #04221f; border-color: var(--accent); font-weight: 600; }
+  .etiqB.sel span { background: #5ee6d6; color: #04221f; } .etiqB.sel b { color: #04221f; } .etiqB.pale { opacity: .55 !important; }
+  .alV { color: #ffb454; font-size: 13px; margin-left: 4px; } #ventR { position: relative; } #ventR .alV { position: absolute; right: -3px; top: -5px; font-size: 15px; text-shadow: 0 0 3px #071318, 0 0 3px #071318; }
+  #vAlerte { border: 1px solid #ffb45488; background: #ffb45414; border-radius: 12px; padding: 10px 12px; margin: 8px 0 10px; font-size: 13.5px; line-height: 1.4; } #vAlerte b { color: #ffb454; } #vAlerte button { width: 100%; justify-content: center; margin-top: 8px; }
   .etiqB { display: block; width: max-content !important; height: auto !important; margin: 0 !important; transform-origin: 0 0; } .etiqB span { display: block; transform: translate(-50%, -50%); white-space: nowrap; font: 400 12px/1.5 system-ui, sans-serif; color: #a9cdd1; background: #071318e6; border: 1px solid #5ee6d6; border-radius: 9px; padding: 1px 7px; } .etiqB b { color: #fff; }
   .bulleM .leaflet-popup-content-wrapper, .bulleM .leaflet-popup-tip { background: #0c2329; color: #d6f3f1; } .bulleM .leaflet-popup-content { margin: 9px 12px; font-size: 13px; line-height: 1.45; } .bulleM a { color: #5ee6d6; }
   #legendeC .grad { height: 7px; border-radius: 4px; margin: 5px 0 2px; }
   #legendeC .ech { display: flex; justify-content: space-between; }
   #legR { position: absolute; right: 3px; top: 3px; width: 30px; height: 26px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 15px; justify-content: center; }
-  #legendeC .modes { padding-right: 28px; } #legendeC.red { cursor: pointer; min-width: 150px; padding-right: 34px; } #legendeC.red .modes, #legendeC.red .points, #legendeC.red #aideB { display: none; } #legendeC.red #legR { top: 50%; margin-top: -13px; }
+  #legendeC .modes { padding-right: 28px; } #legendeC.red { cursor: pointer; min-width: 150px; padding-right: 34px; } #legendeC.red .modes, #legendeC.red .points, #legendeC.red #aideB, #legendeC.red #choixB { display: none; } #legendeC.red #legR { top: 50%; margin-top: -13px; }
   .pastilleSaut { background: none; border: 0; }
   .pastilleSaut span { display: inline-block; transform: translate(-50%, -50%); padding: 1px 5px; border-radius: 9px; font: 600 11px/1.3 system-ui, sans-serif; color: #04221f; border: 1.5px solid #071318; white-space: nowrap; cursor: pointer; }
   #bandeauEx { position: absolute; left: 10px; top: 10px; right: 150px; z-index: 850; background: #0d2a2e; border: 1px solid var(--accent); border-radius: 12px; padding: 8px 34px 8px 12px; font-size: 13px; max-height: 60%; overflow: auto; }
@@ -233,7 +237,7 @@
     <div id="vagP" class="past" hidden title="Vagues : touche pour le détail"></div><button id="vagR" class="rondM plein" title="Afficher les vagues" aria-label="Afficher les vagues" hidden></button></div>
   <div id="legendeC"><button id="legR"></button><span id="legV" hidden>Couleur de la trace</span><div class="modes"><button data-v="vitesse">Vitesse</button><button data-v="profondeur">Profondeur</button><button data-v="allure" id="modeAllure" hidden>Allure</button><button data-v="aucune">Aucune</button></div>
     <div id="legendeAll" hidden><span><i style="background:#ff7ab6"></i>près</span><span><i style="background:#9be15d"></i>travers</span><span><i style="background:#5ac8fa"></i>portant</span></div>
-    <div id="legendeGrad"><div class="grad" id="gradC"></div><div class="ech"><span id="gradMin"></span><span id="gradMil"></span><span id="gradMax"></span></div></div><div class="points"><button id="bMan" hidden title="Afficher les jibes et tacks sur la carte"><i></i>Jibes et tacks</button><button id="bBords" hidden title="Angle au vent et vitesse moyenne de chaque bord">∠ Angles</button><button id="bPSauts" hidden title="Afficher les sauts sur la carte"><i></i>Sauts</button></div><div id="aideB" class="sub" hidden style="margin-top:5px">Zoome sur la trace pour voir les angles.</div></div>
+    <div id="legendeGrad"><div class="grad" id="gradC"></div><div class="ech"><span id="gradMin"></span><span id="gradMil"></span><span id="gradMax"></span></div></div><div class="points"><button id="bMan" hidden title="Afficher les jibes et tacks sur la carte"><i></i>Jibes et tacks</button><button id="bBords" hidden title="Angle et vitesse de chaque bord sur la carte">∠ Bords</button><button id="bPSauts" hidden title="Afficher les sauts sur la carte"><i></i>Sauts</button></div><div id="choixB" hidden><div><button data-a="vent">Au vent</button><button data-a="cap">Cap</button></div><div><button data-c="vitesse">Vitesse</button><button data-c="vmg">VMG vent</button><button data-c="parcours" id="cParcours" hidden>VMG parcours</button></div></div><div id="aideB" class="sub" hidden style="margin-top:5px">Zoome sur la trace pour voir les étiquettes.</div></div>
   <div id="bandeauEx" hidden></div>
 </div>
 <div id="bas">
@@ -271,6 +275,7 @@
 </section>
 <section class="page" id="pVent">
   <h2 style="display:flex;align-items:center;gap:6px">Vent et manœuvres <span class="srcV" id="vSrc" style="margin-left:auto"></span></h2>
+  <div id="vAlerte" hidden></div>
   <div class="sub" id="vPortion"></div>
   <div class="grilleR" id="vGrille"></div>
   <div id="vMer"></div>
@@ -281,6 +286,7 @@
   <div class="barreAll" id="vBarre"></div><div class="ligneK" id="vK"></div>
   <div id="vMan"></div>
   <div style="display:flex;gap:8px;margin-top:14px"><button class="primary" id="vModif" style="flex:1">✎ Modifier le vent</button><button id="vArome">Revenir à AROME</button></div>
+  <button id="vTrace" style="width:100%;margin-top:8px" hidden></button>
   <button id="vRech" style="width:100%;margin-top:8px">↻ Recharger la météo</button>
   <div class="sub" id="vNote" style="margin-top:10px"></div>
 </section>
@@ -355,6 +361,7 @@
 <script src="seances.js"></script>
 <script src="vent.js"></script>
 <script src="manoeuvres.js"></script>
+<script src="regate.js"></script>
 <script src="aide.js"></script>
 <script src="meteo_seances.js"></script>
 <script>
@@ -570,14 +577,14 @@ function dessinerTrace() {
   trackLayer.clearLayers();
   // trace de base : couleur selon le réglage (vitesse, profondeur) par petits tronçons de même teinte, ou bleu uni
   // hors de la portion de frise affichée (zoom) : trace grisée
-  const [f0, f1] = fenetre(), dedans = p => p.t >= f0 && p.t <= f1;
+  const [f0, f1] = fenetre(), dedans = p => p.t >= f0 && p.t <= f1, hors = p => bordSel && (p.t < bordSel.t0 || p.t > bordSel.t1);   // hors : un bord est mis en évidence, le reste est grisé
   const ALL_C = ['#ff7ab6', '#9be15d', '#5ac8fa']; // près, travers, portant
-  const e = echelleTrace(), base = e && !e.categ ? RAMPE[modeTrace] : null, cle = p => { if (!dedans(p) || p.terre) return -2; const x = e && e.f(p); return x == null ? -1 : e.categ ? x : Math.round(Math.max(0, Math.min(1, x)) * 16); };
+  const e = echelleTrace(), base = e && !e.categ ? RAMPE[modeTrace] : null, cle = p => { if (!dedans(p) || p.terre) return -2; if (hors(p)) return -3; const x = e && e.f(p); return x == null ? -1 : e.categ ? x : Math.round(Math.max(0, Math.min(1, x)) * 16); };
   let run = [pts[0]], k = cle(pts[0]);
   const flushB = () => {
     if (run.length < 2) return;
     const ll = run.map(p => [p.lat, p.lon]);
-    if (k === -2) { // hors portion, ou à terre : gris avec un liseré sombre, lisible sur tous les fonds
+    if (k === -3) { L.polyline(ll, { color: '#10181c', weight: 4, opacity: .25, interactive: false }).addTo(trackLayer); L.polyline(ll, { color: '#c3ccd1', weight: 2.5, opacity: .7, interactive: false }).addTo(trackLayer); } else if (k === -2) { // hors portion, ou à terre : gris avec un liseré sombre, lisible sur tous les fonds
       L.polyline(ll, { color: '#10181c', weight: 5, opacity: 0.45, interactive: false }).addTo(trackLayer);
       L.polyline(ll, { color: '#b4bec4', weight: 2.5, opacity: 0.9, interactive: false }).addTo(trackLayer);
     } else L.polyline(ll, { color: !e || k < 0 ? (e && e.categ ? '#8a9399' : '#5ac8fa') : e.categ ? ALL_C[k] : couleurRampe(base, k / 16), weight: 3.5, opacity: 0.95 }).addTo(trackLayer);
@@ -585,7 +592,7 @@ function dessinerTrace() {
   for (let i = 1; i < pts.length; i++) { run.push(pts[i]); const kk = cle(pts[i]); if (kk !== k) { flushB(); run = [pts[i]]; k = kk; } }
   flushB();
   // alertes et pré-alertes par-dessus, plus épaisses : vue Profondeur seulement (ailleurs, elles se confondraient avec les vitesses ; la frise les montre toujours)
-  const cls = p => dedans(p) ? p.lvl || (p.pre ? 'pre' : 0) : 0;
+  const cls = p => dedans(p) && !hors(p) ? p.lvl || (p.pre ? 'pre' : 0) : 0;
   run = []; let lvl = 0;
   const flushA = () => modeTrace === 'profondeur' && run.length > 1 && lvl && L.polyline(run.map(p => [p.lat, p.lon]), { color: lvl === 'pre' ? '#ffd60a' : COLS[lvl], weight: 6, opacity: 0.95 }).addTo(trackLayer);
   for (let i = 0; i < pts.length; i++) { const c = cls(pts[i]); if (c !== lvl) { if (c && lvl) run.push(pts[i]); flushA(); run = []; lvl = c; } if (c) run.push(pts[i]); }
@@ -823,14 +830,22 @@ function majPastillesSauts() {
 }
 $('bPSauts').onclick = () => { Seances.setPref('fiche.sauts', !Seances.pref('fiche.sauts', true)); majPastillesSauts(); };
 // jibes et tacks sur la carte (bouton de la légende, masqués au départ, choix gardé) : point plein = réussi, cercle orange = sous le seuil
-const manLayer = L.layerGroup().addTo(map), bordsLayer = L.layerGroup().addTo(map); let bordsVent = [];
+const manLayer = L.layerGroup().addTo(map), bordsLayer = L.layerGroup().addTo(map); let bordsVent = [], bordSel = null, regate = { manches: [] };   // bordSel : bord mis en évidence (étiquette touchée)
+const enCap = d => String(Math.round(d) % 360).padStart(3, '0') + '°';
+function texteBord(b) {
+  const v = Seances.pref('fiche.bordsC', 'vitesse'), A = v === 'parcours' ? Regate.axeA(regate, b.t) : null, vmg = v === 'vmg' ? Math.abs(b.v * Math.cos(b.ang * Math.PI / 180)) : A ? Math.abs(b.v * Math.cos((b.cap - A.cap) * Math.PI / 180)) : null;
+  return `<b>${Seances.pref('fiche.bordsA', 'vent') === 'cap' ? enCap(b.cap) : Math.round(b.ang) + '°'}</b> · ${vmg == null ? fmtVit(b.v) : 'VMG ' + fmtVit(vmg)}`;
+}
+function choisirBord(b) { bordSel = b; if (pts.length) dessinerTrace(); dessinerBords(); }
 // angle au vent et vitesse moyenne de chaque bord (bouton « Angles ») : seulement les bords assez longs à l'écran, sans se chevaucher, donc de plus en plus en zoomant
 function dessinerBords() {
   bordsLayer.clearLayers(); const on = Seances.pref('fiche.bords', false); $('bBords').hidden = !bordsVent.length; $('bBords').classList.toggle('sel', on);
-  $('aideB').hidden = true; if (!on || !bordsVent.length) return;
+  $('aideB').hidden = true; $('choixB').hidden = !on || !bordsVent.length; if (!on || !bordsVent.length) return;
+  const aP = regate.manches.some(m => Regate.axe(m)); $('cParcours').hidden = !aP; if (!aP && Seances.pref('fiche.bordsC', 'vitesse') === 'parcours') Seances.setPref('fiche.bordsC', 'vmg');
+  $('choixB').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x.dataset.a ? x.dataset.a === Seances.pref('fiche.bordsA', 'vent') : x.dataset.c === Seances.pref('fiche.bordsC', 'vitesse')));
   const [f0, f1] = fenetre(), Z = map.getSize(), pris = [], P0 = p => map.latLngToContainerPoint([p.lat, p.lon]), l = [];
   for (const b of bordsVent) {
-    if (b.t1 < f0 || b.t0 > f1) continue; const q = b.q, a = P0(q[0]), z = P0(q[q.length - 1]), long = a.distanceTo(z); if (long < 60) continue;
+    if (b.t1 < f0 || b.t0 > f1) continue; const q = b.q, a = P0(q[0]), z = P0(q[q.length - 1]), long = b === bordSel ? 1e6 : a.distanceTo(z); if (long < 60) continue;
     l.push({ b, long });
   }
   l.sort((x, y) => y.long - x.long);
@@ -838,8 +853,8 @@ function dessinerBords() {
   const cR = map.getContainer().getBoundingClientRect(), caches = ['ventP', 'vagP', 'ventR', 'vagR', 'medaillon', 'medChoix', 'medAfficher', 'legendeC'].map(i => $(i)).filter(Boolean).concat([...map.getContainer().querySelectorAll('.leaflet-control')]).map(e => e.getBoundingClientRect()).filter(r => r.width).map(r => [r.left - cR.left - 50, r.top - cR.top - 13, r.right - cR.left + 50, r.bottom - cR.top + 13]);
   for (const { b } of l) for (const f of [.5, .35, .65, .2, .8]) {
     const p = b.q[Math.floor((b.q.length - 1) * f)], c = P0(p); if (c.x < 50 || c.y < 14 || c.x > Z.x - 50 || c.y > Z.y - 14 || caches.some(r => c.x > r[0] && c.x < r[2] && c.y > r[1] && c.y < r[3])) continue;
-    if (pris.some(o => Math.abs(o.x - c.x) < 104 && Math.abs(o.y - c.y) < 25)) continue; pris.push(c);
-    L.marker([p.lat, p.lon], { icon: L.divIcon({ className: 'etiqB', html: `<span><b>${Math.round(b.ang)}°</b> · ${fmtVit(b.v)}</span>`, iconSize: null }), keyboard: false }).on('click', () => seek(p.t)).addTo(bordsLayer); break;
+    if (pris.some(o => Math.abs(o.x - c.x) < (Seances.pref('fiche.bordsC', 'vitesse') === 'vitesse' ? 104 : 132) && Math.abs(o.y - c.y) < 25)) continue; pris.push(c);
+    L.marker([p.lat, p.lon], { icon: L.divIcon({ className: 'etiqB' + (bordSel ? b === bordSel ? ' sel' : ' pale' : ''), html: `<span>${texteBord(b)}</span>`, iconSize: null }), keyboard: false, zIndexOffset: b === bordSel ? 1000 : 0 }).on('click', () => { if (b === bordSel) return choisirBord(null); choisirBord(b); seek(b.t0); }).addTo(bordsLayer); break;
   }
   $('aideB').hidden = pris.length > 0;
 }
@@ -858,7 +873,11 @@ function dessinerMan() {
     c.on('click', () => seek(q.t)); c.addTo(manLayer);
   }
 }
-$('bBords').onclick = () => { Seances.setPref('fiche.bords', !Seances.pref('fiche.bords', false)); dessinerBords(); };
+$('bBords').onclick = () => { Seances.setPref('fiche.bords', !Seances.pref('fiche.bords', false)); if (bordSel) choisirBord(null); else dessinerBords(); };
+$('choixB').onclick = e => { const x = e.target.closest('button'); if (!x) return; Seances.setPref(x.dataset.a ? 'fiche.bordsA' : 'fiche.bordsC', x.dataset.a || x.dataset.c); dessinerBords(); };
+map.on('click', () => { if (bordSel) choisirBord(null); });
+// parcours modifié dans regate.html : relu au retour
+addEventListener('pageshow', () => { if (seanceCourante && pts.length) { regate = Regate.lire(seanceCourante.id); dessinerBords(); } });
 $('bMan').onclick = () => { Seances.setPref('fiche.man', !Seances.pref('fiche.man', false)); dessinerMan(); };
 const fr = (v, n = 1) => v.toFixed(n).replace('.', ',');
 function ptA(t) { // position et vitesse interpolées à l'instant t (recherche dichotomique)
@@ -1648,6 +1667,7 @@ $('bMenu').onclick = () => {
   if (s && pts.length && !manuelCourant) {
     const corrige = mode => () => { location.href = 'corriger.html?id=' + encodeURIComponent(s.id) + '&mode=' + mode; };
     l.append(menuAction('👥', 'Comparer avec un collègue', 'sa trace et la tienne, rejouées ensemble', () => { location.href = 'duo.html?id=' + encodeURIComponent(s.id); }));
+    if (Seances.aVent(s.sport)) l.append(menuAction('⚑', 'Parcours de régate', 'manches, bouées et VMG de chaque bord', () => { location.href = 'regate.html?id=' + encodeURIComponent(s.id); }));
     l.append(menuAction('⚡', 'Corriger une vitesse', 'retirer une pointe fausse du GPS', corrige('vitesse')), menuAction('✂', 'Rogner la séance', "retirer le trajet en voiture, l'attente à terre…", corrige('rogner')));
   }
   l.append(menuAction('⚙', 'Réglages du rejeu', 'marée, eau minimale, angles, sons, montre', () => { $('fReglages').hidden = false; }));
@@ -1693,11 +1713,31 @@ function majPastilleVagues() {
   const rose = a.d != null ? roseSVG(a.d, 38, true) : VAGUE_SVG; $('vagR').innerHTML = rose;
   $('vagP').innerHTML = rose + `<div><b>${MeteoSeances.court(a)}</b><small>${a.d != null ? Vent.cardinal(a.d) + ' ' + a.d + '° ' : ''}<span class="srcV">${a.nom}</span></small>${b ? `<small>${b.nom.toLowerCase()} ${MeteoSeances.court(b)}</small>` : ''}</div>` + MASQUER;
 }
+// vent déduit de la trace (Manoeuvres.ventTrace). ventAlerte : il contredit nettement la prévision → ⚠ sur la bulle de vent, explication et choix dans la feuille du vent
+let ventT = null, ventAlerte = false;
+function majVentTrace() {
+  const prevu = !ventCourant || !idVent ? null : Vent.lire(idVent).arome; ventT = null; ventAlerte = false;
+  if (prevu && prevu.pts && manVent && !manuelCourant) {
+    ventT = Manoeuvres.ventTrace(pts, { source: 'arome', pts: prevu.pts, tr: prevu.tr || null });
+    ventAlerte = !!ventT && ventCourant.source === 'arome' && !Vent.lire(idVent).traceNon && ventT.n >= 3 && ventT.disp <= 6 && (Math.abs(ventT.ecart) >= 12 || ventT.ecartMax >= 25);
+  }
+  majPastilleVent();
+}
+function remplirAlerte() {
+  const el = $('vAlerte'); el.hidden = !ventAlerte; if (!ventAlerte) return;
+  const d = Vent.resume(ventCourant, pts[0].t, pts[pts.length - 1].t), t = `${Vent.cardinal(ventT.dir)} ${Math.round(ventT.dir) % 360}°`;
+  el.innerHTML = `<b>⚠ Le vent prévu ne colle pas à la trace</b><br>Prévision : ${Math.round(d.deb.dir)}° → ${Math.round(d.fin.dir)}°. D'après les bords de près : ${t}. Angles au vent, VMG et type des manœuvres en dépendent.<button class="primary" id="vtOui">Utiliser ${t}</button><button id="vtSaisie">Saisir des relevés réels</button><button id="vtNon">Garder la prévision</button>`;
+  $('vtOui').onclick = () => { appliquerVentTrace(); remplirVent(); };
+  $('vtSaisie').onclick = () => { $('fResume').hidden = true; ouvrirVentModif(); afficherType('releves'); };
+  $('vtNon').onclick = () => { Vent.refuserTrace(idVent); ventAlerte = false; majPastilleVent(); remplirVent(); };
+}
+function appliquerVentTrace() { if (!ventT) return; Vent.utiliserTrace(idVent, ventT.pts); ventCourant = Vent.courant(idVent); majVent(); }
 // après chaque changement de vent : allures de chaque point, pastille, trace, résumé
 function majVent() {
   pts.forEach((p, i) => { p._i = i; });
   analyseVent = ventCourant ? Vent.analyse(pts, ventCourant) : null; analyseCle = '';
   manVent = ventCourant && (!seanceCourante || Seances.aVent(seanceCourante.sport)) ? Manoeuvres.detecter(pts, ventCourant) : null;
+  bordSel = null; regate = seanceCourante ? Regate.lire(seanceCourante.id) : { manches: [] }; majVentTrace();
   bordsVent = manVent ? Manoeuvres.bords(pts, ventCourant).map(b => ({ ...b, q: pts.filter(p => p.t >= b.t0 && p.t <= b.t1) })).filter(b => b.q.length > 1 && !b.q.some(p => p.terre)) : []; dessinerMan();
   $('modeAllure').hidden = !ventCourant; $('cVentL').hidden = !ventCourant;
   if (!ventCourant && modeTrace === 'allure') modeTrace = 'vitesse';
@@ -1711,8 +1751,9 @@ function majPastilleVent() {
   el.hidden = !past.vent; rond.hidden = past.vent;
   if (!ventCourant) { rond.innerHTML = '🌬'; el.innerHTML = '<span style="padding:5px 0 5px 6px">🌬 Saisir le vent</span>' + MASQUER; return; }
   const w = Vent.a(ventCourant, cur);
-  if (!past.vent) { rond.innerHTML = roseSVG(w.dir); return; }
-  el.innerHTML = roseSVG(w.dir) + `<div><b>${fmtVit(w.v)}</b><small>${Vent.cardinal(w.dir)} ${Math.round(w.dir)}° <span class="srcV${ventCourant.source === 'saisi' ? ' saisi' : ''}">${ventCourant.source === 'saisi' ? 'Saisi' : 'AROME'}</span></small>` +
+  const al = ventAlerte ? '<span class="alV" title="Le vent prévu ne colle pas à la trace">⚠</span>' : '';
+  if (!past.vent) { rond.innerHTML = roseSVG(w.dir) + al; return; }
+  el.innerHTML = roseSVG(w.dir) + `<div><b>${fmtVit(w.v)}${al}</b><small>${Vent.cardinal(w.dir)} ${Math.round(w.dir)}° <span class="srcV${ventCourant.source === 'arome' ? '' : ' saisi'}">${{ saisi: 'Saisi', trace: 'Trace' }[ventCourant.source] || 'AROME'}</span></small>` +
     (w.raf ? `<small>rafales ${fmtVit(w.raf)}</small>` : '') + `</div>` + MASQUER;
 }
 $('ventP').onclick = e => { if (e.target.closest('.mas')) voirPastille('vent', false); else ouvrirVent(); };
@@ -1732,7 +1773,7 @@ function ouvrirVent() {
 }
 function remplirVent() {
   const [a, b] = fenetre(), r = Vent.resume(ventCourant, a, b), A = analyseFenetre() || {};
-  $('vSrc').textContent = ventCourant.source === 'saisi' ? 'Saisi' : 'AROME HD · prévision'; $('vSrc').className = 'srcV' + (ventCourant.source === 'saisi' ? ' saisi' : '');
+  $('vSrc').textContent = { saisi: 'Saisi', trace: 'Direction : trace' }[ventCourant.source] || 'AROME HD · prévision'; $('vSrc').className = 'srcV' + (ventCourant.source === 'arome' ? '' : ' saisi');
   $('vPortion').textContent = estZoome() ? `Portion ${heure(a).slice(0, 5)} – ${heure(b).slice(0, 5)} (zoom de la frise)` : '';
   const V = x => { const v = Seances.vit(x); return `${v.n}<u>${v.u}</u>`; }, deg = d => `${Vent.cardinal(d)} <u>${Math.round(d)}°</u>`;
   $('vGrille').innerHTML = [[V(r.v), 'vent moyen'], [r.raf ? V(r.raf) : '–', 'rafale max'], [`${Seances.vit(r.deb.v).n} → ${Seances.vit(r.fin.v).n}`, `début → fin (${Seances.vit(0).u})`],
@@ -1753,12 +1794,15 @@ function remplirVent() {
     .map(([x, l]) => `<div><b>${x}</b><small>${l}</small></div>`).join('');
   const capC = c => c ? `<div><b>${V(c.vmg)}</b><small>cap ${Math.round(c.cap) % 360}° ${Vent.cardinal(c.cap)}<br>${Math.round(c.twa)}° du vent · ${heure(c.t).slice(0, 5)}</small></div>` : '<div><b>–</b></div>', K = A.caps || { pres: {}, portant: {} };
   $('vCaps').innerHTML = '<span></span><small>bâbord amures</small><small>tribord amures</small><span>Près</span>' + capC(K.pres.babord) + capC(K.pres.tribord) + '<span>Portant</span>' + capC(K.portant.babord) + capC(K.portant.tribord);
-  $('vVmgNote').textContent = ventCourant.source === 'saisi' ? '' : "· d'après la prévision";
+  $('vVmgNote').textContent = ventCourant.source !== 'arome' ? '' : "· d'après la prévision";
   const al = A.allures || [0, 0, 0], C = ['#ff7ab6', '#9be15d', '#5ac8fa'];
   $('vBarre').innerHTML = al.map((x, i) => `<i style="width:${x * 100}%;background:${C[i]}"></i>`).join('');
   $('vK').innerHTML = al.map((x, i) => `<span><i style="background:${C[i]}"></i>${Vent.NOMS[i]} ${Math.round(x * 100)} %</span>`).join('');
-  $('vArome').hidden = ventCourant.source !== 'saisi' || !Vent.lire(idVent).arome;
-  $('vNote').textContent = ventCourant.source === 'saisi'
+  remplirAlerte(); $('vTrace').hidden = !ventT || ventAlerte || ventCourant.source === 'trace'; if (ventT) $('vTrace').textContent = `Direction d'après la trace (${Math.round(ventT.dir) % 360}°)`;
+  $('vArome').hidden = ventCourant.source === 'arome' || !Vent.lire(idVent).arome;
+  $('vNote').textContent = ventCourant.source === 'trace'
+    ? 'Direction déduite de la trace : le vent vient du milieu des caps de deux bords de près qui se suivent, un sur chaque amure. Vitesse du vent : prévision AROME. Un fort courant peut décaler le résultat. Allures : près sous 70° du vent, travers de 70 à 110°, portant au-delà.'
+    : ventCourant.source === 'saisi'
     ? 'Valeurs saisies à la main' + (ventCourant.src ? ' (' + ventCourant.src + ')' : '') + '. Allures : près sous 70° du vent, travers de 70 à 110°, portant au-delà.'
     : 'Prévision du modèle AROME HD (Météo-France, via Open-Meteo) ' + (ventCourant.tr ? `le long de la trace (${ventCourant.tr.locs.length} positions) : vent à la position du rider à chaque instant, ` : 'au milieu de la trace : ') + 'vent moyen à 2–3 nd près, direction à une trentaine de degrés près. Pour une VMG fiable, saisis les relevés d’un anémomètre (Holfuy, WindsUp…). Allures : près sous 70° du vent, travers de 70 à 110°, portant au-delà.';
 }
@@ -1772,6 +1816,7 @@ $('vRech').onclick = async () => {
   if (!ok) return alert('Open-Meteo ne répond pas pour cette séance. Les valeurs déjà connues sont gardées.');
   await chargerVagues(); ventCourant = Vent.courant(idVent); majVent(); if (ventCourant) remplirVent(); b.textContent = '✓ Météo rechargée'; setTimeout(() => { b.textContent = '↻ Recharger la météo'; }, 2500);
 };
+$('vTrace').onclick = () => { appliquerVentTrace(); remplirVent(); };
 $('vArome').onclick = () => { Vent.revenirArome(idVent); ventCourant = Vent.courant(idVent); majVent(); remplirVent(); };
 // Saisie : valeur unique, heure par heure (heures locales couvrant la séance) ou relevés (heure de chaque ligne au choix :
 // à la main, collés depuis une page Holfuy, WindsUp… ou lus dans un fichier CSV), pré-remplie avec le vent actuel
