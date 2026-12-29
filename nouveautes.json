@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 151,
+      "date": "2026-12-29",
+      "titre": "Frise en plein écran, profondeur en repérage",
+      "points": [
+        "Carte détaillée en plein écran : la frise remplace le curseur, avec les courbes choisies et leurs valeurs. Un passage à terre n'écrase plus l'échelle de la frise.",
+        "Repérage : profondeur et nature du fond sous la croix, à l'heure choisie.",
+        "Comparaison : curseur de temps en bas de la petite carte flottante, et icône de taille lisible."
+      ]
+    },
+    {
       "id": 150,
       "date": "2026-12-29",
       "titre": "Cartes plus grandes et traces reçues",

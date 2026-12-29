@@ -87,6 +87,7 @@
   .extM { display: flex; gap: 6px; margin: 8px 0; text-align: center; } .extM button { flex: 1; min-width: 0; display: block; background: var(--bg); border: 1px solid var(--ln); border-radius: 10px; padding: 6px 2px; color: var(--tx); font-size: 12px; line-height: 1.45; } .extM small { color: var(--mu); display: block; } .extM b { font-size: 15px; min-width: 0; text-align: center; font-variant-numeric: tabular-nums; } .extM em { font-style: normal; color: #ffd15c; display: block; min-height: 1.45em; }
   .lieuM { font-size: 12.5px; color: var(--mu); line-height: 1.4; margin: 0 0 6px; } .lieuM b { color: var(--tx); font-weight: 600; min-width: 0; }
   .croixC, #pastR { display: none; } body.rep .croixC { display: block; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; z-index: 480; pointer-events: none; background: linear-gradient(#071318, #071318) center/22px 4px no-repeat, linear-gradient(#071318, #071318) center/4px 22px no-repeat; } body.rep .croixC::after { content: ''; position: absolute; inset: 1px; background: linear-gradient(#fff, #fff) center/20px 2px no-repeat, linear-gradient(#fff, #fff) center/2px 20px no-repeat; }
+  .fondC { display: none; } body.rep .fondC:not(:empty) { display: block; position: absolute; left: 50%; top: calc(50% + 16px); transform: translateX(-50%); z-index: 480; pointer-events: none; text-align: center; white-space: nowrap; background: rgba(7, 19, 24, .88); border: 1px solid var(--ln2); border-radius: 10px; padding: 3px 9px; } .fondC b { display: block; font-size: 14px; line-height: 1.25; } .fondC small { display: block; font-size: 10.5px; color: var(--mu); }
   body.rep #pastR:not([hidden]) { display: flex; position: absolute; left: 10px; top: 10px; z-index: 500; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; } #pastR > * { pointer-events: auto; } #pastR [hidden] { display: none !important; }
   .past { display: flex; align-items: center; gap: 8px; background: rgba(7, 19, 24, .92); border: 1px solid var(--ln2); border-radius: 14px; padding: 5px 0 5px 5px; } .past svg { flex: none; }
   .past b { font-size: 15px; display: block; line-height: 1.15; white-space: nowrap; } .past small { display: block; font-size: 10px; color: var(--mu); white-space: nowrap; }
@@ -112,7 +113,7 @@
 <header><a class="retour" href="index.html" id="retour">‹</a><h1 id="titreP">Carte et téléchargements</h1></header>
 <div class="carteBloc"><div id="map"></div><div class="astuce" id="astuce">Touche une zone pour la télécharger</div>
   <div class="pillH" id="pillH"><small id="pillHt">hauteur d'eau</small><b id="pillHv">–</b> <small id="pillHs" style="display:inline"></small></div>
-  <div class="croixC" aria-hidden="true"></div>
+  <div class="croixC" aria-hidden="true"></div><div class="fondC" id="fondC"></div>
   <div id="pastR" hidden><div id="ventB" class="past" hidden></div><button id="ventO" class="rondM" aria-label="Afficher le vent" hidden></button><div id="vagB" class="past" hidden></div><button id="vagO" class="rondM" aria-label="Afficher les vagues" hidden></button></div>
   <div class="msgRep" id="msgRep"></div></div>
 <div class="couches">
@@ -830,12 +831,23 @@ function calculerRep() {
   $('pillHv').textContent = fr1(W) + ' m'; $('pillHs').textContent = sens ? 'marée ' + sens : '';
   $('mH').textContent = fr1(W) + ' m'; $('mSens').textContent = sens ? 'marée ' + sens + (RP.mode === 'date' ? ' · glisse le doigt sur la courbe' : ', mise à jour chaque minute') : 'au-dessus du zéro des cartes';
   $('mQuand').textContent = RP.mode === 'force' ? 'Hauteur forcée' : `Hauteur d'eau ${RP.mode === 'now' ? 'maintenant' : 'à ' + hhmm(t)}`;
+  Wcroix = W; fondCroix(true);
   $('mLieu').innerHTML = lieuMaree(c);
   dessinerMaree(c, t, W); majMeteoRep(c, t);
   if (Wrep == null || Math.abs(W - Wrep) > 0.05) { Wrep = W; dangerRep.redraw(); }
 }
 // marée du jour au centre de la carte : courbe (pas de 10 min), pleines et basses mers, coefficients
 let jourMar = null;
+// eau et fond sous la croix, à l'heure choisie ; carte en mouvement : seulement le relief déjà en mémoire, le reste se charge à l'arrêt
+let Wcroix = null, imgCroix = 0;
+function fondCroix(charger) {
+  const el = $('fondC'); if (!zone || !meta || Wcroix == null || !isFinite(Wcroix)) { el.textContent = ''; return; }
+  const c = map.getCenter(), [px, py] = toPx(c.lat, c.lng), x = Math.floor(px / 256), y = Math.floor(py / 256), k = x + '/' + y, d = tiles.get(k), f = fondA(c.lat, c.lng), eau = f && Wcroix - f.cote;
+  if (!f && meta.set.has(k) && (!tiles.has(k) || d instanceof Promise)) { el.innerHTML = '<small>lecture du fond…</small>'; if (charger) loadTile(x, y).then(() => fondCroix(false)); return; }
+  el.innerHTML = !f ? `<small>${meta.set.has(k) && !d ? 'fond non reçu' : 'pas de relevé ici'}</small>` : f.nature === 'terre' ? '<b>Terre</b>' : f.nature === 'profond' ? `<b>plus de ${Math.floor(Wcroix - meta.cote_min)} m d'eau</b>`
+    : (eau < 0 ? `<b style="color:var(--warn)">émergé de ${fr1(-eau)} m</b>` : `<b>${fr1(eau)} m d'eau</b>`) + `<small>${f.nature === 'roche' ? 'roche' : 'fond lisse'}, ${fr1(Math.abs(f.cote))} m ${f.cote >= 0 ? 'au-dessus du' : 'sous le'} zéro</small>`;
+}
+map.on('move', () => { if (vueRep && !imgCroix) imgCroix = requestAnimationFrame(() => { imgCroix = 0; fondCroix(false); }); });
 // où vaut la marée affichée : le centre de la carte, entre les ports de la zone (niveauEau, noyau.js)
 function lieuMaree(c) {
   const kx = 111.2 * Math.cos(c.lat * Math.PI / 180), b = zone.bornes, hors = Math.hypot(Math.max(0, b[0] - c.lat, c.lat - b[2]) * 111.2, Math.max(0, b[1] - c.lng, c.lng - b[3]) * kx);

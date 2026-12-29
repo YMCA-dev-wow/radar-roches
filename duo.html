@@ -21,7 +21,10 @@
   .prise, .barreM { display: none; } #cadreM.flot { position: fixed; z-index: 1050; border: 2px solid var(--ac); border-radius: 14px; overflow: hidden; box-shadow: 0 8px 24px rgba(0, 0, 0, .65); background: #0c2329; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; } #cadreM.range { transition: left .18s ease-out, top .18s ease-out; }
   #cadreM.flot #map { height: 100%; min-height: 0; border: 0; border-radius: 0; pointer-events: none; } #cadreM.flot .leaflet-control-container { display: none; }
   #cadreM.flot .prise { display: block; position: absolute; left: 50%; top: 6px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: #fff; box-shadow: 0 0 3px #000; z-index: 2; pointer-events: none; }
-  #cadreM.flot .barreM { display: flex; align-items: center; position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; background: rgba(7, 19, 24, .85); } .barreM span { flex: 1; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; } .barreM button { width: 38px; height: 36px; padding: 0; border: 0; background: none; color: var(--tx); font-size: 15px; justify-content: center; }
+  #cadreM.flot .barreM { display: flex; flex-wrap: wrap; align-items: center; position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; background: rgba(7, 19, 24, .85); } .barreM span { flex: 1; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; } .barreM button { width: 38px; height: 36px; padding: 0; border: 0; background: none; color: var(--tx); font-size: 15px; justify-content: center; }
+  #tempsM { --p: 0%; display: block; flex: 0 0 100%; width: 100%; box-sizing: border-box; height: 34px; margin: 0; padding: 0 10px; border: 0; background: none; -webkit-appearance: none; appearance: none; touch-action: none; cursor: pointer; }
+  #tempsM::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--ac) var(--p), #2b4c54 var(--p)); } #tempsM::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--ac) var(--p), #2b4c54 var(--p)); }
+  #tempsM::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: #fff; border: 3px solid var(--ac); box-sizing: border-box; } #tempsM::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 3px solid var(--ac); box-sizing: border-box; }
   #rouvreM { position: fixed; right: 10px; bottom: 84px; z-index: 1050; width: 46px; height: 46px; padding: 0; border-radius: 50%; justify-content: center; color: var(--ac); box-shadow: 0 4px 14px rgba(0, 0, 0, .5); } #rouvreM[hidden] { display: none; }
   .leaflet-control-attribution { font-size: 9px; background: rgba(7, 19, 24, .7) !important; color: var(--mu) !important; } .leaflet-control-attribution a { color: var(--mu) !important; }
   .leaflet-bar a { background: var(--p2) !important; color: var(--tx) !important; border-color: var(--ln) !important; }
@@ -45,7 +48,7 @@
 <div id="page">
   <p class="note" id="etat">Lecture de la séance…</p>
   <div id="vue" hidden>
-    <div id="lieu"><div id="cadreM"><i class="prise"></i><div id="map"></div><div class="barreM"><button id="playM" aria-label="Lecture">▶</button><span id="heureM"></span><button id="tailleM" aria-label="Changer la taille">⤢</button><button id="fermeM" aria-label="Fermer la petite carte">✕</button></div></div></div>
+    <div id="lieu"><div id="cadreM"><i class="prise"></i><div id="map"></div><div class="barreM"><button id="playM" aria-label="Lecture">▶</button><span id="heureM"></span><button id="tailleM" aria-label="Changer la taille"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button><button id="fermeM" aria-label="Fermer la petite carte">✕</button><input type="range" id="tempsM" min="0" max="1000" step="1" value="0" aria-label="Se déplacer dans le temps"></div></div></div>
     <button id="rouvreM" aria-label="Afficher la petite carte" title="Afficher la petite carte" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></button>
     <div class="cde"><button id="play" class="prim" aria-label="Lecture">▶</button><button id="vit">× 20</button><button id="cadre">Tout voir</button><span id="heure"></span></div>
     <div class="bloc"><div class="ti" id="tC"></div><div id="courbe"><div id="svg"></div><div id="cur"></div></div><div class="seg" id="fen"></div></div>
@@ -122,12 +125,12 @@ function carte(cadrer) {
   }
 }
 
-function cadrerCarte() { const m = flot ? 8 : 20; map.fitBounds(L.latLngBounds(G.flatMap(g => g.P.filter(p => !larg || p.t >= f0 && p.t <= f1).map(p => [p.lat, p.lon]))), { paddingTopLeft: [m, m], paddingBottomRight: [m, flot ? 40 : m], animate: false }); }
+function cadrerCarte() { const m = flot ? 8 : 20; map.fitBounds(L.latLngBounds(G.flatMap(g => g.P.filter(p => !larg || p.t >= f0 && p.t <= f1).map(p => [p.lat, p.lon]))), { paddingTopLeft: [m, m], paddingBottomRight: [m, flot ? 74 : m], animate: false }); }
 
 // ---------- carte flottante ----------
 // F : côté (g, d), hauteur dans la page (0 en haut, 1 en bas), taille, fermée ; gardé d'une fois à l'autre. vueG : cadrage de la grande carte, retrouvé en remontant
 var flot = false, vueG = null; const F = Object.assign({ cote: 'd', y: 1, grand: false, ferme: false }, S.pref('duo.flot', {})), garderF = () => S.setPref('duo.flot', F);
-function zoneF() { const n = document.querySelector('.barre-nav'), w = F.grand ? Math.min(innerWidth - 20, 340) : 168, h = F.grand ? Math.min(innerHeight * .45, 260) : 154, hBas = n && n.offsetHeight || 0; const y0 = $('tete').offsetHeight + 6; return { w, h, y0, y1: Math.max(y0, innerHeight - hBas - h - 10) }; }
+function zoneF() { const n = document.querySelector('.barre-nav'), w = F.grand ? Math.min(innerWidth - 20, 340) : 168, h = F.grand ? Math.min(innerHeight * .5, 290) : 188, hBas = n && n.offsetHeight || 0; const y0 = $('tete').offsetHeight + 6; return { w, h, y0, y1: Math.max(y0, innerHeight - hBas - h - 10) }; }
 function poserF() { const c = $('cadreM'), z = zoneF(); c.style.width = z.w + 'px'; c.style.height = z.h + 'px'; c.style.left = (F.cote === 'g' ? 10 : innerWidth - z.w - 10) + 'px'; c.style.top = z.y0 + (z.y1 - z.y0) * F.y + 'px'; }
 function detacher(on) {
   if (on === flot) return; const c = $('cadreM');
@@ -144,10 +147,10 @@ function suivreF() {
 addEventListener('scroll', suivreF, { passive: true }); addEventListener('resize', () => { if (flot) { poserF(); map.invalidateSize({ pan: false }); cadrerCarte(); } suivreF(); });
 $('fermeM').onclick = () => { F.ferme = true; garderF(); suivreF(); }; $('rouvreM').onclick = () => { F.ferme = false; garderF(); suivreF(); };
 $('tailleM').onclick = () => { F.grand = !F.grand; garderF(); poserF(); map.invalidateSize({ pan: false }); cadrerCarte(); };
-$('playM').onclick = () => $('play').click();
+$('playM').onclick = () => $('play').click(); $('tempsM').oninput = () => aller(f0 + (f1 - f0) * $('tempsM').value / 1000);
 {
   const c = $('cadreM'); let d = null;
-  c.addEventListener('pointerdown', e => { if (!flot || !e.isPrimary || e.target.closest('button')) return; const r = c.getBoundingClientRect(); d = { x: e.clientX - r.left, y: e.clientY - r.top }; c.classList.remove('range'); c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointerdown', e => { if (!flot || !e.isPrimary || e.target.closest('button, input')) return; const r = c.getBoundingClientRect(); d = { x: e.clientX - r.left, y: e.clientY - r.top }; c.classList.remove('range'); c.setPointerCapture(e.pointerId); });
   c.addEventListener('pointermove', e => { if (!d) return; const z = zoneF(); c.style.left = borne(e.clientX - d.x, 4, innerWidth - z.w - 4) + 'px'; c.style.top = borne(e.clientY - d.y, z.y0, z.y1) + 'px'; });
   const fin = () => { if (!d) return; d = null; const r = c.getBoundingClientRect(), z = zoneF(); F.cote = r.left + r.width / 2 < innerWidth / 2 ? 'g' : 'd'; F.y = z.y1 > z.y0 ? borne((r.top - z.y0) / (z.y1 - z.y0), 0, 1) : 0; c.classList.add('range'); poserF(); garderF(); };
   c.addEventListener('pointerup', fin); c.addEventListener('pointercancel', fin);
@@ -156,7 +159,7 @@ $('playM').onclick = () => $('play').click();
 // ---------- instant ----------
 const cell = (x, u = '') => x == null ? '<td>–</td>' : `<td>${x}${u ? `<u>${u}</u>` : ''}</td>`, tete = () => Duo.tete(G), vCell = x => { if (x == null) return cell(null); const v = S.vit(x); return cell(v.n, v.u); };
 function rendreInstant() {
-  $('heure').textContent = $('heureM').textContent = hms(cur); $('cur').style.left = 100 * (cur - f0) / Math.max(1, f1 - f0) + '%';
+  $('heure').textContent = $('heureM').textContent = hms(cur); { const p = 100 * (cur - f0) / Math.max(1, f1 - f0), e = $('tempsM'); $('cur').style.left = p + '%'; if (Math.abs(e.value - p * 10) >= 1) e.value = Math.round(p * 10); e.style.setProperty('--p', p + '%'); e.setAttribute('aria-valuetext', hms(cur)); }
   const E = G.map(g => { const e = etat(g.P, cur); if (e && e.v > g.vm) e.v = null; return e; });
   G.forEach((g, i) => {
     const e = E[i]; g.m.setOpacity(e ? 1 : 0); if (!e) return g.q.setLatLngs([]);

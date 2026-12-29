@@ -124,15 +124,14 @@
   .compact #ctrl { flex: 0 0 auto; flex-wrap: nowrap; margin: 0; } .compact #ctrl .suivre, .compact #ctrl .zoom, .compact #lFen { display: none; } .compact #heures { order: 0; flex: 0 0 auto !important; } .compact #play { width: 42px; height: 36px; padding: 0; } .compact #speed { width: 50px; height: 36px; }
   .compact #lecture { flex: 1 1 0; flex-wrap: nowrap; overflow-x: auto; gap: 10px; margin: 0 0 0 12px; scrollbar-width: none; touch-action: pan-x; } .compact #lecture .val { flex: none; column-gap: 5px; } .compact #lecture .val b { font-size: 14px; } .compact #lecture .val small { font-size: 10px; white-space: nowrap; } #lecture::-webkit-scrollbar { display: none; }
   .compact #tl { height: 72px; margin-top: 3px; } .compact #tl.haute { height: 150px; } .compact #courbes { margin: 5px 0 0; } .compact #tire, .compact #resume { display: none; }
-  /* plein écran : la carte, lecture et curseur de temps seulement */
+  /* plein écran : la carte, et la frise avec ses valeurs dans un panneau flottant en bas (#lecture et #tl y sont déplacés) */
   #barrePlein, #bSortir { display: none; }
   .plein #tete, .plein #bas, .plein #pastilles, .plein #medaillon, .plein #medChoix, .plein #medPlus, .plein #medAfficher, .plein #legendeC, .plein #bandeauEx, .plein .leaflet-control-zoom, .plein .leaflet-control-layers, .plein .leaflet-control-scale, .plein .ctrlPlein { display: none !important; }
   .plein #bSortir { display: flex; align-items: center; justify-content: center; position: absolute; right: 10px; top: calc(10px + env(safe-area-inset-top, 0px)); z-index: 960; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: rgba(7,19,24,.88); }
-  .plein #barrePlein { display: flex; align-items: center; gap: 12px; position: absolute; left: 10px; right: 10px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 960; padding: 4px 16px 4px 4px; border-radius: 26px; background: rgba(7,19,24,.88); border: 1px solid var(--line); touch-action: none; }
+  .plein #barrePlein { display: grid; grid-template: 'p v' auto 'f f' auto / 44px minmax(0, 1fr); gap: 4px 12px; align-items: center; position: absolute; left: 8px; right: 8px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 960; padding: 6px 8px 8px; border-radius: 16px; background: rgba(7,19,24,.87); border: 1px solid var(--line); touch-action: none; user-select: none; -webkit-user-select: none; }
   #playP { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 18px; flex: none; }
-  #temps { --p: 0%; flex: 1; min-width: 0; height: 44px; margin: 0; padding: 0; border: 0; background: none; -webkit-appearance: none; appearance: none; touch-action: none; cursor: pointer; }
-  #temps::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) var(--p), #2b4c54 var(--p)); } #temps::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) var(--p), #2b4c54 var(--p)); }
-  #temps::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); box-sizing: border-box; } #temps::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); box-sizing: border-box; }
+  #barrePlein #lecture { grid-area: v; margin: 0; flex-wrap: nowrap; overflow-x: auto; gap: 14px; align-items: center; scrollbar-width: none; touch-action: pan-x; } #barrePlein #lecture .val { flex: none; } #barrePlein #lecture .val small { white-space: nowrap; }
+  #barrePlein #tl, .compact #barrePlein #tl { grid-area: f; height: 92px; margin: 0; } @media (max-height: 480px) { #barrePlein #tl, .compact #barrePlein #tl { height: 64px; } }
   #ctrl { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
   #play { width: 44px; font-size: 18px; padding: 4px; }
   #speed { width: 56px; padding: 4px; }
@@ -269,7 +268,7 @@
   <div id="medChoix"><button data-v="radar">Radar</button><button data-v="montre">Montre</button><button data-v="sauts" id="medChoixSauts">Sauts</button><button data-v="masquer">Masquer</button></div>
   <button id="medPlus" aria-label="Choisir le médaillon : radar, montre, sauts" title="Choisir le médaillon">▾</button>
   <button id="bSortir" aria-label="Quitter le plein écran" title="Quitter le plein écran">✕</button>
-  <div id="barrePlein"><button id="playP" aria-label="Lecture">▶</button><input type="range" id="temps" min="0" max="1000" step="1" value="0" aria-label="Se déplacer dans la séance"></div>
+  <div id="barrePlein"><button id="playP" aria-label="Lecture">▶</button></div>
   <button id="medAfficher" class="rondM" title="Afficher le médaillon" aria-label="Afficher le médaillon" hidden></button>
   <div id="pastilles"><div id="ventP" class="past" hidden title="Vent : touche pour le détail"></div><button id="ventR" class="rondM plein" title="Afficher le vent" aria-label="Afficher le vent" hidden></button>
     <div id="vagP" class="past" hidden title="Vagues : touche pour le détail"></div><button id="vagR" class="rondM plein" title="Afficher les vagues" aria-label="Afficher les vagues" hidden></button></div>
@@ -468,17 +467,15 @@ let avantPlein = null;
 function basculerPlein(on) {
   const T = pts.length ? L.latLngBounds(pts.map(p => [p.lat, p.lon])) : null, tout = on && T && map.getBounds().contains(T);
   if (on) avantPlein = tout ? { c: map.getCenter(), z: map.getZoom() } : null;
-  document.documentElement.classList.toggle('plein', on); if (on) $('scene').classList.remove('choix');
+  document.documentElement.classList.toggle('plein', on); if (on) { $('scene').classList.remove('choix'); $('barrePlein').append($('lecture'), tl); } else $('courbes').before($('lecture'), tl);
   requestAnimationFrame(() => { map.invalidateSize({ pan: true, animate: false });
-    if (tout) map.fitBounds(T, { paddingTopLeft: [16, 20], paddingBottomRight: [16, 84], animate: false }); else if (!on && avantPlein) { map.setView(avantPlein.c, avantPlein.z, { animate: false }); avantPlein = null; }
+    if (tout) map.fitBounds(T, { paddingTopLeft: [16, 20], paddingBottomRight: [16, $('barrePlein').offsetHeight + 34], animate: false }); else if (!on && avantPlein) { map.setView(avantPlein.c, avantPlein.z, { animate: false }); avantPlein = null; }
     if (pts.length) rendre(); resizeRadar(); dessinerMed(); dessinerBords(); });
 }
 function ouvrirPlein() { if (!pts.length || document.documentElement.classList.contains('plein')) return; history.pushState({ plein: 1 }, ''); basculerPlein(true); }
 addEventListener('popstate', () => { if (document.documentElement.classList.contains('plein')) basculerPlein(false); });
 $('bSortir').onclick = () => history.back();
 $('playP').onclick = () => togglePlay();
-$('temps').oninput = () => { const [a, b] = bornes(); seek(a + (b - a) * $('temps').value / 1000); };
-function majTemps() { const [a, b] = bornes(), p = (cur - a) / Math.max(1, b - a), e = $('temps'); if (Math.abs(e.value - p * 1000) >= 1) e.value = Math.round(p * 1000); e.style.setProperty('--p', p * 100 + '%'); e.setAttribute('aria-valuetext', heure(cur)); }
 $('medPlus').onclick = () => $('scene').classList.toggle('choix');
 
 // Dangers Litto3D à la hauteur d'eau courante (zoom ≥ 15)
@@ -799,11 +796,10 @@ function series() {
   return serieF = { pts, vent: ventCourant, cap, ang, vmg };
 }
 function dessinerFrise() {
-  if (document.documentElement.classList.contains('plein')) return;   // frise masquée
   const k = devicePixelRatio || 1, r = tl.getBoundingClientRect();
   tl.width = r.width * k; tl.height = r.height * k;
   const g = tl.getContext('2d'), W = tl.width, H = tl.height;
-  g.fillStyle = '#151b23'; g.fillRect(0, 0, W, H);
+  if (!document.documentElement.classList.contains('plein')) { g.fillStyle = '#151b23'; g.fillRect(0, 0, W, H); }   // plein écran : la carte se devine derrière
   if (!pts.length) return;
   if (!(vue.t1 > vue.t0)) [vue.t0, vue.t1] = bornes();
   if (playing && (cur < vue.t0 || cur > vue.t1)) { const w = vue.t1 - vue.t0; vue.t0 = Math.max(pts[0].t, cur - w * 0.1); vue.t1 = vue.t0 + w; } // la lecture fait défiler
@@ -831,7 +827,8 @@ function dessinerFrise() {
   const cote = p => p.prof == null ? null : p.prof === Infinity ? -Infinity : p.W - p.prof;
   const cs = visibles.map(cote).filter(c => c != null && c !== -Infinity);
   const ws = visibles.map(p => p.W), wmin = Math.min(...ws), wmax = Math.max(...ws);
-  const zHaut = Math.max(wmax, ...cs) + 0.6, zBas = Math.min(wmin - seuil - 1, Math.max(wmin - 15, Math.min(...cs, wmin - 4) - 0.8)); // fond jusqu'à 15 m sous la surface
+  const zHaut = Math.min(Math.max(wmax, ...cs), wmax + 6) + 0.6,   // terre : coupée à 6 m au-dessus de l'eau, un passage à terre n'écrase plus le reste
+    zBas = Math.min(wmin - seuil - 1, Math.max(wmin - 15, Math.min(...cs, wmin - 4) - 0.8)); // fond jusqu'à 15 m sous la surface
   const yZ = z => yC + hC - (Math.max(zBas, Math.min(zHaut, z)) - zBas) / (zHaut - zBas) * hC;
   const pas = zHaut - zBas > 14 ? 5 : 2;
   g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = k; g.fillStyle = '#5d6b7a';
@@ -1470,7 +1467,7 @@ function rendre(sonner = false) {
   $('apercu').firstChild.textContent = g ? g.titre : 'montre'; $('apercu').lastChild.textContent = g ? (g.lignes ? g.texte.replace(/ /g, '\n') : g.texte) : '–';
   if (playing && relais.actif && +$('speed').value === 1) relaisPas(cur, analysis, fix.course, armed, tt => hauteurAt({ lon: fix.lon, t: tt }));
   $('sH').textContent = W.toFixed(1); { const vv = Seances.vit(fix.speed, 0); $('sV').textContent = vv.n; $('sVu').textContent = vv.u; } $('sCap').textContent = enCap(Magnetique.mag(fix.course, fix));
-  $('clock').textContent = compact ? heure(cur) : `${heure(cur)}  (+${fmtDuree(cur - pts[0].t)})`; majTemps();
+  $('clock').textContent = compact ? heure(cur) : `${heure(cur)}  (+${fmtDuree(cur - pts[0].t)})`;
   majPastilleVent();
   boat.setLatLng([fix.lat, fix.lon]);
   if ($('follow').checked && !map.getBounds().pad(-0.2).contains(boat.getLatLng())) map.panTo(boat.getLatLng(), { animate: false });
