@@ -8,6 +8,7 @@
     roches: '<path d="M3 19 L8 10 L12 14 L15 9 L21 19 Z"/><path d="M2 21 h20"/>',
     plus: '<circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/>',
     carte: '<path d="M3 6 l6-2 6 2 6-2 v14 l-6 2 -6-2 -6 2 z"/><path d="M9 4 v14 M15 6 v14"/>',
+    reperage: '<path d="M12 21 s-6-5.2-6-10 a6 6 0 0 1 12 0 c0 4.8-6 10-6 10 z"/><path d="M8.5 11.5 q1.7-1.6 3.5 0 t3.5 0"/>',
     seances: '<path d="M4 5 h16 v15 H4 z"/><path d="M4 9 h16 M8 3 v4 M16 3 v4"/><path d="M8 13 h3 M8 16 h6"/>',
     rejeu: '<path d="M3 12 a9 9 0 1 0 3-6.7"/><path d="M3 4 v4 h4"/><path d="M12 8 v4 l3 2"/>',
     profils: '<path d="M4 6 h10 M18 6 h2 M4 12 h4 M12 12 h8 M4 18 h12 M20 18 h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',

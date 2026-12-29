@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 148,
+      "date": "2026-12-29",
+      "titre": "Repérage, records et régularité au vent",
+      "points": [
+        "Plus → Repérage : marée du jour avec coefficients. Glisse le doigt sur la courbe pour voir les roches à cette heure-là.",
+        "Récap : nouveaux records (moyennes, nombre de jibes, taux de réussite), à choisir et classer avec « Personnaliser ». Panneau VMG : régularité de l'angle au vent, bord par bord.",
+        "Résumé : bloc « Vagues surfées ». Détail : frise au-dessus des courbes, marée et fond à masquer, étiquettes des bords à la couleur du segment ; angle entre les deux bords dans la liste des jibes."
+      ]
+    },
+    {
       "id": 147,
       "date": "2026-12-29",
       "titre": "Vagues surfées : corrections",

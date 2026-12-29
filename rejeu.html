@@ -225,6 +225,9 @@
   .repart i { display: block; height: 10px; border-radius: 0 4px 4px 0; background: var(--accent); min-width: 2px; }
   .repart b { color: var(--text); text-align: right; font-weight: 500; }
 
+  .choixReg { margin-left: auto; display: flex; gap: 6px; } .choixReg button { font-size: 12.5px; padding: 4px 11px; border-radius: 999px; text-transform: none; letter-spacing: 0; } .choixReg button.on { background: var(--accent); color: #04221f; border-color: transparent; } .choixReg button:disabled { opacity: .4; }
+  .histoReg { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 4px 0 8px; }
+  .tabReg { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; } .tabReg th { color: var(--muted); font-weight: 400; font-size: 11px; } .tabReg th, .tabReg td { text-align: right; padding: 8px 0; } .tabReg th { padding: 2px 0; } .tabReg th:first-child, .tabReg td:first-child { text-align: left; } .tabReg td { border-top: 1px solid var(--line); } .tabReg tr[data-b] { cursor: pointer; } .tabReg i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
   .capsV { display: grid; grid-template-columns: 58px 1fr 1fr; align-items: center; gap: 6px 8px; margin-bottom: 8px; } .capsV > small, .capsV div small { color: var(--muted); font-size: 11.5px; line-height: 1.35; } .capsV b { font-size: 18px; display: block; } .capsV b u { text-decoration: none; font-size: 11px; font-weight: 400; margin-left: 2px; color: var(--muted); } .capsV > span { font-size: 13px; }
 </style>
 </head>
@@ -267,16 +270,16 @@
     <span class="zoom"><button id="zHaut" title="Hauteur de la frise">↕</button></span>
   </div>
   <div id="lecture">
-    <span class="val"><i class="jauge" id="jFond" style="--c:#c2a46b"></i><b id="lFond">–</b><small>fond</small></span>
-    <span class="val"><i class="jauge" id="jEau" style="--c:#5ac8fa"></i><b id="lEau">–</b><small>eau</small></span>
+    <span class="val" id="valFond"><i class="jauge" id="jFond" style="--c:#c2a46b"></i><b id="lFond">–</b><small>fond</small></span>
+    <span class="val" id="valEau"><i class="jauge" id="jEau" style="--c:#5ac8fa"></i><b id="lEau">–</b><small>eau</small></span>
     <span class="val" id="valVit"><i class="jauge" id="jVit" style="--c:#ff6482"></i><b id="lVit">–</b><small>vitesse</small></span>
     <span class="val valC" data-k="vent" hidden><i style="background:#c9b6ff"></i><b>–</b><small>vent</small></span>
     <span class="val valC" data-k="vmg" hidden><i style="background:#ffd15c"></i><b>–</b><small>VMG</small></span>
     <span class="val valC" data-k="cap" hidden><i style="background:#fff"></i><b>–</b><small>cap magnétique</small></span>
     <span class="val valC" data-k="ang" hidden><i style="background:#4cd07d"></i><b>–</b><small>au vent</small></span>
   </div>
-  <div id="courbes" role="group" aria-label="Courbes de la frise"><button data-k="vit" style="--c:#ff6482">Vitesse</button><button data-k="vent" style="--c:#c9b6ff">Vent</button><button data-k="vmg" style="--c:#ffd15c">VMG</button><button data-k="cap" style="--c:#ffffff">Cap</button><button data-k="ang" style="--c:#5ee6d6">Au vent</button></div>
   <canvas id="tl"></canvas>
+  <div id="courbes" role="group" aria-label="Courbes de la frise"><button data-k="vit" style="--c:#ff6482">Vitesse</button><button data-k="vent" style="--c:#c9b6ff">Vent</button><button data-k="vmg" style="--c:#ffd15c">VMG</button><button data-k="cap" style="--c:#ffffff">Cap</button><button data-k="ang" style="--c:#5ee6d6">Au vent</button><button data-k="eau" style="--c:#5ac8fa">Marée</button><button data-k="fond" style="--c:#c2a46b">Fond</button></div>
   <div id="tire" role="button" aria-label="Ouvrir les stats détaillées"><i></i></div>
   <div id="resume" title="Tous les chiffres de la séance"></div>
 </div>
@@ -311,6 +314,7 @@
   <h2>Meilleure VMG et son cap <span class="sub" id="vVmgNote" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h2>
   <div class="capsV" id="vCaps"></div>
   <div class="grilleR" id="vVmg"></div>
+  <div id="vReg"></div>
   <h2>Allures</h2>
   <div class="barreAll" id="vBarre"></div><div class="ligneK" id="vK"></div>
   <div class="sub" style="margin-top:8px">Près : moins de 70° du vent. Travers : de 70 à 110°. Portant : au-delà.</div>
@@ -461,7 +465,8 @@ const DangerLayer = L.GridLayer.extend({
 });
 const danger = new DangerLayer({ zIndex: 5, minZoom: 15 }).addTo(map);
 let trackLayer = L.layerGroup().addTo(map);
-const boat = L.circleMarker([0, 0], { radius: 7, color: '#fff', weight: 2, fillColor: '#3d9bf0', fillOpacity: 1 });
+{ const p = map.createPane('position'); p.style.zIndex = 640; p.style.pointerEvents = 'none'; }   // au-dessus des traces, points et étiquettes ; sous les bulles
+const boat = L.circleMarker([0, 0], { pane: 'position', interactive: false, radius: 7, color: '#fff', weight: 2, fillColor: '#3d9bf0', fillOpacity: 1 });
 
 // =====================================================================
 // Trace
@@ -718,7 +723,8 @@ function recadrerCarte() { // avec « Suivre » : la carte montre la portion zoo
 // courbes au choix sous les jauges : vitesse, vent et VMG partagent l'échelle en nœuds ; cap et angle au vent sont en degrés, un seul à la fois
 let courbes = {}, serieF = null;
 try { courbes = JSON.parse(localStorage.getItem('rejeu.courbes')) || { vit: localStorage.getItem('rejeu.vitesse') === '1', vent: localStorage.getItem('rejeu.vent') === '1' }; } catch {}
-function courbeDispo(k) { const aV = !seanceCourante || Seances.aVent(seanceCourante.sport); return k === 'vit' || k === 'cap' || !!ventCourant && (k === 'vent' || aV); }
+for (const k of ['eau', 'fond']) if (courbes[k] === undefined) courbes[k] = true;   // hauteur d'eau et coupe du fond : affichées au départ
+function courbeDispo(k) { if (k === 'eau' || k === 'fond') return !manuelCourant; const aV = !seanceCourante || Seances.aVent(seanceCourante.sport); return k === 'vit' || k === 'cap' || !!ventCourant && (k === 'vent' || aV); }
 function majCourbes() { $('courbes').querySelectorAll('button').forEach(b => { b.hidden = !courbeDispo(b.dataset.k); b.classList.toggle('on', !!courbes[b.dataset.k]); b.setAttribute('aria-pressed', !!courbes[b.dataset.k]); }); }
 $('courbes').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; courbes[k] = !courbes[k];
@@ -772,13 +778,14 @@ function dessinerFrise() {
   const yZ = z => yC + hC - (Math.max(zBas, Math.min(zHaut, z)) - zBas) / (zHaut - zBas) * hC;
   const pas = zHaut - zBas > 14 ? 5 : 2;
   g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = k; g.fillStyle = '#5d6b7a';
-  for (let z = Math.ceil(zBas / pas) * pas; z < zHaut; z += pas) { g.beginPath(); g.moveTo(0, yZ(z)); g.lineTo(W, yZ(z)); g.stroke(); g.fillText((z === 0 ? '0 (ZH)' : z + ' m'), 3 * k, yZ(z) - 2 * k); }
+  const eauOn = !!courbes.eau, fondOn = !!courbes.fond; $('valEau').hidden = !eauOn; $('valFond').hidden = !fondOn;
+  if (eauOn || fondOn) for (let z = Math.ceil(zBas / pas) * pas; z < zHaut; z += pas) { g.beginPath(); g.moveTo(0, yZ(z)); g.lineTo(W, yZ(z)); g.stroke(); g.fillText((z === 0 ? '0 (ZH)' : z + ' m'), 3 * k, yZ(z) - 2 * k); }
   // eau : de la surface jusqu'au fond (ou jusqu'en bas du cadre s'il est plus profond que le relevé)
   g.beginPath(); visibles.forEach((p, i) => i ? g.lineTo(x(p.t), yZ(p.W)) : g.moveTo(x(p.t), yZ(p.W)));
   g.lineTo(x(visibles[visibles.length - 1].t), yC + hC); g.lineTo(x(visibles[0].t), yC + hC); g.closePath();
-  g.fillStyle = 'rgba(90,200,250,.18)'; g.fill();
+  g.fillStyle = 'rgba(90,200,250,.18)'; if (eauOn) g.fill();
   // fond, par tronçons de même nature (aire pleine depuis le bas, puis trait)
-  for (let i = 0; i + 1 < visibles.length;) {
+  if (fondOn) for (let i = 0; i + 1 < visibles.length;) {
     if (visibles[i].prof == null || visibles[i + 1].prof == null) { i++; continue; }
     const nat = visibles[i].nature, c = FOND[nat] || FOND.lisse; let j = i;
     while (j + 1 < visibles.length && visibles[j + 1].prof != null && visibles[j].nature === nat) j++;
@@ -791,11 +798,11 @@ function dessinerFrise() {
   }
   // eau minimale sous la planche : pointillé rouge à « surface − eau minimale » (le fond au-dessus = danger)
   g.setLineDash([4 * k, 3 * k]); g.strokeStyle = '#ff3b30'; g.lineWidth = k; g.beginPath();
-  visibles.forEach((p, i) => i ? g.lineTo(x(p.t), yZ(p.W - seuil)) : g.moveTo(x(p.t), yZ(p.W - seuil))); g.stroke(); g.setLineDash([]);
+  visibles.forEach((p, i) => i ? g.lineTo(x(p.t), yZ(p.W - seuil)) : g.moveTo(x(p.t), yZ(p.W - seuil))); if (fondOn) g.stroke(); g.setLineDash([]);
   // surface (hauteur d'eau) : trait bleu
   g.strokeStyle = '#5ac8fa'; g.lineWidth = 1.8 * k; g.beginPath();
-  visibles.forEach((p, i) => i ? g.lineTo(x(p.t), yZ(p.W)) : g.moveTo(x(p.t), yZ(p.W))); g.stroke();
-  g.fillStyle = '#ff6b5b'; g.fillText('eau mini ' + fr1(seuil) + ' m', 3 * k, yZ(visibles[0].W - seuil) + 11 * k);
+  visibles.forEach((p, i) => i ? g.lineTo(x(p.t), yZ(p.W)) : g.moveTo(x(p.t), yZ(p.W))); if (eauOn) g.stroke();
+  g.fillStyle = '#ff6b5b'; if (fondOn) g.fillText('eau mini ' + fr1(seuil) + ' m', 3 * k, yZ(visibles[0].W - seuil) + 11 * k);
   // vitesse (option) : trait rose, échelle propre (0 en bas du cadre), maximum indiqué en haut à droite
   const aff = k => !!courbes[k] && courbeDispo(k), vitOn = aff('vit'), vs = visibles.map(p => p.v * 3.6), ventOn = aff('vent'), vmgOn = aff('vmg'), capOn = aff('cap'), angOn = aff('ang'), SF = vmgOn || capOn || angOn ? series() : null; majCourbes();
   const wvs = ventOn ? visibles.filter((p, i) => i % 5 === 0).map(p => Vent.a(ventCourant, p.t).v * 3.6) : [];
@@ -847,8 +854,8 @@ function dessinerFrise() {
   // curseur : trait pointillé, points sur la surface et sur le fond
   const xc = x(cur), pc = etatA(cur), pi = pts[Math.min(pts.length - 1, pc.i ?? 0)];
   g.setLineDash([2 * k, 3 * k]); g.strokeStyle = '#fff'; g.lineWidth = 1.5 * k; g.beginPath(); g.moveTo(xc, 0); g.lineTo(xc, H); g.stroke(); g.setLineDash([]);
-  if (pi && pi.prof != null) { g.fillStyle = FOND[pi.nature] || FOND.lisse; g.beginPath(); g.arc(xc, yZ(cote(pi)), 4 * k, 0, 7); g.fill(); }
-  if (pi) { g.fillStyle = '#5ac8fa'; g.beginPath(); g.arc(xc, yZ(pi.W), 4 * k, 0, 7); g.fill(); }
+  if (fondOn && pi && pi.prof != null) { g.fillStyle = FOND[pi.nature] || FOND.lisse; g.beginPath(); g.arc(xc, yZ(cote(pi)), 4 * k, 0, 7); g.fill(); }
+  if (eauOn && pi) { g.fillStyle = '#5ac8fa'; g.beginPath(); g.arc(xc, yZ(pi.W), 4 * k, 0, 7); g.fill(); }
   if (pi && vitOn) { g.fillStyle = '#ff6482'; g.beginPath(); g.arc(xc, yV(pc.speed * 3.6), 4 * k, 0, 7); g.fill(); }
   if (ventOn) { g.fillStyle = '#c9b6ff'; g.beginPath(); g.arc(xc, yV(Vent.a(ventCourant, cur).v * 3.6), 4 * k, 0, 7); g.fill(); }
   const ic = Math.min(pts.length - 1, pc.i ?? 0), valC = (cle, on, v, txt, sous, c, y) => {
@@ -957,6 +964,12 @@ function texteBord(b) {
   const v = Seances.pref('fiche.bordsC', 'vitesse'), A = v === 'parcours' ? Regate.axeA(regate, b.t) : null, vmg = v === 'vmg' ? Math.abs(b.v * Math.cos(b.ang * Math.PI / 180)) : A ? Math.abs(b.v * Math.cos((b.cap - A.cap) * Math.PI / 180)) : null;
   return `<b>${Seances.pref('fiche.bordsA', 'vent') === 'cap' ? enCap(Magnetique.mag(b.cap, b)) : Math.round(b.ang) + '°'}</b> · ${vmg == null ? fmtVit(b.v) : 'VMG ' + fmtVit(vmg)}`;
 }
+// couleur de la trace sur ce bord : allure la plus présente, sinon teinte moyenne ; null : trace unie
+function couleurBord(b, e) {
+  if (!e) return null; const l = b.q.map(p => e.f(p)).filter(x => x != null); if (!l.length) return null;
+  if (e.categ) { const n = {}; for (const x of l) n[x] = (n[x] || 0) + 1; return (modeTrace === 'vagues' ? ['#22c55e', '#ff7ab6'] : ['#ff7ab6', '#9be15d', '#5ac8fa'])[+Object.keys(n).sort((x, y) => n[y] - n[x])[0]]; }
+  return couleurRampe(RAMPE[modeTrace], l.reduce((x, y) => x + y, 0) / l.length);
+}
 function choisirBord(b) { bordSel = b; if (pts.length) dessinerTrace(); dessinerBords(); }
 // angle au vent et vitesse moyenne de chaque bord (bouton « Angles ») : seulement les bords assez longs à l'écran, sans se chevaucher, donc de plus en plus en zoomant
 function dessinerBords() {
@@ -964,7 +977,7 @@ function dessinerBords() {
   $('aideB').hidden = true; $('choixB').hidden = !on || !bordsVent.length; if (!on || !bordsVent.length) return;
   const aP = regate.manches.some(m => Regate.axe(m)); $('cParcours').hidden = !aP; if (!aP && Seances.pref('fiche.bordsC', 'vitesse') === 'parcours') Seances.setPref('fiche.bordsC', 'vmg');
   $('choixB').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x.dataset.a ? x.dataset.a === Seances.pref('fiche.bordsA', 'vent') : x.dataset.c === Seances.pref('fiche.bordsC', 'vitesse')));
-  const [f0, f1] = fenetre(), Z = map.getSize(), pris = [], P0 = p => map.latLngToContainerPoint([p.lat, p.lon]), l = [];
+  const ech = echelleTrace(), [f0, f1] = fenetre(), Z = map.getSize(), pris = [], P0 = p => map.latLngToContainerPoint([p.lat, p.lon]), l = [];
   for (const b of bordsVent) {
     if (b.t1 < f0 || b.t0 > f1) continue; const q = b.q, a = P0(q[0]), z = P0(q[q.length - 1]), long = b === bordSel ? 1e6 : a.distanceTo(z); if (long < 60) continue;
     l.push({ b, long });
@@ -975,7 +988,7 @@ function dessinerBords() {
   for (const { b } of l) for (const f of [.5, .35, .65, .2, .8]) {
     const p = b.q[Math.floor((b.q.length - 1) * f)], c = P0(p); if (c.x < 50 || c.y < 14 || c.x > Z.x - 50 || c.y > Z.y - 14 || caches.some(r => c.x > r[0] && c.x < r[2] && c.y > r[1] && c.y < r[3])) continue;
     if (pris.some(o => Math.abs(o.x - c.x) < (Seances.pref('fiche.bordsC', 'vitesse') === 'vitesse' ? 104 : 132) && Math.abs(o.y - c.y) < 25)) continue; pris.push(c);
-    L.marker([p.lat, p.lon], { icon: L.divIcon({ className: 'etiqB' + (bordSel ? b === bordSel ? ' sel' : ' pale' : ''), html: `<span>${texteBord(b)}</span>`, iconSize: null }), keyboard: false, zIndexOffset: b === bordSel ? 1000 : 0 }).on('click', () => { if (b === bordSel) return choisirBord(null); choisirBord(b); seek(b.t0); }).addTo(bordsLayer); break;
+    L.marker([p.lat, p.lon], { icon: L.divIcon({ className: 'etiqB' + (bordSel ? b === bordSel ? ' sel' : ' pale' : ''), html: (c => `<span${c ? ` style="border-color:${c};border-width:2px"` : ''}>${texteBord(b)}</span>`)(couleurBord(b, ech)), iconSize: null }), keyboard: false, zIndexOffset: b === bordSel ? 1000 : 0 }).on('click', () => { if (b === bordSel) return choisirBord(null); choisirBord(b); seek(b.t0); }).addTo(bordsLayer); break;
   }
   $('aideB').hidden = pris.length > 0;
 }
@@ -1632,7 +1645,7 @@ function majLegendeC() {
   if (e && !e.categ) { $('gradC').style.background = `linear-gradient(90deg,${RAMPE[modeTrace].join(',')})`; [$('gradMin').textContent, $('gradMil').textContent, $('gradMax').textContent] = e.lib; }
 }
 $('legendeC').addEventListener('click', e => { const red = Seances.pref('fiche.legReduite', false); if (red || e.target === $('legR')) { Seances.setPref('fiche.legReduite', !red); majLegendeC(); } });
-document.querySelectorAll('#legendeC .modes button').forEach(b => b.onclick = () => { modeTrace = b.dataset.v; Seances.setPref('fiche.couleur', modeTrace); if (pts.length) dessinerTrace(); majLegendeC(); });
+document.querySelectorAll('#legendeC .modes button').forEach(b => b.onclick = () => { modeTrace = b.dataset.v; Seances.setPref('fiche.couleur', modeTrace); if (pts.length) { dessinerTrace(); dessinerBords(); } majLegendeC(); });
 
 // =====================================================================
 // Résumé (bas de l'écran) et tous les chiffres (feuille)
@@ -1974,6 +1987,44 @@ function ouvrirVent() {
   if (!ventCourant) return ouvrirVentModif();
   ouvrirResume('pVent');
 }
+// régularité : écarts à la moyenne de chaque bord (≥ 1 min), de l'angle au vent et de la VMG ; virages et 5 s de part et d'autre exclus
+let regPres = true;
+function regularite(a, b) {
+  const F = series(), ec = l => Math.sqrt(l.reduce((s, x) => s + x.p * x.e * x.e, 0) / l.reduce((s, x) => s + x.p, 0)), R = [];
+  for (const B of bordsVent) {
+    const t0 = Math.max(a, B.t0 + 5000), t1 = Math.min(b, B.t1 - 5000), pres = B.ang < 70; if (t1 - t0 < 50000 || !pres && B.ang <= 110) continue;
+    const I = []; let sg = 0; for (let i = 0; i < pts.length; i++) if (pts[i].t >= t0 && pts[i].t <= t1 && F.ang[i] != null) { I.push(i); sg += Math.sign(F.ang[i]); }
+    // un point passé sur l'autre amure ou de l'autre côté du travers n'est plus de la conduite sur ce bord
+    const K = I.filter(i => (Math.abs(F.ang[i]) < 90) === pres && (Math.sign(F.ang[i]) === Math.sign(sg) || !pres && Math.abs(F.ang[i]) > 150)); if (K.length < 10 || K.length < I.length * .7) continue;
+    const p = K.map(i => Math.min(10, (pts[Math.min(pts.length - 1, i + 1)].t - pts[i].t) / 1000) || 1), T = p.reduce((x, y) => x + y, 0);
+    const an = K.map(i => { const x = F.ang[i] * Math.sign(sg); return x < -90 ? x + 360 : x; }), vm = K.map(i => Math.abs(F.vmg[i])), mA = an.reduce((s, x, k) => s + x * p[k], 0) / T, mV = vm.reduce((s, x, k) => s + x * p[k], 0) / T;
+    const dA = an.map((x, k) => ({ e: x - mA, p: p[k] })), dV = vm.map((x, k) => ({ e: x - mV, p: p[k] }));
+    R.push({ B, pres, am: sg > 0 ? 'tribord' : 'babord', d: B.t1 - B.t0, mA, mV, dA, dV, sA: ec(dA), sV: ec(dV) });
+  }
+  return { R, ec };
+}
+function remplirRegul(a, b) {
+  const z = $('vReg'), { R, ec } = regularite(a, b); if (!R.length) { z.innerHTML = ''; return; }
+  if (!R.some(r => r.pres === regPres)) regPres = !regPres;
+  const L = R.filter(r => r.pres === regPres), N = (x, n = 1) => x.toFixed(n).replace('.', ','), u = Seances.vit(0).u, V = x => Seances.vit(x).n, C = { babord: '#ff6b5b', tribord: '#4cd07d' }, G = k => L.filter(r => r.am === k);
+  const cas = (k, q) => { const l = G(k).flatMap(r => r[q]); return `<div><b>${l.length ? '± ' + (q === 'dA' ? N(ec(l)) + '°' : V(ec(l)) + `<u>${u}</u>`) : '–'}</b></div>`; };
+  const histo = k => {
+    const l = G(k).flatMap(r => r.dA); if (!l.length) return '<div class="sub" style="align-self:center;text-align:center">aucun bord</div>';
+    const h = Array(17).fill(0); for (const x of l) h[Math.max(0, Math.min(16, Math.round(x.e / 3) + 8))] += x.p; const m = Math.max(...h);
+    return `<svg viewBox="0 0 160 86" width="100%" role="img" aria-label="Répartition des écarts d'angle, ${k === 'babord' ? 'bâbord' : 'tribord'} amures">${h.map((y, i) => `<rect x="${(i * 9.35 + 1).toFixed(1)}" width="7.8" y="${(62 - y / m * 56).toFixed(1)}" height="${(y / m * 56).toFixed(1)}" rx="1.5" fill="${C[k]}"/>`).join('')}<line x1="79.7" x2="79.7" y1="0" y2="62" stroke="#fff" stroke-dasharray="2 3" opacity=".7"/><g fill="#8fb3bb" font-size="9"><text x="0" y="73">−24°</text><text x="80" y="73" text-anchor="middle">moyenne</text><text x="160" y="73" text-anchor="end">+24°</text><text x="0" y="84">lofe</text><text x="160" y="84" text-anchor="end">abat</text></g></svg>`;
+  };
+  z.innerHTML = `<h2 style="display:flex;align-items:center;gap:6px">Régularité<span class="choixReg">${[[1, 'Près'], [0, 'Portant']].map(([k, t]) => `<button data-r="${k}" class="${!!k === regPres ? 'on' : ''}" ${R.some(r => r.pres === !!k) ? '' : 'disabled'}>${t}</button>`).join('')}</span></h2>
+    <div class="capsV"><span></span><small style="color:${C.babord}">bâbord amures</small><small style="color:${C.tribord}">tribord amures</small><span>Angle au vent</span>${cas('babord', 'dA')}${cas('tribord', 'dA')}<span>VMG</span>${cas('babord', 'dV')}${cas('tribord', 'dV')}</div>
+    <div class="sub">Écarts de l'angle au vent, autour de la moyenne de chaque bord</div><div class="histoReg">${histo('babord')}${histo('tribord')}</div>
+    <table class="tabReg"><tr><th>Bord</th><th>durée</th><th>angle</th><th>écart</th><th>VMG ${u}</th><th>écart</th></tr>${L.map((r, i) => `<tr data-b="${i}" tabindex="0" role="button"><td><i style="background:${C[r.am]}"></i>${heure(r.B.t0).slice(0, 5)}</td><td>${Math.floor(r.d / 60000)}:${String(Math.floor(r.d / 1000) % 60).padStart(2, '0')}</td><td>${Math.round(r.mA > 180 ? 360 - r.mA : r.mA)}°</td><td><b>± ${N(r.sA)}°</b></td><td>${V(r.mV)}</td><td><b>± ${V(r.sV)}</b></td></tr>`).join('')}</table>
+    <div class="sub" style="margin-top:6px">Écart type : plus il est petit, plus la conduite est régulière. Bords d'au moins 1 min, virages exclus. Touche un bord pour le voir sur la carte.</div>`;
+  z.querySelectorAll('[data-r]').forEach(x => x.onclick = () => { regPres = x.dataset.r === '1'; remplirRegul(a, b); });
+  z.querySelectorAll('[data-b]').forEach(x => { x.onclick = () => voirBord(L[+x.dataset.b].B); x.onkeydown = e => { if (e.key === 'Enter') x.onclick(); }; });
+}
+function voirBord(b) {
+  $('fResume').hidden = true; const [t0, t1] = bornes(); vue.t0 = Math.max(t0, b.t0 - 15000); vue.t1 = Math.min(t1, b.t1 + 15000); clearTimeout(recadrage);
+  map.fitBounds(L.latLngBounds(b.q.map(p => [p.lat, p.lon])), { paddingTopLeft: [30, 135], paddingBottomRight: [70, 75], maxZoom: 18 }); choisirBord(b); seek(b.t0); dessinerFrise();
+}
 function remplirVent() {
   const [a, b] = fenetre(), r = Vent.resume(ventCourant, a, b), A = analyseFenetre() || {};
   $('vSrc').textContent = { saisi: 'Saisi', trace: 'Direction : trace' }[ventCourant.source] || 'AROME HD · prévision'; $('vSrc').className = 'srcV' + (ventCourant.source === 'arome' ? '' : ' saisi');
@@ -1997,6 +2048,7 @@ function remplirVent() {
     .map(([x, l]) => `<div><b>${x}</b><small>${l}</small></div>`).join('');
   const milieu = pts[pts.length >> 1], capC = c => c ? `<div><b>${V(c.vmg)}</b><small>cap ${enCap(Magnetique.mag(c.cap, milieu))} ${Vent.cardinal(c.cap)}<br>${Math.round(c.twa)}° du vent · ${heure(c.t).slice(0, 5)}</small></div>` : '<div><b>–</b></div>', K = A.caps || { pres: {}, portant: {} };
   $('vCaps').innerHTML = '<span></span><small>bâbord amures</small><small>tribord amures</small><span>Près</span>' + capC(K.pres.babord) + capC(K.pres.tribord) + '<span>Portant</span>' + capC(K.portant.babord) + capC(K.portant.tribord);
+  remplirRegul(a, b);
   $('vVmgNote').textContent = '· caps magnétiques' + (ventCourant.source !== 'arome' ? '' : ', vent prévu');
   const al = A.allures || [0, 0, 0], C = ['#ff7ab6', '#9be15d', '#5ac8fa'];
   $('vBarre').innerHTML = al.map((x, i) => `<i style="width:${x * 100}%;background:${C[i]}"></i>`).join('');
@@ -2179,6 +2231,7 @@ majLegendeC();
     const v = q.get('vue');
     if (v === 'sauts' && !$('bSauts').hidden) ouvrirSauts();
     else if (v === 'vitesses') ouvrirResume();
+    else if (v === 'vagues') ouvrirResume('pVag');
     // ouvert depuis un jibe ou un tack (manoeuvres.html) : portion d'une minute autour de l'instant
     const ti = +q.get('t');
     if (ti && pts.length && ti >= pts[0].t && ti <= pts[pts.length - 1].t) {

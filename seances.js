@@ -616,15 +616,27 @@ const Seances = (() => {
   }
 
   // blocs du résumé d'une séance (seance.html) : ordre et affichage choisis dans resume_perso.html, les mêmes pour tous les sports
-  const BLOCS_RESUME = [['ach', 'Achievements', 'records, exploits, paliers'], ['cles', 'Chiffres clés', 'durée, distance, vitesse max…'], ['mer', 'En mer et à terre', 'là où le relief du fond est connu'], ['marche', 'Walk of shame', 'retour à pied vers la mise à l’eau'], ['com', 'Commentaire', ''], ['man', 'Jibes et tacks', 'sports à vent'], ['vit', 'Vitesses', 'courbe, 2 s, 100 m, 500 m'],
+  const BLOCS_RESUME = [['ach', 'Achievements', 'records, exploits, paliers'], ['cles', 'Chiffres clés', 'durée, distance, vitesse max…'], ['mer', 'En mer et à terre', 'là où le relief du fond est connu'], ['marche', 'Walk of shame', 'retour à pied vers la mise à l’eau'], ['com', 'Commentaire', ''], ['vagues', 'Vagues surfées', 'surf, surfoil, SUP foil, beachstart'], ['man', 'Jibes et tacks', 'sports à vent'], ['vit', 'Vitesses', 'courbe, 2 s, 100 m, 500 m'],
     ['fc', 'Fréquence cardiaque', 'si la montre la donne'], ['sauts', 'Sauts', 'nombre, hauteur, plus long vol'], ['radar', 'Radar', 'cailloux évités, contacts possibles'], ['matos', 'Matos', ''], ['meteo', 'Météo', 'vent, température de l’air, houle et mer du vent']];
   function blocsResume() {
     const g = pref('blocs', null), l = (Array.isArray(g) ? g : []).filter(x => BLOCS_RESUME.some(b => b[0] === x.id));
     if (!l.some(x => x.id === 'ach')) l.unshift({ id: 'ach', on: true });   // en tête, aussi pour un ordre déjà personnalisé
+    if (l.length > 1 && !l.some(x => x.id === 'vagues')) l.splice(Math.max(1, l.findIndex(x => x.id === 'cles') + 1), 0, { id: 'vagues', on: true });   // après les chiffres clés
     for (const b of BLOCS_RESUME) if (!l.some(x => x.id === b[0])) l.push({ id: b[0], on: true });
     return l.map(x => { const b = BLOCS_RESUME.find(b => b[0] === x.id); return { id: x.id, on: !!x.on, nom: b[1], info: b[2] }; });
   }
   const setBlocsResume = l => setPref('blocs', l);
+  // records du récap, dans l'ordre d'affichage : [id, nom, précision, groupe, affiché au départ]
+  const RECORDS = [['v2s', 'Vitesse max', 'sur 2 s', 'vit', 1], ['nav', 'Moyenne en navigation', 'au-dessus du seuil de déplacement, sports tractés exclus', 'vit', 1], ['eau', 'Moyenne dans l’eau', 'pauses comprises, sports tractés exclus', 'vit', 1],
+    ['v100', 'Max sur 100 m', '', 'vit', 1], ['v500', 'Max sur 500 m', '', 'vit', 1], ['nbj', 'Plus de jibes', 'dans une séance', 'jib', 1], ['tauxj', 'Meilleur taux de réussite', 'jibes réussis, à partir de 10 jibes', 'jib', 1],
+    ['hMax', 'Plus haut saut', '', 'saut', 1], ['vagues', 'Vagues surfées', 'les records de vagues et le total', 'vagues', 1], ['marche', 'Walk of shame', 'la plus longue et le total', 'marche', 1], ['dist', 'Plus longue distance', '', 'long', 0], ['duree', 'Plus longue séance', '', 'long', 0]];
+  function records() {
+    const g = pref('records', null), l = (Array.isArray(g) ? g : []).filter(x => RECORDS.some(b => b[0] === x.id));
+    for (const b of RECORDS) if (!l.some(x => x.id === b[0])) l.push({ id: b[0], on: !!b[4] });
+    return l.map(x => { const b = RECORDS.find(b => b[0] === x.id); return { id: x.id, on: !!x.on, nom: b[1], info: b[2], groupe: b[3] }; });
+  }
+  const setRecords = l => setPref('records', l);
+  const tracte = id => /wake|tract|ski/i.test((sport(id) || {}).nom || '');
 
   // cache des chiffres du récap de l'année (bilan.js) : clés « bilan:<source> » et « meteo:<séance> » du magasin des résumés
   const cacheLire = k => idbGet('resumes', k).catch(() => null);
@@ -641,7 +653,7 @@ const Seances = (() => {
   const titre = s => (sport(s.sport) || {}).nom || 'Séance';
   const couleur = s => (sport(s.sport) || {}).c || '#8a9aa0';
 
-  return { APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, partDepl, vMoy, vit, dist, duree, fr, sports, setSports, sport, aVent, aReco, proposerReco, seuilMan, setSeuilManNd, bornerSeuilMan, proposerVent, SPORTS_DEFAUT, PALETTE,
+  return { records, setRecords, tracte, tMerDe, APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, partDepl, vMoy, vit, dist, duree, fr, sports, setSports, sport, aVent, aReco, proposerReco, seuilMan, setSeuilManNd, bornerSeuilMan, proposerVent, SPORTS_DEFAUT, PALETTE,
     nid, quiver, setQuiver, categories, pourSport, coutMatos, fusionnerMatos, matosDe, matosTexte,
     terreDe, sigTerre, terreAFaire, setTerre, marchesDe, marcheEcartee, ecarterMarche, majMarches, corriger, corrDe, setCorr, vSaisie, liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, importer, dezipper, collegues, ajouterCollegue, modifierCollegue, supprimerCollegue, blocsResume, setBlocsResume, compte, bilanDe, retenirSport, sportDuTitre, sources, titrer, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cachePrefixe, poidsMagasin, viderCalculs, cacheLire, cacheEcrire };
 })();

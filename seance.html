@@ -203,11 +203,12 @@ function rendre() {
     const T = S.marchesDe(s.sources, s.sport), plus = T.length > 1;
     const lignes = plus ? T.map((m, i) => { const non = S.marcheEcartee(m, s.sansMarche);
       return `<div class="ws${non ? ' non' : ''}"><div><b>${hm(m.a)} – ${hm(m.b)}</b> · ${m.d} m · ${mS(m.b - m.a)} min<small>${non ? 'Retirée' : `Sortie de l'eau ${dou(m)}`}</small></div><button data-m="${non ? 0 : 1}" data-i="${i}">${non ? 'Rétablir' : 'Retirer'}</button></div>`; }).join('') : '';
-    if (W.length) X.marche = `<div class="bloc"><div class="titreB">🥾 Walk of shame${W.length > 1 ? ' × ' + W.length : ''}${plus ? '' : ' <button data-m="1">Retirer</button>'}</div><div class="grille">${cellule(dW + '<u>m</u>', 'à pied')}${cellule(mS(tW) + '<u>min</u>', 'de marche')}${cellule(fr1(dW / (tW / 3.6e6) / 1000) + '<u>km/h</u>', 'allure de marche')}</div>` +
-      (plus ? `<div style="margin-top:8px">${lignes}</div>` : `<div class="sub">Sortie de l'eau à ${hm(W[0].a)}, ${dou(W[0])}.</div>`) + sugg(W) + '</div>';
+    if (W.length) X.marche = `<div class="bloc"><div class="titreB">🥾 Walk of shame${W.length > 1 ? ' × ' + W.length : ''}${plus ? '' : ' <button data-m="1">Retirer</button>'}</div><div class="grille">${cellule(dW + '<u>m</u>', 'à pied')}${cellule(mS(tW) + '<u>min</u>', 'de marche')}${cellule(fr1(dW / (tW / 3.6e6) / 1000) + '<u>km/h</u>', 'allure de marche')}${plus ? '' : cellule(W[0].e + '<u>m</u>', W[0].sug ? 'entre le départ et la sortie de l’eau' : 'entre la mise à l’eau et la sortie')}</div>` +
+      (plus ? `<div style="margin-top:8px">${lignes}</div>` : `<div class="sub">Sortie de l'eau à ${hm(W[0].a)}.</div>`) + sugg(W) + '</div>';
     else if (plus) X.marche = `<div class="bloc"><div class="titreB">Walks of shame retirées</div>${lignes}</div>`;
     else if (T.length) X.marche = '<div class="bloc"><div class="titreB" style="margin:0">Walk of shame retirée <button data-m="0">Rétablir</button></div></div>';
   }
+  if (vagR && vagR.R.G.length) X.vagues = blocVagues(vagR);
   X.com = `<div class="bloc"><div class="titreB">Commentaire <button data-z="commentaire" title="Modifier">✎</button></div>` +
     (s.commentaire ? `<div class="com" data-z="commentaire">${esc(s.commentaire)}</div>` : '<div class="vide" data-z="commentaire">Ajouter un commentaire…</div>') + '</div>';
   if (!manu) {
@@ -252,10 +253,19 @@ async function lireMeteo() { try { meteo = await S.cacheLire('meteo:' + s.id); h
 async function majMan() { try { const m = pts ? await Manoeuvres.deSeance(s, pts) : null; if (m || man) { man = m; rendre(); } } catch (e) { console.warn('manœuvres', e); } }
 const apresModif = () => { S.majMarches(s); rendre(); majMan().then(comparerAch); comparerVagues(); };
 // vagues surfées : cette séance d'abord, puis les autres (records, cumul), en cache ou calculées une fois
+// bloc du résumé : chiffres, puis une barre par take-off (foil) ou par vague (surf), dans l'ordre de la séance
+let vagR = null;
+function blocVagues({ R, st }) {
+  const du = Surf.duree, ms = x => x.t1 - x.t0, f = R.foil, mx = Math.max(...R.G.map(g => f ? ms(g) : g.V[0].d));
+  const C = f ? [[st.nT, st.nT > 1 ? 'take-offs' : 'take-off'], [st.n, st.n > 1 ? 'vagues' : 'vague'], [st.reco, st.reco > 1 ? 'reconnexions' : 'reconnexion'], [du(ms(st.vol)), 'plus long vol'], [st.longue.d + '<u>m</u>', 'plus longue vague'], [st.chaine, st.chaine > 1 ? 'vagues enchaînées' : 'vague enchaînée']]
+    : [[st.n, st.n > 1 ? 'vagues' : 'vague'], [st.longue.d + '<u>m</u>', 'la plus longue'], [du(ms(st.duree)), 'durée max']];
+  return `<div class="bloc"><div class="titreB">Vagues surfées <a href="${detail('vagues')}">Détail ›</a></div><div class="grille">${C.map(c => cellule(...c)).join('')}</div>` +
+    (R.G.length > 1 ? `<div class="barresH">${R.G.map(g => `<i style="background:#22c55e;height:${Math.max(4, 100 * (f ? ms(g) : g.V[0].d) / mx)}%"></i>`).join('')}</div><div class="sub">${f ? 'Une barre par take-off, selon sa durée.' : 'Une barre par vague, selon sa longueur.'}</div>` : '') + '</div>';
+}
 const VG = new Map(); let tourVG = 0;
 async function comparerVagues() {
-  const k = ++tourVG; VG.clear(); VG.tout = false; if (s.manuel || !Surf.surfe(s.sport) || !S.blocsResume().some(b => b.id === 'ach' && b.on)) return;
-  try { const r = await Surf.complet(s, pts); if (k !== tourVG) return; if (r) { VG.set(s.id, r.st); rendre(); } const ok = await Surf.plusieurs(toutes, VG, null, () => k !== tourVG); if (k !== tourVG) return; VG.tout = ok; rendre(); } catch (e) { console.warn('vagues', e); }
+  const k = ++tourVG; VG.clear(); VG.tout = false; const on = id => S.blocsResume().some(b => b.id === id && b.on), avant = vagR; vagR = null; if (s.manuel || !Surf.surfe(s.sport) || !on('ach') && !on('vagues')) { if (avant) rendre(); return; }
+  try { const r = await Surf.complet(s, pts); if (k !== tourVG) return; if (r) { vagR = r; VG.set(s.id, r.st); rendre(); } if (!on('ach')) return; const ok = await Surf.plusieurs(toutes, VG, null, () => k !== tourVG); if (k !== tourVG) return; VG.tout = ok; rendre(); } catch (e) { console.warn('vagues', e); }
 }
 // records de jibes, de tacks et d'angle : manœuvres des autres séances du sport, en cache ou calculées une fois (vent déjà connu)
 async function comparerAch() {

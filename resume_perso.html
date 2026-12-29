@@ -28,8 +28,8 @@
 <body data-onglet="seances">
 <div id="tete"><a class="ico" href="seances.html" id="retour" title="Retour">‹</a><div class="t"><b>Personnaliser le résumé</b><small>S’applique à toutes les séances</small></div></div>
 <div id="page">
-  <div class="bloc"><div class="m"><span class="poig"></span><div class="n">Carte<small>toujours en tête</small></div></div><div id="liste"></div></div>
-  <p class="mu">Glisse ☰ pour changer l’ordre. Un bloc sans donnée ne s’affiche pas, même activé.</p>
+  <div class="bloc"><div class="m" id="fixe"><span class="poig"></span><div class="n">Carte<small>toujours en tête</small></div></div><div id="liste"></div></div>
+  <p class="mu" id="aide">Glisse ☰ pour changer l’ordre. Un bloc sans donnée ne s’affiche pas, même activé.</p>
   <button class="bt" id="raz">Revenir à l’ordre d’origine</button>
 </div>
 <script src="seances.js"></script>
@@ -37,9 +37,15 @@
 'use strict';
 const S = Seances, z = document.getElementById('liste');
 document.getElementById('retour').onclick = e => { if (history.length > 1) { e.preventDefault(); history.back(); } };
-const garder = () => S.setBlocsResume([...z.children].map(e => ({ id: e.dataset.id, on: e.querySelector('input').checked })));
+// ?l=records : même page pour les records du récap
+const REC = new URLSearchParams(location.search).get('l') === 'records', lire = REC ? S.records : S.blocsResume, ecrire = REC ? S.setRecords : S.setBlocsResume;
+if (REC) {
+  document.title = 'Mes records'; document.querySelector('#tete b').textContent = 'Mes records'; document.querySelector('#tete small').textContent = 'Records affichés dans le récap';
+  document.getElementById('fixe').remove(); document.getElementById('aide').textContent = 'Glisse ☰ pour changer l’ordre : les records d’un même thème restent ensemble, le thème se place là où est son premier record. Un record sans donnée ne s’affiche pas.';
+}
+const garder = () => ecrire([...z.children].map(e => ({ id: e.dataset.id, on: e.querySelector('input').checked })));
 function rendre() {
-  z.innerHTML = S.blocsResume().map(b => `<div class="m ${b.on ? '' : 'off'}" data-id="${b.id}"><button class="poig" aria-label="Déplacer ${b.nom} (flèches haut et bas)">☰</button><div class="n">${b.nom}<small>${b.info}${b.id === 'ach' ? ' · <a href="achievements.html">choisir ›</a>' : ''}</small></div><span class="sw"><input type="checkbox" aria-label="Afficher ${b.nom}" ${b.on ? 'checked' : ''}><i></i></span></div>`).join('');
+  z.innerHTML = lire().map(b => `<div class="m ${b.on ? '' : 'off'}" data-id="${b.id}"><button class="poig" aria-label="Déplacer ${b.nom} (flèches haut et bas)">☰</button><div class="n">${b.nom}<small>${b.info}${b.id === 'ach' ? ' · <a href="achievements.html">choisir ›</a>' : ''}</small></div><span class="sw"><input type="checkbox" aria-label="Afficher ${b.nom}" ${b.on ? 'checked' : ''}><i></i></span></div>`).join('');
   for (const e of z.children) {
     const p = e.querySelector('.poig');
     e.querySelector('input').onchange = c => { e.classList.toggle('off', !c.target.checked); garder(); };
@@ -59,7 +65,7 @@ function rendre() {
     };
   }
 }
-document.getElementById('raz').onclick = () => { S.setBlocsResume(null); rendre(); };
+document.getElementById('raz').onclick = () => { ecrire(null); rendre(); };
 rendre();
 </script>
 </body>

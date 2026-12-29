@@ -65,10 +65,7 @@
   .petit .lbl.tel, .petit .lbl.montre, .grand .lbl.pin { display: none; }
   .legendeCarte { background: rgba(7, 19, 24, .85); color: var(--tx); border: 1px solid var(--ln); border-radius: 10px; padding: 6px 9px; font-size: 12px; line-height: 1.7; }
   .legendeCarte i { display: inline-block; width: 16px; height: 0; border-top: 3px dashed; margin-right: 6px; vertical-align: middle; }
-  /* deux vues : Télécharger (zones, applis montre, jeux partagés) et Repérage (roches à une hauteur d'eau choisie) */
-  .vues { display: flex; margin: 0 16px 10px; background: var(--p1); border: 1px solid var(--ln); border-radius: 12px; padding: 3px; }
-  .vues button { flex: 1; justify-content: center; font: inherit; font-size: 14px; color: var(--mu); background: none; border: 0; border-radius: 9px; padding: 8px 0; cursor: pointer; }
-  .vues button.on { background: var(--ac); color: var(--ac-on); font-weight: 650; }
+  /* deux pages : carte.html (zones, applis montre, jeux partagés) et carte.html#reperage (marée du jour, roches à la hauteur d'eau choisie) */
   body.rep .couches, body.rep main, body.rep #astuce, body.rep .legendeCarte { display: none; }
   body:not(.rep) #reperage, body:not(.rep) .pillH, body:not(.rep) .msgRep { display: none; }
   #reperage { padding: 10px 16px 96px; max-width: 760px; margin: 0 auto; }
@@ -83,6 +80,12 @@
   .rl input[type=date] { width: auto; flex: 1; }
   .rl input[type=checkbox] { width: auto; }
   .rl b { font-variant-numeric: tabular-nums; min-width: 58px; text-align: right; }
+  .bloc h4 .jourM { margin-left: auto; display: flex; align-items: center; gap: 2px; } .bloc h4 .jourM button { margin: 0; font-size: 20px; line-height: 1; width: 38px; height: 34px; padding: 0; justify-content: center; border: 0; background: none; color: var(--ac); }
+  .bloc h4 .jourM input { width: auto; font-size: 13px; padding: 5px 6px; }
+  #mCourbe { touch-action: pan-y; cursor: ew-resize; user-select: none; } #mCourbe svg { display: block; width: 100%; overflow: visible; }
+  .extM { display: flex; gap: 6px; margin: 8px 0; text-align: center; } .extM button { flex: 1; min-width: 0; display: block; background: var(--bg); border: 1px solid var(--ln); border-radius: 10px; padding: 6px 2px; color: var(--tx); font-size: 12px; line-height: 1.45; } .extM small { color: var(--mu); display: block; } .extM b { font-size: 15px; min-width: 0; text-align: center; font-variant-numeric: tabular-nums; } .extM em { font-style: normal; color: #ffd15c; display: block; min-height: 1.45em; }
+  .hEau { font-size: 20px; color: #5ac8fa; }
+  details.repReg > summary { cursor: pointer; padding: 10px 4px; color: var(--ac); font-size: 14px; }
   #reperage input[type=range] { accent-color: var(--ac); }
   .pillH { position: absolute; right: 10px; top: 10px; z-index: 500; background: rgba(7, 19, 24, .92); border: 1px solid var(--ln2); border-radius: 12px;
     padding: 5px 10px; font-size: 12px; line-height: 1.3; pointer-events: none; }
@@ -97,8 +100,7 @@
 </style>
 </head>
 <body data-onglet="plus">
-<header><a class="retour" href="index.html" id="retour">‹</a><h1>Carte et téléchargements</h1></header>
-<div class="vues" id="vues"><button data-v="tel" class="on">Télécharger</button><button data-v="rep">Repérage</button></div>
+<header><a class="retour" href="index.html" id="retour">‹</a><h1 id="titreP">Carte et téléchargements</h1></header>
 <div class="carteBloc"><div id="map"></div><div class="astuce" id="astuce">Touche une zone pour la télécharger</div>
   <div class="pillH" id="pillH"><small id="pillHt">hauteur d'eau</small><b id="pillHv">–</b> <small id="pillHs" style="display:inline"></small></div>
   <div class="msgRep" id="msgRep"></div></div>
@@ -154,20 +156,18 @@
 <!-- Repérage : préparer une session sur un spot (roches à la hauteur d'eau choisie) -->
 <section id="reperage">
   <div class="bloc">
-    <h4>Hauteur d'eau</h4>
-    <div class="seg" id="modeEau"><button data-m="now">Maintenant</button><button data-m="date">Date et heure</button><button data-m="force">Forcée</button></div>
-    <div id="eauDate">
-      <div class="rl"><input type="date" id="rDate"><b id="rHeureTxt">12:00</b></div>
-      <input type="range" id="rHeure" min="0" max="1430" step="10" value="720" aria-label="Heure">
-      <div class="rl"><small id="rMaree" style="flex:1"></small></div>
-    </div>
+    <h4><span id="mTitre">Marée</span><span class="jourM"><button type="button" id="mAvant" aria-label="Jour précédent">‹</button><input type="date" id="rDate" aria-label="Jour"><button type="button" id="mApres" aria-label="Jour suivant">›</button></span></h4>
+    <div id="mCourbe" role="slider" tabindex="0" aria-label="Heure" aria-valuemin="0" aria-valuemax="1430"></div>
+    <div class="extM" id="mExt"></div>
+    <div class="rl"><span><span id="mQuand"></span><br><small id="mSens"></small></span><b class="hEau" id="mH">–</b></div>
+    <div class="seg" id="modeEau"><button data-m="now">Maintenant</button><button data-m="date">Heure choisie</button><button data-m="force">Hauteur forcée</button></div>
     <div id="eauForce">
       <div class="rl"><span>Au-dessus du zéro des cartes</span><b id="rForceTxt">5,0 m</b></div>
       <input type="range" id="rForce" min="0" max="14" step="0.1" value="5" aria-label="Hauteur d'eau forcée">
       <div class="rl"><small>Basse mer de vives-eaux ≈ 1 m · pleine mer de vives-eaux ≈ 12 m (Saint-Malo)</small></div>
     </div>
-    <div class="rl" id="eauNow"><small id="rNow"></small></div>
   </div>
+  <details class="repReg"><summary>Couleurs des roches, fond de carte et calques</summary>
   <div class="bloc">
     <h4>Couleurs des roches<button type="button" id="rProfil">Valeurs du profil</button></h4>
     <div class="rl"><span>Rouge sous</span><b id="rRougeTxt">2,0 m</b></div>
@@ -188,7 +188,8 @@
     <div class="rl"><span>Mes roches et jeux partagés</span><input type="checkbox" id="rMes" checked></div>
     <div class="rl"><span>Limites des zones (téléphone, montre)</span><input type="checkbox" id="rLimites"></div>
   </div>
-  <p class="sub">Relief Litto3D® Shom – IGN : celui des zones téléchargées, sinon lu en ligne. Marée prédite, sans l'effet de la météo.
+  </details>
+  <p class="sub">Relief Litto3D® Shom – IGN : celui des zones téléchargées, sinon lu en ligne. Marée prédite, sans l'effet de la météo. Coefficients calculés d'après la marée de Brest, à 3 points près environ.
     Outil de préparation : il ne remplace ni les cartes marines ni la vigilance sur l'eau.</p>
 </section>
 
@@ -810,21 +811,46 @@ function calculerRep() {
     $('pillHt').textContent = 'hauteur d\'eau · ' + (RP.mode === 'now' ? 'maintenant' : d.toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' ' + hmRep(d.getHours() * 60 + d.getMinutes()));
   }
   $('pillHv').textContent = fr1(W) + ' m'; $('pillHs').textContent = sens ? 'marée ' + sens : '';
-  if (RP.mode === 'date') $('rMaree').textContent = extremesJour(c);
-  if (RP.mode === 'now') $('rNow').textContent = `${zone.nom} : ${fr1(W)} m au-dessus du zéro des cartes, marée ${sens}. Mise à jour chaque minute.`;
+  $('mH').textContent = fr1(W) + ' m'; $('mSens').textContent = sens ? 'marée ' + sens + (RP.mode === 'date' ? ' · glisse le doigt sur la courbe' : ', mise à jour chaque minute') : 'au-dessus du zéro des cartes';
+  $('mQuand').textContent = RP.mode === 'force' ? 'Hauteur forcée' : `Hauteur d'eau ${RP.mode === 'now' ? 'maintenant' : 'à ' + hhmm(t)}`;
+  dessinerMaree(c, t, W);
   if (Wrep == null || Math.abs(W - Wrep) > 0.05) { Wrep = W; dangerRep.redraw(); }
 }
-// pleines et basses mers du jour choisi au centre de la carte (pas de 10 min)
-function extremesJour(c) {
-  const [a, m, j] = RP.date.split('-').map(Number), t0 = new Date(a, m - 1, j).getTime(), h = [];
-  for (let k = -1; k <= 145; k++) h.push(niveauEau(c.lng, t0 + k * 600000, undefined, c.lat));
-  const out = [];
-  for (let k = 1; k < h.length - 1; k++) {
-    const pm = h[k] >= h[k - 1] && h[k] > h[k + 1], bm = h[k] <= h[k - 1] && h[k] < h[k + 1];
-    if ((pm || bm) && k - 1 >= 0 && k - 1 < 144) out.push(`${pm ? 'PM' : 'BM'} ${hmRep((k - 1) * 10)} ${fr1(h[k])} m`);
+// marée du jour au centre de la carte : courbe (pas de 10 min), pleines et basses mers, coefficients
+let jourMar = null;
+const minuitRep = d => { const [a, m, j] = d.split('-').map(Number); return new Date(a, m - 1, j).getTime(); };
+function mareeJour(c) {
+  const d = RP.mode === 'now' ? jourLocal(new Date()) : RP.date, k = [zone.id, d, c.lat.toFixed(2), c.lng.toFixed(2)].join(); if (jourMar && jourMar.k === k) return jourMar;
+  const t0 = minuitRep(d), h = []; for (let n = -1; n <= 145; n++) h.push(niveauEau(c.lng, t0 + n * 600000, undefined, c.lat));
+  const E = []; for (let n = 1; n < h.length - 1; n++) {
+    const pm = h[n] >= h[n - 1] && h[n] > h[n + 1], bm = h[n] <= h[n - 1] && h[n] < h[n + 1], t = t0 + (n - 1) * 600000;
+    if ((pm || bm) && n - 1 < 144) E.push({ pm, t, h: h[n], coef: pm ? coefficient(t) : null });
   }
-  return out.join(' · ');
+  return jourMar = { k, d, t0, h: h.slice(1, 146), E };
 }
+// coefficient de la pleine mer la plus proche de t à Brest : marnage de la marée semi-diurne (moyenne sur trois pleines mers, qui gomme l'inégalité
+// entre deux marées successives) rapporté à 6,10 m. Comparé aux coefficients publiés (29/12/2026) : 0 à 3 points d'écart
+function coefficient(t) {
+  let T = null; for (const z of ZONES) { const i = z.jauges.findIndex(j => j.fichier === 'brest'); if (i >= 0) { T = z.tables[i]; break; } } if (!T) return null;
+  const c = Math.round((t - T.t0) / T.step), R = 180, X = []; if (c - R < 1 || c + R > T.h.length - 2) return null;
+  for (let i = c - R; i <= c + R; i++) { const a = T.h[i - 1], b = T.h[i], d = T.h[i + 1]; if (b >= a && b > d) X.push([i, 1, b]); else if (b <= a && b < d) X.push([i, 0, b]); }
+  const M = []; for (let n = 1; n < X.length - 1; n++) if (X[n][1]) M.push([X[n][0], X[n][2] - (X[n - 1][2] + X[n + 1][2]) / 2]);
+  let n = -1; for (let k = 1; k < M.length - 1; k++) if (n < 0 || Math.abs(M[k][0] - c) < Math.abs(M[n][0] - c)) n = k; if (n < 0) return null;
+  return Math.max(20, Math.min(120, Math.round((M[n - 1][1] + 2 * M[n][1] + M[n + 1][1]) / 4 / 6.1)));
+}
+function dessinerMaree(c, t, W) {
+  const J = mareeJour(c), v = J.h.filter(isFinite); $('mTitre').textContent = 'Marée'; $('rDate').value = J.d;
+  if (!v.length) { $('mCourbe').innerHTML = '<div class="sub">Pas de marée prédite pour ce jour.</div>'; $('mExt').innerHTML = ''; return; }
+  const force = RP.mode === 'force', lo = Math.min(0, ...v, force ? W : 0), hi = Math.max(...v, force ? W : 0) * 1.06, X = k => (k / 144 * 320).toFixed(1), Y = h => (100 - (h - lo) / (hi - lo) * 92).toFixed(1), P = J.h.map((h, k) => X(k) + ' ' + Y(h)), x = X((t - J.t0) / 600000);
+  $('mCourbe').innerHTML = `<svg viewBox="0 0 320 116"><path d="M0 100L${P.join('L')}L320 100Z" fill="#5ac8fa22"/><path d="M${P.join('L')}" fill="none" stroke="#5ac8fa" stroke-width="2.2"/>` +
+    (force ? `<line x1="0" x2="320" y1="${Y(W)}" y2="${Y(W)}" stroke="#ffb340" stroke-dasharray="4 3"/>` : `<line x1="${x}" x2="${x}" y1="2" y2="100" stroke="#fff" stroke-dasharray="2 3"/><circle cx="${x}" cy="${Y(W)}" r="5.5" fill="#fff" stroke="#071318" stroke-width="1.5"/>`) +
+    `<g fill="#8fb3bb" font-size="10">${[0, 6, 12, 18, 24].map(q => `<text x="${q / 24 * 320}" y="114" text-anchor="${q ? q === 24 ? 'end' : 'middle' : 'start'}">${q} h</text>`).join('')}</g></svg>`;
+  $('mCourbe').setAttribute('aria-valuenow', RP.minutes); $('mCourbe').setAttribute('aria-valuetext', `${hhmm(t)}, ${fr1(W)} mètres`);
+  $('mExt').innerHTML = J.E.map((e, i) => `<button type="button" data-e="${i}"><small>${e.pm ? 'PM' : 'BM'}</small><b>${hhmm(e.t)}</b><small>${fr1(e.h)} m</small><em>${e.coef ? 'coef. ' + e.coef : ''}</em></button>`).join('');
+  $('mExt').querySelectorAll('button').forEach(b => b.onclick = () => heureRep(J.d, Math.round((J.E[+b.dataset.e].t - J.t0) / 60000)));
+}
+// heure choisie sur la courbe (ou sur une pleine ou basse mer)
+function heureRep(d, m) { RP.mode = 'date'; RP.date = d; RP.minutes = Math.max(0, Math.min(1430, Math.round(m / 10) * 10)); garderR(); majRepUI(); calculerRep(); }
 function majMsgRep() {
   let m = '';
   if (!donneesRep) m = 'Chargement des zones…';
@@ -845,21 +871,16 @@ function appliquerCalques() {
   }
   majRelief();
 }
-async function choisirVue(v) {
-  vueRep = v === 'rep';
-  document.body.classList.toggle('rep', vueRep);
-  [...$('vues').children].forEach(b => b.classList.toggle('on', b.dataset.v === v));
-  try { localStorage.setItem('carte.vue2', v); } catch {}
-  fermerFeuille(); map.closePopup();
+async function ouvrirReperage() {
+  vueRep = true; document.body.classList.add('rep'); $('titreP').textContent = document.title = 'Repérage';
   appliquerCalques(); map.invalidateSize();
-  if (!vueRep) return;
   majMsgRep();
   if (!donneesRep) donneesRep = chargerDonnees().catch(e => { console.error(e); });
   await donneesRep;
   if (!ZONES.length) { majMsgRep(); return; }
   zoneRep(); calculerRep(); majMsgRep();
 }
-[...$('vues').children].forEach(b => b.onclick = () => choisirVue(b.dataset.v));
+window.addEventListener('hashchange', () => { if ((location.hash === '#reperage') !== vueRep) location.reload(); });
 window.addEventListener('zone', () => { if (vueRep) { Wrep = null; calculerRep(); dangerRep.redraw(); } });
 map.on('moveend', () => { if (vueRep && ZONES.length) { if (!zoneRep()) calculerRep(); majMsgRep(); } });
 setInterval(() => { if (vueRep && RP.mode === 'now' && zone) calculerRep(); }, 60000);
@@ -881,8 +902,7 @@ function sonderIci(ll) {
 // réglages
 function majRepUI() {
   [...$('modeEau').children].forEach(b => b.classList.toggle('on', b.dataset.m === RP.mode));
-  $('eauDate').hidden = RP.mode !== 'date'; $('eauForce').hidden = RP.mode !== 'force'; $('eauNow').hidden = RP.mode !== 'now';
-  $('rDate').value = RP.date; $('rHeure').value = RP.minutes; $('rHeureTxt').textContent = hmRep(RP.minutes);
+  $('eauForce').hidden = RP.mode !== 'force';
   $('rForce').value = RP.force; $('rForceTxt').textContent = fr1(RP.force) + ' m';
   $('rRouge').value = SEUILS.rouge; $('rOrange').value = SEUILS.orange; $('rLisse').checked = SEUILS.lisse;
   $('rRougeTxt').textContent = $('lgR').textContent = fr1(SEUILS.rouge); $('rRougeTxt').textContent += ' m';
@@ -893,8 +913,16 @@ function majRepUI() {
   $('rRoches').checked = RP.roches; $('rMes').checked = RP.mes; $('rLimites').checked = RP.limites;
 }
 [...$('modeEau').children].forEach(b => b.onclick = () => { RP.mode = b.dataset.m; garderR(); majRepUI(); calculerRep(); });
-$('rDate').onchange = e => { if (e.target.value) { RP.date = e.target.value; garderR(); calculerRep(); } };
-$('rHeure').oninput = e => { RP.minutes = +e.target.value; $('rHeureTxt').textContent = hmRep(RP.minutes); garderR(); calculerRep(); };
+const jourRep = d => { if (RP.mode === 'now') { const n = new Date(); RP.mode = 'date'; RP.minutes = Math.round((n.getHours() * 60 + n.getMinutes()) / 10) * 10; } RP.date = d; garderR(); majRepUI(); calculerRep(); };
+const decaleJour = n => { const [a, m, j] = (RP.mode === 'now' ? jourLocal(new Date()) : RP.date).split('-').map(Number); jourRep(jourLocal(new Date(a, m - 1, j + n))); };
+$('rDate').onchange = e => { if (e.target.value) jourRep(e.target.value); };
+$('mAvant').onclick = () => decaleJour(-1); $('mApres').onclick = () => decaleJour(1);
+{
+  const z = $('mCourbe'); let actif = false;
+  const pose = e => { if (!jourMar) return; const r = z.getBoundingClientRect(); heureRep(jourMar.d, (e.clientX - r.left) / r.width * 1440); };
+  z.onpointerdown = e => { actif = true; z.setPointerCapture(e.pointerId); pose(e); }; z.onpointermove = e => { if (actif) pose(e); }; z.onpointerup = z.onpointercancel = () => { actif = false; };
+  z.onkeydown = e => { const n = { ArrowLeft: -10, ArrowDown: -10, ArrowRight: 10, ArrowUp: 10 }[e.key]; if (!n || !jourMar) return; e.preventDefault(); const d = new Date(instantRep()); heureRep(jourMar.d, (RP.mode === 'date' ? RP.minutes : d.getHours() * 60 + d.getMinutes()) + n); };
+}
 $('rForce').oninput = e => { RP.force = +e.target.value; $('rForceTxt').textContent = fr1(RP.force) + ' m'; garderR(); calculerRep(); };
 const majSeuils = () => { majRepUI(); dangerRep.redraw(); };
 $('rRouge').oninput = e => { SEUILS.rouge = +e.target.value; if (SEUILS.orange < SEUILS.rouge) SEUILS.orange = SEUILS.rouge; majSeuils(); };
@@ -918,9 +946,7 @@ majRepUI();
   if (location.hash === '#moderation') $('modCarte').scrollIntoView({ block: 'center' });
   // retour sur la page (téléchargement poursuivi en arrière-plan, zone supprimée ailleurs…)
   document.addEventListener('visibilitychange', async () => { if (!document.hidden && zones.length) { await ZonesLocales.lire(); majTel(); } });
-  // vue mémorisée (les liens #zones, #partager, #moderation ouvrent Télécharger)
-  let v2 = null; try { v2 = localStorage.getItem('carte.vue2'); } catch {}
-  if (!location.hash && v2 === 'rep') choisirVue('rep');
+  if (location.hash === '#reperage') ouvrirReperage();
 })();
 </script>
 </body>

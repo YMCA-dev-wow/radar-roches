@@ -90,6 +90,7 @@
   .chipsSport button.on { border-color: var(--ac); color: var(--ac); }
   .chipsSport i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
   .recs { background: var(--p1); border: 1px solid var(--ln); border-radius: 14px; padding: 8px 12px 4px; margin-top: 10px; }
+  #rRec .ti { display: flex; align-items: center; gap: 14px; margin: 14px 2px 0; font-weight: 650; } #rRec .ti button, #rRec .ti a { border: 0; background: none; color: var(--ac); padding: 6px 0; font-size: 13px; font-weight: 400; text-decoration: none; } #rRec .ti button { margin-left: auto; }
   .recs .ti { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--mu); }
   .recs .ti button { border: 0; background: none; color: var(--ac); padding: 4px 0 4px 12px; font-size: 13px; }
   .recs .rec { display: flex; width: 100%; align-items: center; gap: 10px; padding: 8px 0; border: 0; border-top: 1px solid var(--ln); border-radius: 0; background: none; text-align: left; }
@@ -206,9 +207,7 @@
     </details><button class="btnTri" data-tri></button></div>
     <div id="rClasse"></div>
     <div class="sel" id="rGroupe"><button data-v="seance">Séance</button><button data-v="semaine">Semaine</button><button data-v="mois">Mois</button><button data-v="annee">Année</button></div>
-    <div id="rRec"></div>
-    <div id="rVag"></div>
-    <div id="rMar"></div>
+    <div id="rRecs"><div id="rRec"></div><div id="rVag"></div><div id="rMar"></div></div>
     <div class="groupe" id="rTitreB">Heures</div>
     <div class="barres" id="rBarres"></div>
     <table class="tab" id="rTab"></table>
@@ -770,7 +769,7 @@ let top5 = false;
 // records en vagues : vagues.js + surf.js, calculés une fois par séance puis gardés
 const VG = new Map(); let tourVG = 0;
 async function rendreVagues(ss) {
-  const k = ++tourVG, box = $('rVag'), l = ss.filter(s => !s.manuel && Surf.surfe(s.sport)); if (!l.length) { box.innerHTML = ''; return; }
+  const k = ++tourVG, box = zVag, l = ss.filter(s => !s.manuel && Surf.surfe(s.sport)); if (!l.length) { box.innerHTML = ''; return; }
   const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const ok = await Surf.plusieurs(l, VG, (n, t) => { if (k === tourVG) box.innerHTML = `<div class="recs"><div class="ti"><span>🌊 Vagues surfées</span></div><div class="sub" style="padding:8px 0">Calcul des vagues : séance ${n + 1} sur ${t}…</div></div>`; }, () => k !== tourVG);
   if (k !== tourVG) return;
@@ -783,22 +782,57 @@ async function rendreVagues(ss) {
   }
   d.insertAdjacentHTML('beforeend', `<div class="rec" style="cursor:default"><span>${n} vague${n > 1 ? 's' : ''} au total<small>${T.length} séance${T.length > 1 ? 's' : ''}, estimation d'après les traces${ok ? '' : ' · certaines séances n’ont pas pu être lues'}</small></span><b>${Surf.duree(t)}</b></div>`); box.append(d);
 }
+const zVag = $('rVag'), zMar = $('rMar');   // gardés à part : retirés de la page quand leur bloc est masqué
+const GROUPES_REC = { vit: 'Vitesses', jib: 'Jibes', saut: 'Sauts', long: 'Distance et durée' };
+let tourJib = 0;
 function rendreRecords(ss) {
-  rendreVagues(ss);
-  const box = $('rRec'); box.innerHTML = '';
-  const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), d = document.createElement('div'); d.className = 'recs';
-  d.innerHTML = `<div class="ti"><span>Records</span><button>${top5 ? 'Réduire' : 'Top 5 ›'}</button></div>`;
-  d.querySelector('button').onclick = () => { top5 = !top5; rendreRecords(ss); };
-  for (const [k, lib] of [['v2s', 'Vitesse max'], ['v100', 'Max sur 100 m'], ['v500', 'Max sur 500 m'], ['hMax', 'Plus haut saut']]) {
-    ss.filter(s => !s.manuel && s[k] > 0).sort((a, b) => b[k] - a[k]).slice(0, top5 ? 5 : 1).forEach((s, i) => {
-      const v = k === 'hMax' ? { n: S.fr(s[k], 1), u: 'm' } : S.vit(s[k]), b = document.createElement('button'); b.className = 'rec' + (i ? ' sv' : '');
-      b.innerHTML = `<span>${i ? '' : lib}<small>${i ? i + 1 + '. ' : ''}${new Date(s.t0).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })} · ${esc([S.titre(s), s.lieu].filter(Boolean).join(' · '))}</small></span><b>${v.n}<u>${v.u}</u></b>`;
-      b.onclick = () => ouvrirSeance(s.id); d.append(b);
-    });
-  }
-  if (d.children.length > 1) box.append(d);
+  const R = S.records().filter(r => r.on), box = $('rRec'), on = id => R.some(r => r.id === id), gr = [...new Set(R.map(r => r.groupe))];
+  const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // l'ordre choisi place chaque thème ; vagues et walk of shame ont leur propre bloc
+  box.innerHTML = `<div class="ti">Records<button id="recTop">${top5 ? 'Réduire' : 'Top 5 ›'}</button><a href="resume_perso.html?l=records">Personnaliser ›</a></div>`; $('recTop').onclick = () => { top5 = !top5; rendreRecords(ss); };
+  const Z = {};
+  for (const g of gr) { const z = g === 'vagues' ? zVag : g === 'marche' ? zMar : document.createElement('div'); Z[g] = z; }
+  $('rRecs').replaceChildren(box, ...gr.map(g => Z[g]));
+  const tM = s => S.tMerDe(s), tractes = new Set(S.sports().filter(x => S.tracte(x.id)).map(x => x.id)), vit = x => { const v = S.vit(x); return [v.n, v.u]; };
+  const bj = new Map(), J = s => { if (!bj.has(s.id)) { const M = manS.get(s.id); bj.set(s.id, M && M.l ? Manoeuvres.bilan(M.l, S.seuilMan(s.sport)).jibe : null); } return bj.get(s.id); };
+  // val : valeur à classer (0 : ne compte pas) ; txt : [nombre, unité] ; plus : précision après le lieu
+  const DEF = {
+    v2s: { val: s => s.v2s, txt: vit }, v100: { val: s => s.v100, txt: vit }, v500: { val: s => s.v500, txt: vit }, hMax: { val: s => s.hMax, txt: x => [S.fr(x, 1), 'm'] },
+    nav: { val: s => tractes.has(s.sport) || !(S.partDepl(s) * tM(s) >= 600000) ? 0 : S.vMoy(s), txt: vit },
+    eau: { val: s => tractes.has(s.sport) || tM(s) < 1200000 ? 0 : s.dist / (tM(s) / 1000), txt: vit },
+    nbj: { val: s => (J(s) || {}).n, txt: x => [x, ''] },
+    tauxj: { val: s => { const b = J(s); return b && b.n >= 10 ? 100 * b.ok / b.n : 0; }, egal: s => J(s).n, txt: x => [Math.floor(x), '%'], plus: s => `${J(s).ok} sur ${J(s).n}` },
+    dist: { val: s => s.dist, txt: x => { const d = S.dist(x); return [d.n, d.u]; } }, duree: { val: s => s.duree, txt: x => [S.duree(x), ''] },
+  };
+  const groupe = (g, attente) => {
+    const z = Z[g], d = document.createElement('div'); d.className = 'recs'; d.innerHTML = `<div class="ti"><span>${GROUPES_REC[g]}</span></div>`; z.innerHTML = '';
+    for (const r of R.filter(r => r.groupe === g)) {
+      const D = DEF[r.id];
+      ss.filter(s => !s.manuel && D.val(s) > 0).sort((a, b) => D.val(b) - D.val(a) || (D.egal ? D.egal(b) - D.egal(a) : 0)).slice(0, top5 ? 5 : 1).forEach((s, i) => {
+        const v = D.txt(D.val(s)), b = document.createElement('button'); b.className = 'rec' + (i ? ' sv' : '');
+        b.innerHTML = `<span>${i ? '' : r.nom}<small>${i ? i + 1 + '. ' : ''}${new Date(s.t0).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })} · ${esc([S.titre(s), s.lieu, D.plus && D.plus(s)].filter(Boolean).join(' · '))}</small></span><b>${v[0]}<u>${v[1]}</u></b>`;
+        b.onclick = () => ouvrirSeance(s.id); d.append(b);
+      });
+    }
+    if (attente) d.insertAdjacentHTML('beforeend', `<div class="sub" style="padding:8px 0">${attente}</div>`);
+    if (d.children.length > 1) z.append(d);
+  };
+  for (const g of gr) if (GROUPES_REC[g] && g !== 'jib') groupe(g);
+  const k = ++tourJib;
+  if (Z.jib) (async () => {
+    const l = ss.filter(s => !s.manuel && S.aVent(s.sport) && !manS.has(s.id)); let vu = Date.now(), n = 0;
+    for (const s of l) {
+      if (k !== tourJib) return;
+      if (Date.now() - vu > 250) { vu = Date.now(); groupe('jib', `Lecture des jibes : séance ${n + 1} sur ${l.length}…`); bj.clear(); await new Promise(ok => setTimeout(ok)); }
+      let M = null; try { M = await Manoeuvres.complet(s, null, { reseau: false }); } catch (e) { console.warn('jibes', s.id, e); }
+      if (M || Vent.courant(s.id)) manS.set(s.id, M); n++;
+    }
+    if (k === tourJib) { bj.clear(); groupe('jib'); }
+  })();
+  if (on('vagues')) rendreVagues(ss); else tourVG++;
+  if (!on('marche')) return;
   // walk of shame : retours à pied vers la mise à l'eau
-  const W = ss.flatMap(s => (s.marches || []).map(m => ({ s, m }))), bm = $('rMar'); bm.innerHTML = ''; if (!W.length) return;
+  const W = ss.flatMap(s => (s.marches || []).map(m => ({ s, m }))), bm = zMar; bm.innerHTML = ''; if (!W.length) return;
   const mx = W.reduce((a, x) => x.m.d > a.m.d ? x : a), km = W.reduce((a, x) => a + x.m.d, 0), mn = W.reduce((a, x) => a + x.m.b - x.m.a, 0), m2 = x => x < 1000 ? x + '<u>m</u>' : S.fr(x / 1000, 1) + '<u>km</u>';
   const r = document.createElement('div'); r.className = 'recs'; r.innerHTML = `<div class="ti"><span>🥾 Walk of shame</span></div><button class="rec"><span>La plus longue<small>${new Date(mx.s.t0).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })} · ${esc([S.titre(mx.s), mx.s.lieu].filter(Boolean).join(' · '))}</small></span><b>${m2(mx.m.d)}</b></button>` +
     `<div class="rec" style="cursor:default"><span>${W.length} au total<small>${Math.round(mn / 60000)} min à pied</small></span><b>${m2(km)}</b></div>`;
