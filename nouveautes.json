@@ -2,6 +2,14 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 149,
+      "date": "2026-12-29",
+      "titre": "Repérage : coefficients visibles",
+      "points": [
+        "La carte est un peu moins haute : la courbe, les pleines et basses mers et les coefficients se voient sans faire défiler."
+      ]
+    },
+    {
       "id": 148,
       "date": "2026-12-29",
       "titre": "Repérage, records et régularité au vent",

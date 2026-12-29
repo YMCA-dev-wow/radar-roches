@@ -66,6 +66,7 @@
   .legendeCarte { background: rgba(7, 19, 24, .85); color: var(--tx); border: 1px solid var(--ln); border-radius: 10px; padding: 6px 9px; font-size: 12px; line-height: 1.7; }
   .legendeCarte i { display: inline-block; width: 16px; height: 0; border-top: 3px dashed; margin-right: 6px; vertical-align: middle; }
   /* deux pages : carte.html (zones, applis montre, jeux partagés) et carte.html#reperage (marée du jour, roches à la hauteur d'eau choisie) */
+  body.rep #map { height: calc(100dvh - 440px); min-height: 260px; }
   body.rep .couches, body.rep main, body.rep #astuce, body.rep .legendeCarte { display: none; }
   body:not(.rep) #reperage, body:not(.rep) .pillH, body:not(.rep) .msgRep { display: none; }
   #reperage { padding: 10px 16px 96px; max-width: 760px; margin: 0 auto; }
