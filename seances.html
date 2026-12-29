@@ -815,7 +815,7 @@ function rendreRecords(ss) {
   for (const g of gr) { const z = g === 'vagues' ? zVag : g === 'marche' ? zMar : document.createElement('div'); Z[g] = z; }
   $('rRecs').replaceChildren(box, ...gr.map(g => Z[g]));
   const tM = s => S.tMerDe(s), tractes = new Set(S.sports().filter(x => S.tracte(x.id)).map(x => x.id)), vit = x => { const v = S.vit(x); return [v.n, v.u]; };
-  const bj = new Map(), J = s => { if (!bj.has(s.id)) { const M = manS.get(s.id); bj.set(s.id, M && M.l ? Manoeuvres.bilan(M.l, S.seuilMan(s.sport)).jibe : null); } return bj.get(s.id); };
+  const bj = new Map(), J = s => { if (!bj.has(s.id)) { const M = manS.get(s.id); bj.set(s.id, M && M.l ? Manoeuvres.bilan(M.l, S.seuilMan(s)).jibe : null); } return bj.get(s.id); };
   // val : valeur à classer (0 : ne compte pas) ; txt : [nombre, unité] ; plus : précision après le lieu
   const DEF = {
     v2s: { val: s => s.v2s, txt: vit }, v100: { val: s => s.v100, txt: vit }, v500: { val: s => s.v500, txt: vit }, hMax: { val: s => s.hMax, txt: x => [S.fr(x, 1), 'm'] },

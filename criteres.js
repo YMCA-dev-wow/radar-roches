@@ -5,7 +5,7 @@
 const Criteres = (() => {
   const S = Seances, vit = x => { const v = S.vit(x); return [v.n, v.u]; }, dist = x => { const d = S.dist(x); return [d.n, d.u]; };
   const pos = x => x > 0 ? x : null, marche = s => pos((s.marches || []).reduce((a, m) => a + m.d, 0));
-  const bilan = (s, M, k) => { if (!M || !M.l) return null; const b = Manoeuvres.bilan(M.l, S.seuilMan(s.sport))[k]; return b.n ? b : null; };
+  const bilan = (s, M, k) => { if (!M || !M.l) return null; const b = Manoeuvres.bilan(M.l, S.seuilMan(s))[k]; return b.n ? b : null; };
   // manœuvres : nombre réussi, puis taux de réussite à égalité
   const man = (k, nom) => ({ k, nom, groupe: 'Manœuvres et sauts', calcul: true, sous: nom.toLowerCase(), val: (s, M) => { const b = bilan(s, M, k); return b ? b.ok + b.ok / b.n / 2 : null; }, txt: (s, M) => { const b = bilan(s, M, k); return [b.ok, '/ ' + b.n]; } });
   const L = [

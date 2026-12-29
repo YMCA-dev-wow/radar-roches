@@ -197,7 +197,7 @@ function portion() {
   $('fen').querySelectorAll('button').forEach(x => x.onclick = () => { pause(); choisir(+x.dataset.l); });
   tableau(); aller(cur);
 }
-const tableau = () => { $('tab').innerHTML = Duo.table(G, s.sport, f0, f1); };
+const tableau = () => { $('tab').innerHTML = Duo.table(G, s, f0, f1); };
 function polaire() {
   const L = G.filter(g => g.W).map(g => ({ coul: g.coul, c: Polaires.courbe([{ l: Polaires.lignes(g.P, g.W) }], 'type', 1) })).filter(g => [...g.c.tribord, ...g.c.babord].some(v => v != null));
   $('bPol').hidden = L.length < 2; if (L.length > 1) $('polaire').innerHTML = Polaires.graphe(L);

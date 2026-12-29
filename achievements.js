@@ -17,7 +17,7 @@ const Achievements = (() => {
   // max sur 2 s ou une distance au-delà de la vitesse instantanée : saut de position du GPS, ignoré (comme le récap de l'année)
   const vOk = (s, k) => { const v = s[k] || 0; return v > 0 && v <= (s.vInst || 0) * 1.1 + .3 ? v : null; };
   const enMer = s => Math.max(0, s.duree - (s.tTerre || 0)), pos = x => x > 0 ? x : null;
-  const bil = (s, MM, k) => { const M = MM.get(s.id); return M && M.l ? Manoeuvres.bilan(M.l, S.seuilMan(s.sport))[k] : null; };
+  const bil = (s, MM, k) => { const M = MM.get(s.id); return M && M.l ? Manoeuvres.bilan(M.l, S.seuilMan(s))[k] : null; };
   // e : icône ; nom ; val (null : inconnu) ; txt : [nombre, unité] ; min : valeur minimale pour un record ; sens -1 : le plus petit gagne
   const VIT = [['v2s', 'vitesse max sur 2 s'], ['v100', 'max sur 100 m'], ['v500', 'max sur 500 m']].map(([k, nom]) => ({ e: '🚀', nom, val: s => vOk(s, k), txt: vN }));
   // angle sous 35° : impossible avec une aile, le vent a tourné ou la prévision se trompe (23° le 09/04/2026)
@@ -74,9 +74,9 @@ const Achievements = (() => {
     return out;
   }
   function exploits(s, MM, bilans, hors) {
-    const out = [], jb = bil(s, MM, 'jibe'), seuil = S.vit(S.seuilMan(s.sport)).n.replace(/,0$/, '') + ' ' + S.vit(1).u, regle = `Un jibe est enchaîné si la vitesse ne descend pas sous ${seuil} jusqu'au bord suivant, changement de pieds compris.`;
+    const out = [], jb = bil(s, MM, 'jibe'), seuil = S.vit(S.seuilMan(s)).n.replace(/,0$/, '') + ' ' + S.vit(1).u, regle = `Un jibe est enchaîné si la vitesse ne descend pas sous ${seuil} jusqu'au bord suivant, changement de pieds compris.`;
     if (jb && jb.n) {
-      let se = 0, a = null, m = { n: 0 }; const ok = q => Manoeuvres.enchaine(q, S.seuilMan(s.sport));
+      let se = 0, a = null, m = { n: 0 }; const ok = q => Manoeuvres.enchaine(q, S.seuilMan(s));
       for (const q of jb.l) { if (ok(q)) { if (!se++) a = q.t; if (se > m.n) m = { n: se, a, b: q.t }; } else se = 0; }
       if (jb.n >= 10 && jb.ench === jb.n && !hors.has('sansfaute')) out.push(B('exploit', '💯', 'Sans faute', 'tous les jibes enchaînés', [String(jb.n), ''], `${jb.n} jibes, tous enchaînés.`, regle + ' À partir de 10 jibes.'));
       else if (m.n >= 10 && !hors.has('serie')) out.push(B('exploit', '🔁', 'Série', 'jibes enchaînés d\'affilée', [String(m.n), ''], `${m.n} jibes enchaînés d'affilée, entre ${hm(m.a)} et ${hm(m.b)}.`, 'À partir de 10. ' + regle));

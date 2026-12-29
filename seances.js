@@ -66,7 +66,11 @@ const Seances = (() => {
   const sport = id => sports().find(s => s.id === id) || null;
   const aReco = id => !!(sport(id) || {}).reco;
   const aVent = id => !!(sport(id) || {}).vent;
-  const seuilMan = id => ((sport(id) || {}).seuilMan || 3) / 1.94384;   // m/s
+  // seuil de réussite des jibes et tacks (m/s) : x = séance, ou id d'un sport. Une séance peut avoir le sien (vent fort, relance à très
+  // basse vitesse) : meta.seances[id].seuilMan = { nd, sport }, sans effet si le sport de la séance a changé depuis
+  const seuilPropre = s => s && s.seuilMan && s.seuilMan.sport === s.sport ? s.seuilMan.nd : null;
+  const seuilMan = x => { const s = x && typeof x === 'object' ? x : null; return (seuilPropre(s) || (sport(s ? s.sport : x) || {}).seuilMan || 3) / 1.94384; };
+  const setSeuilSeance = (s, nd) => { s.seuilMan = nd == null ? null : { nd: bornerSeuilMan(nd), sport: s.sport }; modifier(s.id, { seuilMan: s.seuilMan }); };   // null : celui du sport
   const bornerSeuilMan = v => Math.max(0.5, Math.min(12, Math.round(v * 2) / 2));
   const setSeuilManNd = (id, nd) => { const l = sports(), s = l.find(x => x.id === id); if (s) { s.seuilMan = bornerSeuilMan(nd); setSports(l); } };
   // sport proposé d'après le profil du radar ou le sport du fichier FIT (43 planche à voile, 44 kitesurf, 37 paddle, 38 surf)
@@ -541,7 +545,7 @@ const Seances = (() => {
       trace: R.flatMap(r => r.trace || []), traces: R.map(r => r.trace || []), type: R[0].type, profil: R[0].profil, manuel: R.every(r => r.manuel),
       sport: e.sport !== undefined ? e.sport : sportDe(membres[0]) || sportDuNom(R[0].sportNom), sportNom: R[0].sportAuto ? '' : R[0].sportNom || '', commentaire: e.commentaire || R.map(r => r.description).filter(Boolean).join(' / '), lieu: e.lieu || R[0].lieu || '',
       // nom saisi : seulement s'il diffère du port proposé avant le 16/12/2026 (la fiche Modifier enregistrait le nom affiché)
-      lieuSaisi: e.lieu && e.lieu !== R[0].lieu ? e.lieu : null, lieuAuto: R[0].lieu || '', matos: e.matos || null, matosProp: e.matosProp || null, favori: !!e.favori };
+      lieuSaisi: e.lieu && e.lieu !== R[0].lieu ? e.lieu : null, lieuAuto: R[0].lieu || '', matos: e.matos || null, matosProp: e.matosProp || null, seuilMan: e.seuilMan || null, favori: !!e.favori };
     if (f) {
       for (const k of ['t0', 't1', 'duree', 'dist', 'vInst', 'v2s', 'v100', 'v250', 'v500', 'v1852', 'nSauts', 'hMax', 'trace', 'hist', 'histD']) s[k] = f[k];
       s.tTerre = f.tTerre || 0;
@@ -653,7 +657,7 @@ const Seances = (() => {
   const titre = s => (sport(s.sport) || {}).nom || 'Séance';
   const couleur = s => (sport(s.sport) || {}).c || '#8a9aa0';
 
-  return { records, setRecords, tracte, tMerDe, APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, partDepl, vMoy, vit, dist, duree, fr, sports, setSports, sport, aVent, aReco, proposerReco, seuilMan, setSeuilManNd, bornerSeuilMan, proposerVent, SPORTS_DEFAUT, PALETTE,
+  return { seuilPropre, setSeuilSeance, records, setRecords, tracte, tMerDe, APPLI: APPLI_S, pref, setPref, unites, setUnites, seuilNd, setSeuilNd, seuilDepl, partDepl, vMoy, vit, dist, duree, fr, sports, setSports, sport, aVent, aReco, proposerReco, seuilMan, setSeuilManNd, bornerSeuilMan, proposerVent, SPORTS_DEFAUT, PALETTE,
     nid, quiver, setQuiver, categories, pourSport, coutMatos, fusionnerMatos, matosDe, matosTexte,
     terreDe, sigTerre, terreAFaire, setTerre, marchesDe, marcheEcartee, ecarterMarche, majMarches, corriger, corrDe, setCorr, vSaisie, liste, seance, contenu, nomSource, cote, coteOSM, ajouterFichier, importer, dezipper, collegues, ajouterCollegue, modifierCollegue, supprimerCollegue, blocsResume, setBlocsResume, compte, bilanDe, retenirSport, sportDuTitre, sources, titrer, ajouterManuelle, lireManuelle, modifierManuelle, modifier, regrouper, separer, supprimer, exporter, titre, couleur, sources, cachePrefixe, poidsMagasin, viderCalculs, cacheLire, cacheEcrire };
 })();

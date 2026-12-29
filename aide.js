@@ -1,11 +1,11 @@
 // Bulles d'explication : toucher un chiffre (résumé, détail, jibes et tacks) dit ce qu'il veut dire et comment il est calculé.
 // Le chiffre est reconnu à son libellé. Les seuils cités viennent des réglages ou du code cité entre parenthèses : si une règle
 // de calcul change (traces.js, vent.js, manoeuvres.js, bilan.js), corriger le texte ici.
-// Dépend de seances.js. La page donne le sport de la séance : Aide.sport = () => id.
+// Dépend de seances.js. La page donne la séance et son sport : Aide.seance = () => s, Aide.sport = () => id.
 'use strict';
 const Aide = (() => {
   const S = Seances, V = ms => { const v = S.vit(ms); return v.n.replace(/,0$/, '') + ' ' + v.u; };
-  const nomSport = () => { const x = S.sport(A.sport()); return x ? x.nom : 'sport'; }, sMan = () => V(S.seuilMan(A.sport())), sDep = () => V(S.seuilDepl());
+  const nomSport = () => { const x = S.sport(A.sport()); return x ? x.nom : 'sport'; }, laSeance = () => A.seance && A.seance(), nomSeuil = () => S.seuilPropre(laSeance()) ? 'le seuil de cette séance' : 'le seuil du sport ' + nomSport(), sMan = () => V(S.seuilMan(laSeance() || A.sport())), sDep = () => V(S.seuilDepl());
   // vent en haut ; secteurs des allures (vent.js : près < 70°, travers 70 à 110°, portant au-delà)
   const rose = () => {
     const p = (a, r) => [(80 + r * Math.sin(a * Math.PI / 180)).toFixed(1), (72 - r * Math.cos(a * Math.PI / 180)).toFixed(1)], sect = (a, b, c) => { const [x, y] = p(a, 52), [u, v] = p(b, 52); return `<path d="M80 72L${x} ${y}A52 52 0 0 1 ${u} ${v}Z" fill="${c}" fill-opacity=".75" stroke="#0b2024" stroke-width="1.5"/>`; };
@@ -15,9 +15,9 @@ const Aide = (() => {
   const SOURCE = 'La direction prévue par AROME peut se tromper d’une trentaine de degrés ; des relevés saisis (✎ Modifier le vent) sont plus fiables.';
   const ALLURES = 'Près : moins de 70° du vent. Travers : de 70 à 110°. Portant : plus de 110°.';
   const surDist = d => ({ t: `Vitesse max sur ${d}`, q: `La meilleure vitesse moyenne tenue sur ${d} d’affilée.`, c: `Toutes les portions de ${d} de la trace sont comparées, virages compris. Plus la distance est longue, moins une erreur du GPS peut gonfler le chiffre.` });
-  const reussite = x => ({ t: `${x}s réussis`, q: `Un ${x.toLowerCase()} est réussi si la vitesse ne descend jamais sous ${sMan()}, le seuil du sport ${nomSport()}, pendant le virage et les 8 s qui suivent. Une chute plus tardive, par exemple au changement de pied, ne compte pas contre lui : voir « dont enchaînés ».`,
+  const reussite = x => ({ t: `${x}s réussis`, q: `Un ${x.toLowerCase()} est réussi si la vitesse ne descend jamais sous ${sMan()}, ${nomSeuil()}, pendant le virage et les 8 s qui suivent. Une chute plus tardive, par exemple au changement de pied, ne compte pas contre lui : voir « dont enchaînés ».`,
     c: `La vitesse est suivie de la fin du bord jusqu’à la prise du nouveau cap (${x === 'Jibe' ? '60° après le vent arrière' : '40° de l’autre côté du vent'}), puis 8 s de plus. ${x === 'Jibe' ? 'Jibe : au début du virage, tu t’éloignes du vent.' : 'Tack : au début du virage, tu viens vers le vent.'} Raté : la vitesse passe sous le seuil dans le virage ou juste après (chute, ou planche posée en foil) alors que tu as déjà tourné d’au moins 30°. Arrêt avant ces 30° : chute en ligne droite, non comptée. Arrêt dans le virage puis moins de 30 s de navigation jusqu’à la fin : descente de la planche, non comptée.`,
-    n: 'Le seuil se règle dans le détail des jibes et tacks. Si le classement semble faux, vérifie la direction du vent.' });
+    n: 'Le seuil se règle dans le détail des jibes et tacks, pour le sport ou pour cette séance seulement. Si le classement semble faux, vérifie la direction du vent.' });
   // [libellé, explication] : le premier qui correspond ; x = { valeur, libelle, titre (rubrique), ligne }
   const T = [
     [/^dur[ée]e( totale)?$/i, () => ({ t: 'Durée', q: 'Du premier au dernier point de la trace, pauses comprises.', c: 'Heure de fin moins heure de début. Pour le temps passé à naviguer, voir « en déplacement ».' })],
@@ -50,7 +50,7 @@ const Aide = (() => {
     [/chutes? non compt/i, () => ({ t: 'Chutes non comptées', q: 'Chutes en ligne droite suivies d’un départ de l’autre côté : ni un jibe raté, ni un tack raté.', c: 'La planche s’arrête alors qu’elle a tourné de moins de 30° : le virage n’était pas commencé.' })],
     [/^gard[ée]s en moyenne/i, x => ({ t: 'Vitesse gardée', q: 'La vitesse la plus basse pendant le virage et les 8 s qui suivent, en moyenne.', c: `Moyenne des vitesses minimales des ${/tack/i.test(x.libelle) || x.avant === 'tack' ? 'tacks' : 'jibes'} réussis seulement. Plus elle est haute, mieux la vitesse est conservée dans le virage.` })],
     [/encha[îi]n[ée]s/i, () => ({ t: 'Dont enchaînés', q: `Manœuvres où la vitesse reste au-dessus de ${sMan()} jusqu’au bord suivant, relance comprise.`, c: 'L’écart avec les réussis, ce sont les virages bien passés suivis d’une chute ou d’un arrêt, souvent au changement de pied. La trace ne dit pas la cause.' })],
-    [/^de r[ée]ussite$/i, () => ({ t: 'Taux de réussite', q: `Part des manœuvres où la vitesse reste au-dessus de ${sMan()}, le seuil du sport ${nomSport()}, pendant le virage et les 8 s qui suivent.`, c: 'Manœuvres réussies ÷ manœuvres engagées (au moins 30° de virage). Les chutes en ligne droite ne comptent pas.' })],
+    [/^de r[ée]ussite$/i, () => ({ t: 'Taux de réussite', q: `Part des manœuvres où la vitesse reste au-dessus de ${sMan()}, ${nomSeuil()}, pendant le virage et les 8 s qui suivent.`, c: 'Manœuvres réussies ÷ manœuvres engagées (au moins 30° de virage). Les chutes en ligne droite ne comptent pas.' })],
     [/d[ée]part (b[âa]bord|tribord)/i, () => ({ t: 'Réussite selon l’amure', q: 'Manœuvres réussies parmi celles commencées sur ce bord : le côté le plus à l’aise se voit ici.', c: 'Bâbord amures : le vent arrive par la gauche. Tribord amures : par la droite. L’amure retenue est celle d’avant le virage.' })],
     [/^le meilleur/i, () => ({ t: 'Le meilleur', q: 'La manœuvre où la vitesse est le moins descendue.', c: 'La plus haute des vitesses minimales, avec l’heure de cette manœuvre.' })],
     [/^jibes? r[ée]ussis?( · \d+ %)?$/i, () => reussite('Jibe')], [/^tacks? r[ée]ussis?( · \d+ %)?$/i, () => reussite('Tack')],

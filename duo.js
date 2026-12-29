@@ -22,10 +22,10 @@ const Duo = (() => {
     return b - a < 60000 ? { a: Math.min(...G.map(g => g.P[0].t)), b: Math.max(...G.map(g => g.P[g.P.length - 1].t)), vide: true } : { a, b, vide: false };
   }
   const tete = G => `<tr><th></th>${G.map(g => `<th style="color:${g.coul}">${esc(g.nom)}</th>`).join('')}</tr>`;
-  function table(G, sport, f0, f1) {
+  function table(G, s, f0, f1) {   // s : ma séance (son seuil de réussite sert pour tous)
     const R = G.map(g => {
       const P = g.P.filter(p => p.t >= f0 && p.t <= f1); if (P.length < 10) return null; const c = Traces.chiffres(P, S.seuilDepl()), r = { c, man: null, ang: null, vmg: null, pos: !P.some(p => p.vDev != null) };
-      if (g.W) { r.man = Manoeuvres.bilan(Manoeuvres.detecter(P, g.W).filter(m => !P.some(p => p.terre && Math.abs(p.t - m.t) < 5000)), S.seuilMan(sport)); r.ang = Vent.anglePres(P, g.W); r.vmg = Vent.analyse(P.filter(p => !p.terre), g.W); }
+      if (g.W) { r.man = Manoeuvres.bilan(Manoeuvres.detecter(P, g.W).filter(m => !P.some(p => p.terre && Math.abs(p.t - m.t) < 5000)), S.seuilMan(s)); r.ang = Vent.anglePres(P, g.W); r.vmg = Vent.analyse(P.filter(p => !p.terre), g.W); }
       return r;
     });
     const vt = x => { const v = S.vit(x); return [v.n, v.u]; }, pos = x => x > 0 ? x : null, man = k => r => r.man && r.man[k].n ? r.man[k].ok : null, ench = k => r => r.man && r.man[k].n ? r.man[k].ench : null;

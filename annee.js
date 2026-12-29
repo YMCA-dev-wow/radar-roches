@@ -194,8 +194,8 @@ const Annee = (() => {
     for (const s of l) {
       if (progres) progres(f++, l.length); await new Promise(r => setTimeout(r, 0));
       let ms = null; try { ms = await Manoeuvres.deSeance(s); } catch { continue; } if (!ms) continue;
-      const seuil = S.seuilMan(s.sport), B = Manoeuvres.bilan(ms, seuil); if (!M.has(s.sport)) M.set(s.sport, { sport: s.sport, seuil, jibe: neuf(), tack: neuf(), seances: [] });
-      const o = M.get(s.sport), m = new Date(s.t0).getMonth(); o.seances.push({ s, B });
+      const seuil = S.seuilMan(s), B = Manoeuvres.bilan(ms, seuil); if (!M.has(s.sport)) M.set(s.sport, { sport: s.sport, seuil: S.seuilMan(s.sport), propres: 0, jibe: neuf(), tack: neuf(), seances: [] });
+      const o = M.get(s.sport), m = new Date(s.t0).getMonth(); o.seances.push({ s, B }); if (S.seuilPropre(s)) o.propres++;
       for (const k of ['jibe', 'tack']) { const x = o[k]; for (const q of B[k].l) { const ok = Manoeuvres.reussi(q, seuil); x.n++; if (Manoeuvres.enchaine(q, seuil)) x.ench = (x.ench || 0) + 1; x.mois[m].n++; if (ok) { x.ok++; x.mois[m].ok++; x.somme += q.vir; } if (Manoeuvres.enchaine(q, seuil)) x.serie = Math.max(x.serie, ++x.cours); else x.cours = 0; } }
     }
     return [...M.values()].filter(o => o.jibe.n + o.tack.n >= 10).map(o => {
@@ -332,7 +332,7 @@ const Annee = (() => {
         <div class="anGrille">${T.ok ? tuile(vU(T.garde)[0], vU(T.garde)[1], 'gardés en moyenne') : ''}${tuile(T.ench || 0, '', 'dont enchaînés')}${T.serie > 1 ? tuile(T.serie, '', 'enchaînés d\'affilée, record') : ''}
         ${U.n ? tuile(U.ok + ' / ' + U.n, '', autre + ' réussis') : ''}
         ${b ? tuile(b.ok + ' / ' + b.n, '', 'meilleure séance · ' + dateC(b.s.t0), 'anLien" data-s="' + esc(b.s.id)) : ''}</div>
-        <div class="anNote">Réussi : la vitesse ne descend jamais sous ${sn.replace(/,0$/, '')} ${su} pendant le virage et 8 s après ; enchaîné : jusqu'au bord suivant (seuil réglable par sport dans Plus → Réglages généraux). Les chutes en ligne droite ne comptent pas.</div>` });
+        <div class="anNote">Réussi : la vitesse ne descend jamais sous ${sn.replace(/,0$/, '')} ${su} pendant le virage et 8 s après ; enchaîné : jusqu'au bord suivant (seuil réglable par sport dans Plus → Réglages généraux${m.propres ? ` ; ${m.propres > 1 ? m.propres + ' séances ont leur' : 'une séance a son'} propre seuil` : ''}). Les chutes en ligne droite ne comptent pas.</div>` });
     }
     // 6. lieux
     {

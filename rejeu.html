@@ -1051,7 +1051,7 @@ function dessinerMan() {
   manLayer.clearLayers(); dessinerBords();
   const l = (manVent || []).filter(m => m.type !== 'droit'), on = Seances.pref('fiche.man', false);
   $('bMan').hidden = !l.length; $('bMan').classList.toggle('sel', on); if (!on || !l.length) return;
-  const sM = Seances.seuilMan(seanceCourante && seanceCourante.sport), [f0, f1] = fenetre();
+  const sM = Seances.seuilMan(seanceCourante), [f0, f1] = fenetre();
   for (const m of l) {
     const ok = Manoeuvres.reussi(m, sM), en = Manoeuvres.enchaine(m, sM), op = m.t < f0 || m.t > f1 ? .25 : 1;
     const g = Manoeuvres.angles(bordsVent, m), q = ventCourant ? Manoeuvres.pointe(pts, m, ventCourant) : m;   // posée à la pointe du virage
@@ -1797,7 +1797,7 @@ async function remplirDuo() {
   const G = tracesDuo; let { a, b, vide } = Duo.commun(G), court = false;
   if (estZoome()) { const [x, y] = fenetre(), a2 = Math.max(a, x), b2 = Math.min(b, y); if (b2 - a2 >= 60000) { a = a2; b = b2; } else court = true; }
   el.innerHTML = `<h2 style="display:flex">Comparaison<span class="sub" style="margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400">${vide ? 'pas de moment commun' : (estZoome() && !court ? 'portion ' : 'période commune ') + heure(a).slice(0, 5) + ' – ' + heure(b).slice(0, 5)}</span></h2>` +
-    Duo.table(G, seanceCourante.sport, a, b).replace('<table>', '<table class="tabR">') + '<button class="primary largeR">👥 Ouvrir la comparaison : rejeu à deux</button>';
+    Duo.table(G, seanceCourante, a, b).replace('<table>', '<table class="tabR">') + '<button class="primary largeR">👥 Ouvrir la comparaison : rejeu à deux</button>';
   btnR(el, 'duo.html');
 }
 // ce qui manque à la séance, avec de quoi l'activer
@@ -1955,7 +1955,7 @@ addEventListener('pageshow', e => { if (e.persisted && +sessionStorage.getItem('
 // =====================================================================
 // Vent : prévision AROME HD (vent.js) ou valeurs saisies ; pastille, allures, VMG
 // =====================================================================
-Aide.sport = () => seanceCourante && seanceCourante.sport;   // bulles d'explication des chiffres (aide.js)
+Aide.seance = () => seanceCourante; Aide.sport = () => seanceCourante && seanceCourante.sport;   // bulles d'explication des chiffres (aide.js)
 let idVent = null, ventCherche = false, ventCourant = null, analyseVent = null, analyseCle = '', analyseCache = null, manVent = null;
 const fmtVit = v => { const x = Seances.vit(v); return `${x.n} ${x.u}`; };
 async function chargerVent() {
@@ -2094,9 +2094,9 @@ function remplirVent() {
     [`${Vent.cardinal(r.deb.dir)} → ${Vent.cardinal(r.fin.dir)}`, `${Math.round(r.deb.dir)}° → ${Math.round(r.fin.dir)}°`]].map(([x, l]) => `<div><b>${x}</b><small>${l}</small></div>`).join('');
   $('vMer').innerHTML = vagS && !vagS.rien ? '<h2>État de la mer' + (estZoome() ? ' <span class="sub" style="text-transform:none;letter-spacing:0;font-weight:400">· toute la séance</span>' : '') + '</h2>' + MeteoSeances.lignes(vagS) : '';
   const ang = x => x == null ? '–' : Math.round(x) + '°';
-  const BM = manVent ? Manoeuvres.bilan(manVent.filter(m => m.t >= a && m.t <= b), Seances.seuilMan(seanceCourante && seanceCourante.sport)) : null;
+  const BM = manVent ? Manoeuvres.bilan(manVent.filter(m => m.t >= a && m.t <= b), Seances.seuilMan(seanceCourante)) : null;
   // jibes et tacks de la portion : réussite, vitesse gardée, réussite selon l'amure de départ
-  const C2 = (b, l) => `<div><b>${b}</b><small>${l}</small></div>`, sM = Seances.seuilMan(seanceCourante && seanceCourante.sport);
+  const C2 = (b, l) => `<div><b>${b}</b><small>${l}</small></div>`, sM = Seances.seuilMan(seanceCourante);
   const cote = (x, nom) => ['babord', 'tribord'].map(k => { const l = x.l.filter(m => m.amure === k); return l.length ? C2(`${l.filter(m => Manoeuvres.reussi(m, sM)).length}<u>/ ${l.length}</u>`, `${nom}, départ ${k === 'babord' ? 'bâbord' : 'tribord'}`) : ''; }).join('');
   const lig = (x, nom) => C2(`${x.ok}<u>/ ${x.n}</u>`, nom + ' réussis') + (x.n ? C2(`${x.ench}<u>/ ${x.n}</u>`, 'dont enchaînés, ' + nom) : '') + (x.ok ? C2(V(x.garde), 'gardés en moyenne, ' + nom) : '') + cote(x, nom);
   $('vMan').innerHTML = !BM ? '' : `<h2 style="display:flex;align-items:center">Jibes et tacks${seanceCourante && manVent.length ? `<a href="manoeuvres.html?seance=${encodeURIComponent(seanceCourante.id)}" style="margin-left:auto;text-transform:none;letter-spacing:0;font-size:13px;font-weight:400;color:#5ee6d6">Voir la liste ›</a>` : ''}</h2>` +

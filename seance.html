@@ -97,7 +97,7 @@ const cellule = (b, l) => `<div><b>${b}</b><small>${l}</small></div>`;
 const fr1 = x => (Math.round(x * 10) / 10).toString().replace('.', ',');
 let toutes = [], MM = new Map(), s = null, COTE = [], osm = false, pts = null, ch = null, bilans = [], meteo = null, houle = null, recharge = false, man = null, duos = [];
 const CHARGE = Date.now();
-Aide.sport = () => s && s.sport;
+Aide.seance = () => s; Aide.sport = () => s && s.sport;
 
 // ---------- carte fixe : trait de côte + trace colorée par la vitesse (image, ne défile pas) ----------
 const COUL = ['#2f7fa3', '#5ee6d6', '#ffd60a', '#ff9f0a', '#8a9aa0', '#ff9f0a'];   // 4 vitesses, à terre, walk of shame
@@ -149,7 +149,7 @@ function deroule() {
 
 // jibes et tacks : réussite, vitesse gardée, une barre par manœuvre (vitesse la plus basse du virage, pointillé = seuil du sport)
 function blocMan(B) {
-  const sM = S.seuilMan(s.sport);
+  const sM = S.seuilMan(s);
   const lig = (x, un, pl) => x.n ? cellule(`${x.ok}<u>sur ${x.n}</u>`, (x.n > 1 ? pl + ' réussis' : un + ' réussi') + ` · ${Math.round(100 * x.ok / x.n)} %`) + cellule(`${x.ench}<u>sur ${x.n}</u>`, 'dont enchaînés') + cellule(x.ok ? V(x.garde) : '–', 'gardés en moyenne') : '';
   return `<div class="bloc"><div class="titreB">Jibes et tacks <a href="manoeuvres.html?seance=${encodeURIComponent(ID)}">Détail ›</a></div><div class="grille">${lig(B.jibe, 'jibe', 'jibes')}${lig(B.tack, 'tack', 'tacks')}</div>` +
     Manoeuvres.barres(man, sM) +
@@ -168,7 +168,7 @@ function rendre() {
   const sautsB = bilans.flatMap(b => b.sauts || []), evites = bilans.reduce((a, b) => a + (b.evites || []).length, 0), contacts = bilans.reduce((a, b) => a + (b.contacts || []).length, 0);
   const nS = s.nSauts || sautsB.length, hMax = s.hMax || (sautsB.length ? Math.max(...sautsB.map(x => x.h || 0)) : 0);
   const D = S.dist(s.dist);
-  const BM = man && !manu ? Manoeuvres.bilan(man, S.seuilMan(s.sport)) : null, jb = BM && BM.jibe, tk = BM && BM.tack;
+  const BM = man && !manu ? Manoeuvres.bilan(man, S.seuilMan(s)) : null, jb = BM && BM.jibe, tk = BM && BM.tack;
   // chiffres clés (6) : selon ce que la séance contient
   const tri = s.trie && s.tTerre > 60000, cles = [[S.duree(s.duree), tri ? 'Durée totale' : 'Durée'], [`${D.n}<u>${D.u}</u>`, tri ? 'Distance en mer' : 'Distance']];
   if (manu) cles.push([V(s.duree > 0 ? s.dist / (s.duree / 1000) : 0), 'Moyenne']);

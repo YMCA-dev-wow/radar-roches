@@ -36,7 +36,7 @@ const ImageSeance = (() => {
     if (vent) I.push(['Vent moyen', `${Vent.cardinal(vent.dir)} ${vU(vent.v)}`]);
     const pd = S.partDepl(s); if (pd != null) I.push(['En déplacement', Math.round(pd * 100) + ' %']);
     if (s.nSauts && s.hMax) I.push(['Plus haut saut', fr(s.hMax) + ' m']);
-    const M = man && !s.manuel ? Manoeuvres.bilan(man, S.seuilMan(s.sport)) : null; for (const [k, l] of [['jibe', 'Jibes réussis'], ['tack', 'Tacks réussis']]) if (M && M[k] && M[k].n) I.push([l, `${M[k].ok} sur ${M[k].n}`]);
+    const M = man && !s.manuel ? Manoeuvres.bilan(man, S.seuilMan(s)) : null; for (const [k, l] of [['jibe', 'Jibes réussis'], ['tack', 'Tacks réussis']]) if (M && M[k] && M[k].n) I.push([l, `${M[k].ok} sur ${M[k].n}`]);
     if (!s.manuel && s.v500) I.push(['Max sur 500 m', vU(s.v500)]);
     const cases = I.slice(0, 4), matos = o.matos ? S.matosDe(s).map(x => x.item.nom).join(' · ') : '';
     g0.font = '32px system-ui'; const com = o.com && s.commentaire ? lignesDe(g0, s.commentaire, 940, 5) : [], mat = matos ? lignesDe(g0, matos, 940, 4) : [];

@@ -17,7 +17,7 @@
   .ico { width: 38px; height: 38px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: var(--p2); border: 1px solid var(--ln); color: var(--tx); font-size: 18px; padding: 0; flex: none; text-decoration: none; }
   #page { padding: 0 12px 96px; max-width: 640px; margin: 0 auto; }
   .bloc { background: var(--p1); border: 1px solid var(--ln); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
-  .titreB { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--mu); margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .titreB { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--mu); margin-bottom: 6px; display: flex; justify-content: space-between; gap: 10px; }
   .titreB span { text-transform: none; letter-spacing: 0; }
   .grille { display: grid; grid-template-columns: repeat(3, 1fr); }
   .grille div { padding: 8px 5px; border-right: 1px solid var(--ln); min-width: 0; } .grille div:nth-child(3n) { border-right: 0; }
@@ -34,6 +34,7 @@
   .leg span { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; line-height: 1.4; color: var(--mu); padding: 2px 0; } .leg i { width: 10px; height: 10px; flex: none; border-radius: 50%; border: 2px solid var(--ac); background: var(--ac); } .leg i.c { background: none; } .leg i.r { border-color: var(--warn); background: none; }
   .lig .a { text-align: right; font-variant-numeric: tabular-nums; color: var(--mu); } .lig .q { color: var(--mu); } .lig .v { font-variant-numeric: tabular-nums; white-space: nowrap; } .lig .v b { color: var(--ac); } .lig .v b.r { color: var(--warn); } .lig .v b.d { color: var(--mu); }
   .seuil { display: flex; align-items: center; gap: 8px; font-size: 13px; } .seuil span { flex: 1; } .seuil button { width: 36px; height: 36px; padding: 0; justify-content: center; } .seuil b { min-width: 58px; text-align: center; }
+  .sel.portee { margin: 10px 0 6px; background: var(--bg); }
   .sub { color: var(--mu); font-size: 12px; line-height: 1.4; }
   .carteM { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--ln); background: #0c2329; margin-bottom: 10px; } .carteM svg { display: block; width: 100%; }
   .nav2 { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; } .nav2 b { font-size: 15px; }
@@ -63,7 +64,7 @@ const hm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minut
 const NOM = { jibe: 'Jibe', tack: 'Tack', droit: 'Chute en ligne droite' }, AM = { babord: 'bâbord', tribord: 'tribord' };
 let s = null, P = null, W = null, BV = null, L = [], filtre = 'tous', fiche = -1;   // fiche : manœuvre affichée (indice dans la liste filtrée)
 
-Aide.sport = () => s && s.sport;
+Aide.seance = () => s; Aide.sport = () => s && s.sport;
 const resume = () => 'seance.html?id=' + encodeURIComponent(ID);
 $('retour').onclick = e => {
   if (fiche >= 0) { e.preventDefault(); history.back(); return; }
@@ -73,7 +74,7 @@ $('retour').onclick = e => {
 window.addEventListener('popstate', () => { const m = /^#m(\d+)-(\w+)$/.exec(location.hash); if (m) { filtre = m[2]; fiche = +m[1]; } else fiche = -1; rendre(); });
 
 const choisies = () => filtre === 'tous' ? L.filter(m => m.type !== 'droit') : L.filter(m => m.type === filtre);
-const seuil = () => S.seuilMan(s.sport), etat = m => m.type === 'droit' ? 'd' : !Manoeuvres.reussi(m, seuil()) ? 'r' : Manoeuvres.enchaine(m, seuil()) ? '' : 'c';   // '' enchaîné, c réussi sans enchaîner, r raté, d non compté
+const seuil = () => S.seuilMan(s), etat = m => m.type === 'droit' ? 'd' : !Manoeuvres.reussi(m, seuil()) ? 'r' : Manoeuvres.enchaine(m, seuil()) ? '' : 'c';   // '' enchaîné, c réussi sans enchaîner, r raté, d non compté
 
 function rendre() {
   if (!s) return;
@@ -90,15 +91,21 @@ function rendre() {
     h += `<div class="bloc"><div class="grille">${T ? cellule(cote('babord'), 'réussis, départ bâbord amures') + cellule(cote('tribord'), 'réussis, départ tribord amures') + cellule(mieux ? V(mieux.vir) : '–', mieux ? 'le meilleur, à ' + hm(mieux.t) : 'le meilleur')
       : cellule(`${B.jibe.ok}<u>/ ${B.jibe.n}</u>`, 'jibes réussis') + cellule(`${B.tack.ok}<u>/ ${B.tack.n}</u>`, 'tacks réussis') + cellule(nM ? Math.round(100 * (B.jibe.ok + B.tack.ok) / nM) + '<u>%</u>' : '–', 'de réussite')}</div><div class="grille">${(T ? [T] : [B.jibe, B.tack]).map(x => cellule(`${x.ench}<u>/ ${x.n}</u>`, 'dont enchaînés' + (T ? '' : x === B.jibe ? ', jibes' : ', tacks'))).join('')}</div></div>`;
     h += `<div class="bloc leg"><span><i></i>enchaîné : vitesse au-dessus du seuil jusqu'au bord suivant</span><span><i class="c"></i>réussi : au-dessus du seuil pendant le virage et 8 s après, chute ou arrêt plus tard</span><span><i class="r"></i>raté : sous le seuil dans le virage ou dans les 8 s</span></div>`;
-    h += `<div class="bloc"><div class="seuil"><span>Seuil de vitesse<div class="sub"></div></span><button data-s="-0.5" title="Baisser">−</button><b>${sv.n.replace(/,0$/, '')} ${sv.u}</b><button data-s="0.5" title="Monter">+</button></div></div>`;
+    h += `<div class="bloc"><div class="seuil"><span>Seuil de vitesse</span><button data-s="-0.5" title="Baisser">−</button><b>${sv.n.replace(/,0$/, '')} ${sv.u}</b><button data-s="0.5" title="Monter">+</button></div><div class="sel portee"><button data-p="sport"></button><button data-p="seance">Cette séance</button></div><div class="sub noteS"></div></div>`;
   }
   h += l.length ? `<div class="bloc"><div class="titreB">Départ <span>vitesses en ${sv.u} : entrée → mini → sortie · angle entre les deux bords</span></div>${l.map((m, i) => `<button class="lig" data-i="${i}"><i class="${etat(m)}"></i><span>${hm(m.t)}</span><span class="q">${filtre === 'tous' ? NOM[m.type] + ' · ' : ''}${AM[m.amure]}</span><span class="v">${N(m.ve)} → <b class="${etat(m)}">${N(m.vir)}</b> → ${N(m.vs)}</span><span class="a">${(g => g ? g.entre + '°' : '–')(Manoeuvres.angles(BV || (BV = Manoeuvres.bords(P, W)), m))}</span></button>`).join('')}</div>`
     : '<div class="bloc sub">Aucune manœuvre ici.</div>';
   h += `<div class="sub">Type lu au début de la manœuvre : en t'éloignant du vent, jibe ; vers le vent, tack. Vent ${{ saisi: 'saisi', trace: 'déduit de la trace' }[W.source] || 'prévu par AROME'} : ${Vent.cardinal(Vent.a(W, s.t0).dir)} ${Math.round(Vent.a(W, s.t0).dir)}°. Si le classement semble faux, corrige la direction dans <a href="rejeu.html?seance=${encodeURIComponent(ID)}">le rejeu</a> (menu ⋮ → Vent).</div>`;
   $('page').innerHTML = h;
-  const nS = $('page').querySelector('.seuil .sub'); if (nS) nS.textContent = 'Réglage du sport ' + sp.nom + ', pour toutes ses séances';
+  // portée du seuil : toutes les séances du sport, ou celle-ci seulement (part du seuil du sport ; revenir à « toutes » l'oublie)
+  const pr = S.seuilPropre(s), nS = $('page').querySelector('.noteS');
+  if (nS) {
+    const v = S.vit(S.seuilMan(s.sport)); $('page').querySelector('[data-p=sport]').textContent = 'Toutes · ' + sp.nom; $('page').querySelector(`[data-p=${pr ? 'seance' : 'sport'}]`).classList.add('on');
+    nS.textContent = pr ? `Seulement pour cette séance ; les autres restent à ${v.n.replace(/,0$/, '')} ${v.u}.` : 'Pour toutes les séances de ce sport, sauf celles qui ont leur propre seuil.';
+  }
+  $('page').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const x = b.dataset.p === 'seance'; if (x === !!pr) return; S.setSeuilSeance(s, x ? sp.seuilMan : null); rendre(); });
   $('page').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filtre = b.dataset.f; rendre(); });
-  $('page').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { S.setSeuilManNd(s.sport, sp.seuilMan + +b.dataset.s); rendre(); });
+  $('page').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { if (pr) S.setSeuilSeance(s, pr + +b.dataset.s); else S.setSeuilManNd(s.sport, sp.seuilMan + +b.dataset.s); rendre(); });
   $('page').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { fiche = +b.dataset.i; history.pushState(null, '', '#m' + fiche + '-' + filtre); rendre(); scrollTo(0, 0); });
 }
 
