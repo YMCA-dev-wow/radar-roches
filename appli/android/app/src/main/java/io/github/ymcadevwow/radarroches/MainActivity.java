@@ -26,6 +26,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(GarminPlugin.class);  // séances Garmin Connect par la clé personnelle (facultatif)
         registerPlugin(StockagePlugin.class);   // place occupée, fichiers temporaires
         registerPlugin(SauvegardePlugin.class); // sauvegarde complète : partage, enregistrement, journaux restaurés
+        registerPlugin(OuvrirPlugin.class);  // traces reçues par « Ouvrir avec » ou « Partager »
         super.onCreate(savedInstanceState);
         // Page inspectable par USB (chrome://inspect, import depuis l'ordinateur) : APK du canal dev, ou canal « développement »
         // choisi dans Plus (InspectionPlugin) ; jamais pour un testeur resté sur le canal testeurs

@@ -40,6 +40,19 @@
       if (p) p.catch(() => {});
     } catch {}
   });
+  // traces reçues d'une autre appli (« Ouvrir avec », « Partager ») : gardées par Android (OuvrirPlugin) ; la question est posée dans
+  // Séances (window.recevoirTraces). Jamais pendant une navigation radar : elles attendent la page suivante.
+  const natif = m => { const C = window.Capacitor; return C && C.registerPlugin ? C.registerPlugin('Ouvrir')[m]() : C && C.nativePromise ? C.nativePromise('Ouvrir', m, {}) : Promise.reject(new Error('pont absent')); };
+  window.TracesRecues = {
+    vider: () => natif('vider'),
+    lire: async () => ((await natif('lire')).fichiers || []).map(f => new File([Uint8Array.from(atob(f.base64), c => c.charCodeAt(0))], f.nom)),
+  };
+  window.fichiersRecus = async () => {
+    if (window.radarEnCours) return;
+    try { if (!(await natif('attente')).n) return; } catch { return; }
+    if (window.recevoirTraces) window.recevoirTraces(); else if (!document.body.dataset.recoit) location.href = 'seances.html';
+  };
+  window.addEventListener('load', () => window.fichiersRecus());
   const onglets = [['radar', 'radar.html', 'Radar'], ['seances', 'seances.html', 'Séances'], ['plus', 'plus.html', 'Plus']];
   document.addEventListener('DOMContentLoaded', () => {
     if (document.body.dataset.sansBarre != null) return;

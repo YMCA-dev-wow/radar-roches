@@ -17,6 +17,12 @@
   .ico { width: 38px; height: 38px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: var(--p2); border: 1px solid var(--ln); color: var(--tx); font-size: 18px; padding: 0; flex: none; text-decoration: none; }
   #page { padding: 0 12px 96px; max-width: 760px; margin: 0 auto; }
   #map { height: 44vh; min-height: 260px; border-radius: 14px; border: 1px solid var(--ln); background: #0c2329; z-index: 0; }
+  /* carte flottante : la même carte, détachée quand la page défile, déplacée au doigt et rangée contre un bord */
+  .prise, .barreM { display: none; } #cadreM.flot { position: fixed; z-index: 1050; border: 2px solid var(--ac); border-radius: 14px; overflow: hidden; box-shadow: 0 8px 24px rgba(0, 0, 0, .65); background: #0c2329; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; } #cadreM.range { transition: left .18s ease-out, top .18s ease-out; }
+  #cadreM.flot #map { height: 100%; min-height: 0; border: 0; border-radius: 0; pointer-events: none; } #cadreM.flot .leaflet-control-container { display: none; }
+  #cadreM.flot .prise { display: block; position: absolute; left: 50%; top: 6px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: #fff; box-shadow: 0 0 3px #000; z-index: 2; pointer-events: none; }
+  #cadreM.flot .barreM { display: flex; align-items: center; position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; background: rgba(7, 19, 24, .85); } .barreM span { flex: 1; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; } .barreM button { width: 38px; height: 36px; padding: 0; border: 0; background: none; color: var(--tx); font-size: 15px; justify-content: center; }
+  #rouvreM { position: fixed; right: 10px; bottom: 84px; z-index: 1050; width: 46px; height: 46px; padding: 0; border-radius: 50%; justify-content: center; color: var(--ac); box-shadow: 0 4px 14px rgba(0, 0, 0, .5); } #rouvreM[hidden] { display: none; }
   .leaflet-control-attribution { font-size: 9px; background: rgba(7, 19, 24, .7) !important; color: var(--mu) !important; } .leaflet-control-attribution a { color: var(--mu) !important; }
   .leaflet-bar a { background: var(--p2) !important; color: var(--tx) !important; border-color: var(--ln) !important; }
   .fl { width: 26px; height: 26px; }
@@ -34,12 +40,13 @@
   #feuille { position: fixed; inset: 0; z-index: 3100; background: rgba(0, 0, 0, .55); padding: 12vh 16px 0; } #feuille .in { max-width: 420px; margin: 0 auto; background: var(--p1); border: 1px solid var(--ln2); border-radius: 16px; padding: 14px; } #feuille input { width: 100%; margin: 8px 0 12px; }
 </style>
 </head>
-<body data-onglet="seances">
+<body data-onglet="seances" data-recoit="1">
 <div id="tete"><a class="ico" href="seances.html" id="retour" title="Retour">‹</a><div class="t"><b id="titre">Comparer avec un collègue</b><small id="sous"></small></div></div>
 <div id="page">
   <p class="note" id="etat">Lecture de la séance…</p>
   <div id="vue" hidden>
-    <div id="map"></div>
+    <div id="lieu"><div id="cadreM"><i class="prise"></i><div id="map"></div><div class="barreM"><button id="playM" aria-label="Lecture">▶</button><span id="heureM"></span><button id="tailleM" aria-label="Changer la taille">⤢</button><button id="fermeM" aria-label="Fermer la petite carte">✕</button></div></div></div>
+    <button id="rouvreM" aria-label="Afficher la petite carte" title="Afficher la petite carte" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></button>
     <div class="cde"><button id="play" class="prim" aria-label="Lecture">▶</button><button id="vit">× 20</button><button id="cadre">Tout voir</button><span id="heure"></span></div>
     <div class="bloc"><div class="ti" id="tC"></div><div id="courbe"><div id="svg"></div><div id="cur"></div></div><div class="seg" id="fen"></div></div>
     <div class="bloc"><div class="ti">À cet instant</div><div class="def" id="inst"></div></div>
@@ -91,7 +98,7 @@ async function preparer() {
   for (const g of G) g.vm = ((Traces.chiffres(g.P) || {}).vInst || 99) * 1.1 + .3;   // au-delà : pointe fausse du GPS, ni dans la courbe ni à l'instant
   collegues();
   $('titre').textContent = G.length > 1 ? 'Moi et ' + G.slice(1).map(g => g.nom).join(', ') : 'Comparer avec un collègue';
-  pause(); $('vue').hidden = G.length < 2; if (G.length < 2) return;
+  pause(); $('vue').hidden = G.length < 2; if (G.length < 2) { if (flot) detacher(false); $('rouvreM').hidden = true; return; }
   const K = Duo.commun(G), vide = K.vide; a = K.a; b = K.b;
   larg = 0; f0 = a; f1 = b; cur = borne(cur, a, b); if (cur === a) cur = a + (b - a) * .1;
   $('notes').innerHTML = [vide ? 'Pas de moment commun entre les traces : essaie « Départs alignés » ci-dessous.' : '',
@@ -99,13 +106,13 @@ async function preparer() {
     W && G.some(g => !g.W) ? 'Pas d’angle au vent pour un collègue qui naviguait à un autre moment : le vent n’était pas le même.' : '',
     ...G.filter(g => g.co && !g.P.some(p => p.vDev != null)).map(g => `Le fichier de ${esc(g.nom)} ne contient pas la vitesse mesurée par la montre : ses vitesses max sont moins fiables. Un fichier FIT serait plus précis.`),
     W && G.some(g => g.co && g.W) ? 'Le vent de ta séance sert pour tout le monde. S’il est faux, les angles de tous sont décalés de la même façon.' : ''].filter(Boolean).map(t => `<p class="note">${t}</p>`).join('');
-  carte(true); polaire(); portion();
+  carte(true); polaire(); portion(); suivreF();
 }
 function carte(cadrer) {
   if (!map) {
     map = L.map('map', { maxZoom: 20, preferCanvas: true, zoomControl: false }); map.attributionControl.setPrefix(false); L.control.zoom({ position: 'bottomright' }).addTo(map); photoAerienne(map); gT = L.layerGroup().addTo(map); gQ = L.layerGroup().addTo(map);
   }
-  map.invalidateSize(); if (cadrer) map.fitBounds(L.latLngBounds(G.flatMap(g => g.P.filter(p => !larg || p.t >= f0 && p.t <= f1).map(p => [p.lat, p.lon]))), { padding: [20, 20], animate: false });
+  map.invalidateSize(); if (cadrer) { vueG = null; cadrerCarte(); }
   gT.clearLayers(); gQ.clearLayers();
   for (const g of G) {
     let l = []; const lignes = [l]; for (const [i, p] of g.P.entries()) { if (larg && (p.t < f0 || p.t > f1)) continue; if (i && l.length && p.t - g.P[i - 1].t > 30000) lignes.push(l = []); l.push([p.lat, p.lon]); }
@@ -115,10 +122,41 @@ function carte(cadrer) {
   }
 }
 
+function cadrerCarte() { const m = flot ? 8 : 20; map.fitBounds(L.latLngBounds(G.flatMap(g => g.P.filter(p => !larg || p.t >= f0 && p.t <= f1).map(p => [p.lat, p.lon]))), { paddingTopLeft: [m, m], paddingBottomRight: [m, flot ? 40 : m], animate: false }); }
+
+// ---------- carte flottante ----------
+// F : côté (g, d), hauteur dans la page (0 en haut, 1 en bas), taille, fermée ; gardé d'une fois à l'autre. vueG : cadrage de la grande carte, retrouvé en remontant
+var flot = false, vueG = null; const F = Object.assign({ cote: 'd', y: 1, grand: false, ferme: false }, S.pref('duo.flot', {})), garderF = () => S.setPref('duo.flot', F);
+function zoneF() { const n = document.querySelector('.barre-nav'), w = F.grand ? Math.min(innerWidth - 20, 340) : 168, h = F.grand ? Math.min(innerHeight * .45, 260) : 154, hBas = n && n.offsetHeight || 0; const y0 = $('tete').offsetHeight + 6; return { w, h, y0, y1: Math.max(y0, innerHeight - hBas - h - 10) }; }
+function poserF() { const c = $('cadreM'), z = zoneF(); c.style.width = z.w + 'px'; c.style.height = z.h + 'px'; c.style.left = (F.cote === 'g' ? 10 : innerWidth - z.w - 10) + 'px'; c.style.top = z.y0 + (z.y1 - z.y0) * F.y + 'px'; }
+function detacher(on) {
+  if (on === flot) return; const c = $('cadreM');
+  if (on) { vueG = { c: map.getCenter(), z: map.getZoom() }; $('lieu').style.height = c.offsetHeight + 'px'; }
+  flot = on; c.classList.remove('range'); c.classList.toggle('flot', on); for (const k of ['dragging', 'touchZoom', 'doubleClickZoom', 'scrollWheelZoom']) map[k][on ? 'disable' : 'enable']();
+  if (on) poserF(); else { c.style.cssText = ''; $('lieu').style.height = ''; }
+  map.invalidateSize({ pan: false }); if (on || !vueG) cadrerCarte(); else map.setView(vueG.c, vueG.z, { animate: false }); if (!on) vueG = null;
+}
+function suivreF() {
+  if (!map || $('vue').hidden) { $('rouvreM').hidden = true; return; }
+  const r = $('lieu').getBoundingClientRect(), h = $('tete').offsetHeight, loin = r.bottom - h < (flot || !$('rouvreM').hidden ? 90 : 60);   // deux seuils : pas de clignotement
+  detacher(loin && !F.ferme); $('rouvreM').hidden = !(loin && F.ferme);
+}
+addEventListener('scroll', suivreF, { passive: true }); addEventListener('resize', () => { if (flot) { poserF(); map.invalidateSize({ pan: false }); cadrerCarte(); } suivreF(); });
+$('fermeM').onclick = () => { F.ferme = true; garderF(); suivreF(); }; $('rouvreM').onclick = () => { F.ferme = false; garderF(); suivreF(); };
+$('tailleM').onclick = () => { F.grand = !F.grand; garderF(); poserF(); map.invalidateSize({ pan: false }); cadrerCarte(); };
+$('playM').onclick = () => $('play').click();
+{
+  const c = $('cadreM'); let d = null;
+  c.addEventListener('pointerdown', e => { if (!flot || !e.isPrimary || e.target.closest('button')) return; const r = c.getBoundingClientRect(); d = { x: e.clientX - r.left, y: e.clientY - r.top }; c.classList.remove('range'); c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', e => { if (!d) return; const z = zoneF(); c.style.left = borne(e.clientX - d.x, 4, innerWidth - z.w - 4) + 'px'; c.style.top = borne(e.clientY - d.y, z.y0, z.y1) + 'px'; });
+  const fin = () => { if (!d) return; d = null; const r = c.getBoundingClientRect(), z = zoneF(); F.cote = r.left + r.width / 2 < innerWidth / 2 ? 'g' : 'd'; F.y = z.y1 > z.y0 ? borne((r.top - z.y0) / (z.y1 - z.y0), 0, 1) : 0; c.classList.add('range'); poserF(); garderF(); };
+  c.addEventListener('pointerup', fin); c.addEventListener('pointercancel', fin);
+}
+
 // ---------- instant ----------
 const cell = (x, u = '') => x == null ? '<td>–</td>' : `<td>${x}${u ? `<u>${u}</u>` : ''}</td>`, tete = () => Duo.tete(G), vCell = x => { if (x == null) return cell(null); const v = S.vit(x); return cell(v.n, v.u); };
 function rendreInstant() {
-  $('heure').textContent = hms(cur); $('cur').style.left = 100 * (cur - f0) / Math.max(1, f1 - f0) + '%';
+  $('heure').textContent = $('heureM').textContent = hms(cur); $('cur').style.left = 100 * (cur - f0) / Math.max(1, f1 - f0) + '%';
   const E = G.map(g => { const e = etat(g.P, cur); if (e && e.v > g.vm) e.v = null; return e; });
   G.forEach((g, i) => {
     const e = E[i]; g.m.setOpacity(e ? 1 : 0); if (!e) return g.q.setLatLngs([]);
@@ -132,9 +170,10 @@ function rendreInstant() {
   $('inst').innerHTML = `<table>${h}</table>`;
 }
 function aller(t) { cur = borne(t, f0, f1); rendreInstant(); }
-function pause() { if (joue) cancelAnimationFrame(joue); joue = null; $('play').textContent = '▶'; }
+function pause() { if (joue) cancelAnimationFrame(joue); joue = null; iconeLecture('▶'); }
+function iconeLecture(i) { $('play').textContent = $('playM').textContent = i; }
 $('play').onclick = () => {
-  if (joue) return pause(); if (cur >= f1) cur = f0; $('play').textContent = '⏸'; let d = performance.now(), aff = 0;
+  if (joue) return pause(); if (cur >= f1) cur = f0; iconeLecture('⏸'); let d = performance.now(), aff = 0;
   const pas = n => { cur += (n - d) * vitesse; d = n; if (cur >= f1) { aller(f1); return pause(); } if (n - aff > 60) { aff = n; rendreInstant(); } joue = requestAnimationFrame(pas); }; joue = requestAnimationFrame(pas);
 };
 $('vit').onclick = () => { const l = [5, 20, 60]; vitesse = l[(l.indexOf(vitesse) + 1) % l.length]; $('vit').textContent = '× ' + vitesse; };
@@ -207,6 +246,8 @@ async function ajouter(f) {
     $('sous').textContent = [S.titre(s), new Date(s.t0).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }), s.lieu].filter(Boolean).join(' · ');
     const R = []; for (const x of s.sources) R.push(S.corriger(x, Traces.lire(await S.contenu(x), await S.nomSource(x))));
     moi = Traces.fusionner(R).pts; $('etat').hidden = true; await preparer();
+    // trace reçue d'une autre appli, à comparer avec cette séance (seances.html)
+    if (new URLSearchParams(location.search).has('recu') && window.TracesRecues) { history.replaceState(null, '', 'duo.html?id=' + encodeURIComponent(ID)); const F = await TracesRecues.lire(); await TracesRecues.vider(); if (F[0]) await ajouter(F[0]); }
   } catch (e) { $('etat').hidden = false; $('etat').textContent = 'Lecture impossible : ' + e.message; }
 })();
 </script>

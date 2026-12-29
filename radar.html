@@ -91,7 +91,7 @@
   <div class="entete"><img src="logo.svg" width="30" height="30" alt=""><h1>RADAR ROCHES</h1><span class="chip" id="chipZone">…</span></div>
   <div class="bandeau bandeauTest" hidden style="margin-bottom:12px">⚠ Mode test actif : hauteur d'eau forcée à <span class="testHVal"></span></div>
 
-  <div class="carte">
+  <div class="carte" id="carteMaree" role="button" tabindex="0" aria-label="Marée du jour et repérage" style="cursor:pointer">
     <div class="row"><span class="mu">Eau maintenant · <span id="zoneNom">…</span></span><span id="sens" style="color:var(--ac);font-size:13px"></span></div>
     <div class="row" style="margin-top:6px"><span class="big num" id="hNow">…</span><span class="mu num" id="extremes" style="text-align:right"></span></div>
     <svg id="courbe" viewBox="0 0 300 54" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -827,6 +827,12 @@ function majChipZone() {
   const g = gpsAccueil && Date.now() - gpsAccueil.t < 15000 ? ` · GPS ${Math.round(gpsAccueil.acc)} m` : '';
   $('chipZone').textContent = (zone ? zone.nom.split(' ')[0] : '…') + g;
 }
+// case marée : page Repérage, au même endroit et à l'instant présent (position passée par la session, jamais dans l'adresse)
+$('carteMaree').onclick = () => {
+  const p = fix || gpsAccueil; try { sessionStorage.setItem('reperage.ouvrir', JSON.stringify(p ? { lat: p.lat, lon: p.lon } : {})); } catch {}
+  location.href = 'carte.html#reperage';
+};
+$('carteMaree').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('carteMaree').click(); } };
 function majMaree() {
   if (!tide || !zone) return;
   const pos = fix || gpsAccueil || MALO, lon = pos.lon, lat = pos.lat, t = Date.now(), h = niveauCourant(lon, t, lat);

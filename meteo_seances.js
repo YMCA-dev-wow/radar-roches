@@ -104,6 +104,13 @@ const MeteoSeances = (() => {
     }
     return res;
   }
+  // prévision des vagues d'un lieu, heure par heure : [{ t, mv, ho }] (mêmes champs qu'une séance) ; vide si rien
+  async function prevision(lat, lon, t0, t1) {
+    const r = await fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${r2(lat)}&longitude=${r2(lon)}&start_date=${jour(t0)}&end_date=${jour(t1)}&hourly=${VARS}&models=meteofrance_wave&timezone=GMT`, { signal: AbortSignal.timeout(20000) });
+    if (r.status === 400) return []; if (!r.ok) throw new Error('prévision indisponible');
+    const h = (await r.json()).hourly || {}, x = (k, i) => h[k + '_height'][i] == null ? null : { h: h[k + '_height'][i], p: h[k + '_period'][i], d: h[k + '_direction'][i] };
+    return (h.time || []).map((t, i) => ({ t: Date.parse(t + 'Z'), mv: x('wind_wave', i), ho: x('swell_wave', i) })).filter(m => m.mv || m.ho);
+  }
   // s.houle : valeurs gardées, sans requête (tri, filtres, comparaison)
   async function attacher(seances) { const C = new Map((await Seances.cachePrefixe('houle:')).map(c => [c.id, c])); for (const s of seances) s.houle = memeH(C.get(s.id), s) ? C.get(s.id) : null; return seances; }
   // tout redemander pour une séance : P : trace [{ lat, lon, t }] ; faux si rien n'a pu être rechargé
@@ -127,5 +134,5 @@ const MeteoSeances = (() => {
     const f = x => Seances.fr(x, 1);
     return l.map((x, i) => `<div class="mer${i ? '' : ' p'}"><span>${x.nom}<small>${x.info}</small></span><b>${f(x.h)}<u>m</u></b><span>${x.p ? f(x.p) + '<u>s</u>' : ''}</span><span>${x.d != null ? fleche(x.d) + ' ' + Vent.cardinal(x.d) : ''}</span></div>`).join('') + '<div class="mer0">Prévision au large : au bord, les vagues peuvent être différentes.</div>';
   }
-  return { serie, lue, pour, houle, attacher, recharger, lignes, vagues, fleche, court };
+  return { prevision, serie, lue, pour, houle, attacher, recharger, lignes, vagues, fleche, court };
 })();

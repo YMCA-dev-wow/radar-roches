@@ -91,6 +91,7 @@
   .chipsSport i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
   .recs { background: var(--p1); border: 1px solid var(--ln); border-radius: 14px; padding: 8px 12px 4px; margin-top: 10px; }
   #rRec .ti { display: flex; align-items: center; gap: 14px; margin: 14px 2px 0; font-weight: 650; } #rRec .ti button, #rRec .ti a { border: 0; background: none; color: var(--ac); padding: 6px 0; font-size: 13px; font-weight: 400; text-decoration: none; } #rRec .ti button { margin-left: auto; }
+  #recu { position: fixed; inset: 0; z-index: 3200; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; padding: 16px; } #recu .in { width: 100%; max-width: 400px; background: var(--p1); border: 1px solid var(--ln2); border-radius: 16px; padding: 16px; } #recu .in > b { font-size: 18px; } #recu p { margin: 4px 0 12px; overflow-wrap: anywhere; } #recu button { display: block; width: 100%; padding: 12px; margin-top: 8px; text-align: center; } #recu small { display: block; font-size: 12px; opacity: .75; font-weight: 400; }
   .recs .ti { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--mu); }
   .recs .ti button { border: 0; background: none; color: var(--ac); padding: 4px 0 4px 12px; font-size: 13px; }
   .recs .rec { display: flex; width: 100%; align-items: center; gap: 10px; padding: 8px 0; border: 0; border-top: 1px solid var(--ln); border-radius: 0; background: none; text-align: left; }
@@ -443,8 +444,8 @@ async function garminNouvelles(auto = false) {
 // une fois par jour au plus, si le réglage est activé (Plus → Séances Garmin)
 setTimeout(async () => { if (Garmin.aChercher() && await Garmin.dispo() && await Garmin.relie()) garminNouvelles(true); }, 1500);
 $('bManuelle').onclick = () => { location.href = 'manuelle.html'; };
-$('fichier').onchange = async e => {
-  const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
+$('fichier').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) importerFichiers(fs); };
+async function importerFichiers(fs) {
   const zc = $('chargement'); zc.textContent = 'Import…'; zc.hidden = false; zc.scrollIntoView({ block: 'center' });
   try {
     const R = await S.importer(fs, (n, t) => { zc.textContent = `Import des fichiers… ${n} / ${t}`; });
@@ -459,6 +460,26 @@ $('fichier').onchange = async e => {
     if (R.erreurs.length) t.push(pl(R.erreurs.length, 'fichier illisible ou sans position GPS', 'fichiers illisibles ou sans position GPS') + ' : ' + R.erreurs.slice(0, 5).join(', ') + (R.erreurs.length > 5 ? '…' : ''));
     alert(t.join('\n'));
   } catch (err) { zc.hidden = true; alert('Import impossible : ' + err.message); }
+}
+// traces reçues par « Ouvrir avec » ou « Partager » (nav.js) : les miennes, ou celle d'un collègue à comparer avec une séance au même moment
+let recu = false;
+window.recevoirTraces = async () => {
+  if (recu || !window.TracesRecues) return; recu = true; const fin = () => { recu = false; const f = $('recu'); if (f) f.remove(); };
+  try {
+    while (!charger.fait) await new Promise(ok => setTimeout(ok, 150));
+    const F = await TracesRecues.lire(), l = []; if (!F.length) return fin();
+    for (const f of F) try { l.push(...(/\.zip$/i.test(f.name) ? await S.dezipper(f) : [f])); } catch {}
+    const T = []; for (const f of l) try { const R = Traces.lire(/\.fit$/i.test(f.name) ? await f.arrayBuffer() : await f.text(), f.name); if (R.pts.length > 1) T.push({ f, R, a: R.pts[0].t, b: R.pts[R.pts.length - 1].t }); } catch {}
+    const o = document.createElement('div'); o.id = 'recu'; o.innerHTML = '<div class="in" role="dialog" aria-modal="true"><b></b><p class="sub"></p></div>'; const z = o.firstChild, bt = (t, sous, go, p) => { const b = document.createElement('button'); if (p) b.className = 'prim'; b.textContent = t; if (sous) { const s = document.createElement('small'); s.textContent = sous; b.append(s); } b.onclick = go; z.append(b); };
+    const jette = async () => { fin(); try { await TracesRecues.vider(); } catch {} };
+    if (!T.length) { z.children[0].textContent = 'Pas de trace dans ce fichier'; z.children[1].textContent = `${F.map(f => f.name).join(', ')} : il faut un fichier FIT ou GPX (ou un .zip qui en contient) avec des positions.`; bt('Fermer', '', jette); document.body.append(o); return; }
+    const jour = t => new Date(t).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }), h = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    z.children[0].textContent = T.length > 1 ? `${T.length} traces reçues` : 'Trace reçue'; z.children[1].textContent = T.length > 1 ? T.slice(0, 4).map(x => x.f.name).join(', ') + (T.length > 4 ? '…' : '') : T[0].R.sansHeure ? T[0].f.name : `${jour(T[0].a)}, ${h(T[0].a)} – ${h(T[0].b)}`;
+    bt(T.length > 1 ? 'Ajouter à mes séances' : 'C’est ma séance', 'elle compte dans tes statistiques', async () => { await jette(); importerFichiers(T.map(x => x.f)); }, true);
+    if (T.length === 1 && !T[0].R.sansHeure) for (const s of toutes.filter(s => !s.manuel && Math.min(s.t1, T[0].b) - Math.max(s.t0, T[0].a) > 120000).slice(0, 3))
+      bt('C’est celle d’un collègue', `comparer avec ta séance : ${[S.titre(s), h(s.t0), s.lieu].filter(Boolean).join(' · ')}`, () => { location.href = 'duo.html?id=' + encodeURIComponent(s.id) + '&recu=1'; });
+    bt('Annuler', '', jette); document.body.append(o);
+  } catch (e) { fin(); alert('Lecture impossible : ' + e.message); }
 };
 // sélection : regrouper ou supprimer
 function majBarreSel() {

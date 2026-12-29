@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 150,
+      "date": "2026-12-29",
+      "titre": "Cartes plus grandes et traces reçues",
+      "points": [
+        "Carte détaillée : bouton plein écran avec curseur de temps, barre du bas retirée, et affichage compact d'office sur les petits téléphones. En comparaison, la carte reste visible dans une petite fenêtre à déplacer au doigt.",
+        "Repérage : vent et vagues prévus à l'heure choisie, et port d'où vient la marée. La case marée du radar ouvre cette page.",
+        "Un fichier FIT ou GPX reçu par WhatsApp s'ouvre avec Radar roches : ta séance, ou celle d'un collègue à comparer."
+      ]
+    },
+    {
       "id": 149,
       "date": "2026-12-29",
       "titre": "Repérage : coefficients visibles",

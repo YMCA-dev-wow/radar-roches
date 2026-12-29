@@ -48,6 +48,22 @@ const Vent = (() => {
     }
     throw new Error('prévision indisponible');
   }
+  // prévision d'un lieu pour préparer une sortie : AROME (2 jours environ), puis ARPEGE au-delà → [[t, v, raf, dir, 'AROME' | 'ARPEGE']], vide si rien
+  async function prevision(lat, lon, t0, t1) {
+    const j = t => new Date(t).toISOString().slice(0, 10), M = ['meteofrance_arome_france_hd', 'meteofrance_arome_france', 'meteofrance_seamless'];
+    const base = Date.now() - t0 < 80 * 864e5 ? 'https://api.open-meteo.com/v1/forecast' : 'https://historical-forecast-api.open-meteo.com/v1/forecast';
+    const r = await fetch(`${base}?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&start_date=${j(t0)}&end_date=${j(t1)}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&models=${M}&wind_speed_unit=ms&timezone=GMT`, { signal: AbortSignal.timeout(20000) });
+    if (r.status === 400) return []; if (!r.ok) throw new Error('prévision indisponible');   // 400 : jour hors de la plage du service
+    const h = (await r.json()).hourly || {}; const out = [];
+    (h.time || []).forEach((t, i) => {
+      const k = M.find(m => (h['wind_speed_10m_' + m] || [])[i] != null && (h['wind_direction_10m_' + m] || [])[i] != null); if (!k) return;
+      out.push([Date.parse(t + 'Z'), h['wind_speed_10m_' + k][i], (h['wind_gusts_10m_' + k] || [])[i] ?? null, h['wind_direction_10m_' + k][i], k === M[2] ? 'ARPEGE' : 'AROME']);
+    });
+    return out;
+  }
+  // flèche dans un rond : où va le vent ; ondulée et bleue : où vont les vagues
+  const rose = (deg, taille = 38, houle) => `<svg viewBox="0 0 38 38" width="${taille}" height="${taille}"><circle cx="19" cy="19" r="17" fill="#0b2024" stroke="#1f5a57"/><text x="19" y="8" fill="#7fb8b2" font-size="6" text-anchor="middle">N</text>
+  <g transform="rotate(${deg} 19 19)">${houle ? '<path d="M19 7 q4.5 2.7 0 5.4 t0 5.4 t0 5.4" fill="none" stroke="#8fb4ff" stroke-width="2.4" stroke-linecap="round"/>' : '<line x1="19" y1="8" x2="19" y2="30" stroke="#5ee6d6" stroke-width="2.4"/>'}<path d="M19 31 L14 23 L24 23Z" fill="${houle ? '#8fb4ff' : '#5ee6d6'}"/></g></svg>`;
   async function telechargerArome(lat, lon, t0, t1) {
     const r = await telechargerSeries([[lat, lon]], t0, t1);
     return { lat, lon, t0, t1, modele: r.modele, pts: r.series[0] };
@@ -381,5 +397,5 @@ const Vent = (() => {
     }
     return res;
   }
-  return { lire, cardinal, lireDir, arome, recharger, courant, saisir, utiliserTrace, refuserTrace, revenirArome, a, resume, analyse, anglePres, allure, NOMS, lireReleves, UNITES };
+  return { prevision, rose, serieA: aSerie, lire, cardinal, lireDir, arome, recharger, courant, saisir, utiliserTrace, refuserTrace, revenirArome, a, resume, analyse, anglePres, allure, NOMS, lireReleves, UNITES };
 })();

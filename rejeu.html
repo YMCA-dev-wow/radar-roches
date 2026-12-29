@@ -20,10 +20,6 @@
   button.primary { background: var(--accent); border-color: var(--accent); color: #04221f; font-weight: 650; }
   button.on { outline: 2px solid var(--accent); }
   input[type=number] { width: 70px; }
-  .barre-nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 3000; background: #061014; border-top: 1px solid var(--line); display: flex; justify-content: space-around; padding: 7px 4px 10px; }
-  .barre-nav a { color: var(--muted); font-size: 11px; text-align: center; text-decoration: none; flex: 1; max-width: 140px; }
-  .barre-nav a svg { display: block; margin: 0 auto 2px; } .barre-nav a.on { color: var(--accent); }
-  html.appli body { padding-bottom: 62px; }
   .sub { color: var(--muted); font-size: 12px; }
   .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
   /* en-tête : retour, titre de la séance, menu */
@@ -115,6 +111,28 @@
   #poignee { height: 24px; margin: 0 -10px; display: flex; align-items: center; justify-content: center; cursor: pointer; } #poignee::before { content: ''; width: 44px; height: 4px; border-radius: 2px; background: #3a7f7a; }
   #bas.replie > :not(#poignee) { visibility: hidden; } #bas.replie #poignee { height: 32px; }
   #scene.grand #medChoix { display: none; }
+  /* affichage compact (petits téléphones, ou choisi dans ⋮) : titre et commandes sur une ligne, frise basse, chiffres clés dans le tiroir */
+  #medPlus { display: none; }
+  .compact #tete { padding: 4px 8px; } .compact #tete .ico { width: 36px; height: 36px; }
+  .compact #titreS { display: flex; gap: 8px; align-items: baseline; } .compact #titreS b { font-size: 14px; } .compact #titreS span { flex: 1 1 0; }
+  .compact .past { gap: 6px; padding: 3px 0 3px 3px; } .compact .past svg { width: 30px; height: 30px; } .compact .past b { font-size: 13px; } .compact .past small:nth-of-type(2) { display: none; } .compact .past .mas { margin: -3px 0; }
+  .compact #medaillon { width: 92px; height: 92px; } .compact #medaillon .montre { transform: scale(.46); }
+  .compact #medChoix { top: 108px; width: 104px; } .compact #medChoix button { padding: 8px 0; font-size: 12px; } .compact #scene:not(.choix) #medChoix { display: none; }
+  .compact #medPlus:not([hidden]) { display: block; position: absolute; right: 12px; top: 68px; z-index: 910; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 14px; }
+  .compact .leaflet-control-zoom, .compact .leaflet-control-scale { display: none; }
+  .compact #bas { display: flex; flex-wrap: wrap; align-items: center; } .compact #bas > * { flex: 0 0 100%; min-width: 0; } .compact #poignee { height: 16px; flex: 0 0 calc(100% + 20px); }
+  .compact #ctrl { flex: 0 0 auto; flex-wrap: nowrap; margin: 0; } .compact #ctrl .suivre, .compact #ctrl .zoom, .compact #lFen { display: none; } .compact #heures { order: 0; flex: 0 0 auto !important; } .compact #play { width: 42px; height: 36px; padding: 0; } .compact #speed { width: 50px; height: 36px; }
+  .compact #lecture { flex: 1 1 0; flex-wrap: nowrap; overflow-x: auto; gap: 10px; margin: 0 0 0 12px; scrollbar-width: none; touch-action: pan-x; } .compact #lecture .val { flex: none; column-gap: 5px; } .compact #lecture .val b { font-size: 14px; } .compact #lecture .val small { font-size: 10px; white-space: nowrap; } #lecture::-webkit-scrollbar { display: none; }
+  .compact #tl { height: 72px; margin-top: 3px; } .compact #tl.haute { height: 150px; } .compact #courbes { margin: 5px 0 0; } .compact #tire, .compact #resume { display: none; }
+  /* plein écran : la carte, lecture et curseur de temps seulement */
+  #barrePlein, #bSortir { display: none; }
+  .plein #tete, .plein #bas, .plein #pastilles, .plein #medaillon, .plein #medChoix, .plein #medPlus, .plein #medAfficher, .plein #legendeC, .plein #bandeauEx, .plein .leaflet-control-zoom, .plein .leaflet-control-layers, .plein .leaflet-control-scale, .plein .ctrlPlein { display: none !important; }
+  .plein #bSortir { display: flex; align-items: center; justify-content: center; position: absolute; right: 10px; top: calc(10px + env(safe-area-inset-top, 0px)); z-index: 960; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: rgba(7,19,24,.88); }
+  .plein #barrePlein { display: flex; align-items: center; gap: 12px; position: absolute; left: 10px; right: 10px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 960; padding: 4px 16px 4px 4px; border-radius: 26px; background: rgba(7,19,24,.88); border: 1px solid var(--line); touch-action: none; }
+  #playP { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 18px; flex: none; }
+  #temps { --p: 0%; flex: 1; min-width: 0; height: 44px; margin: 0; padding: 0; border: 0; background: none; -webkit-appearance: none; appearance: none; touch-action: none; cursor: pointer; }
+  #temps::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) var(--p), #2b4c54 var(--p)); } #temps::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) var(--p), #2b4c54 var(--p)); }
+  #temps::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); box-sizing: border-box; } #temps::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); box-sizing: border-box; }
   #ctrl { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
   #play { width: 44px; font-size: 18px; padding: 4px; }
   #speed { width: 56px; padding: 4px; }
@@ -145,7 +163,6 @@
   /* feuilles (panneaux qui montent du bas) */
   .feuilleR { position: fixed; inset: 0; z-index: 3100; background: rgba(0,0,0,.5); display: flex; align-items: flex-end; justify-content: center; }
   .feuilleR > .in { background: var(--panel); border: 1px solid var(--ln2); border-radius: 20px 20px 0 0; width: 100%; max-width: 560px; max-height: 86vh; overflow: auto; padding: 8px 14px 24px; }
-  html.appli .feuilleR > .in { padding-bottom: 80px; }
   .feuilleR h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 10px 0 8px; font-weight: 600; }
   .menuF button { width: 100%; text-align: left; display: flex; gap: 12px; align-items: center; padding: 12px 10px; margin-bottom: 6px; border-radius: 12px; background: var(--bg); font-size: 15px; }
   .menuF button small { display: block; color: var(--muted); font-size: 12px; }
@@ -156,7 +173,6 @@
   #rPages { overflow: hidden; transition: height .25s ease-out; }
   #rPiste { display: flex; align-items: flex-start; transition: transform .25s ease-out; }
   #rPiste > .page { flex: 0 0 100%; min-width: 0; overflow-y: auto; max-height: calc(86vh - 85px); padding: 0 2px 4px; box-sizing: border-box; }
-  html.appli #rPiste > .page { max-height: calc(86vh - 165px); }   /* marge du bas de l'appli (barre de navigation) */
   #rNoms { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 6px; flex: none; scrollbar-width: none; touch-action: pan-x; } #rNoms::-webkit-scrollbar { display: none; }
   #rNoms button { flex: none; padding: 7px 11px; border-radius: 16px; font-size: 13px; background: none; color: var(--muted); border: 1px solid var(--line); }
   #rNoms button.on { background: var(--accent); color: #06201d; border-color: var(--accent); font-weight: 600; }
@@ -231,7 +247,7 @@
   .capsV { display: grid; grid-template-columns: 58px 1fr 1fr; align-items: center; gap: 6px 8px; margin-bottom: 8px; } .capsV > small, .capsV div small { color: var(--muted); font-size: 11.5px; line-height: 1.35; } .capsV b { font-size: 18px; display: block; } .capsV b u { text-decoration: none; font-size: 11px; font-weight: 400; margin-left: 2px; color: var(--muted); } .capsV > span { font-size: 13px; }
 </style>
 </head>
-<body data-onglet="seances">
+<body data-onglet="seances" data-sans-barre>
 <div id="tete">
   <a class="ico" href="seances.html" id="retour" title="Séances">‹</a>
   <div id="titreS"><b id="titre">Séance</b><span id="sousTitre">Ouvre une séance depuis l'onglet Séances</span></div>
@@ -251,6 +267,9 @@
   </div>
   <div id="medaillon"><div class="contenu" id="medContenu"></div><div class="capot" id="medCapot" title="Échanger avec la vue principale"></div><span class="lab" id="medLab"></span></div>
   <div id="medChoix"><button data-v="radar">Radar</button><button data-v="montre">Montre</button><button data-v="sauts" id="medChoixSauts">Sauts</button><button data-v="masquer">Masquer</button></div>
+  <button id="medPlus" aria-label="Choisir le médaillon : radar, montre, sauts" title="Choisir le médaillon">▾</button>
+  <button id="bSortir" aria-label="Quitter le plein écran" title="Quitter le plein écran">✕</button>
+  <div id="barrePlein"><button id="playP" aria-label="Lecture">▶</button><input type="range" id="temps" min="0" max="1000" step="1" value="0" aria-label="Se déplacer dans la séance"></div>
   <button id="medAfficher" class="rondM" title="Afficher le médaillon" aria-label="Afficher le médaillon" hidden></button>
   <div id="pastilles"><div id="ventP" class="past" hidden title="Vent : touche pour le détail"></div><button id="ventR" class="rondM plein" title="Afficher le vent" aria-label="Afficher le vent" hidden></button>
     <div id="vagP" class="past" hidden title="Vagues : touche pour le détail"></div><button id="vagR" class="rondM plein" title="Afficher les vagues" aria-label="Afficher les vagues" hidden></button></div>
@@ -424,6 +443,43 @@ const shom = geopf('GEOGRAPHICALGRIDSYSTEMS.COASTALMAPS', 'image/png', 16).setOp
 map.zoomControl.setPosition('bottomright'); // coins du haut : pastille vent à gauche, médaillon à droite
 L.control.layers(null, { 'Carte SHOM': shom }, { position: 'bottomright' }).addTo(map);
 L.control.scale({ imperial: false, position: 'bottomright' }).addTo(map);
+{
+  const C = L.control({ position: 'bottomright' });
+  C.onAdd = () => {
+    const d = L.DomUtil.create('div', 'leaflet-bar ctrlPlein'), b = L.DomUtil.create('a', '', d);
+    b.href = '#'; b.title = 'Plein écran'; b.setAttribute('role', 'button'); b.setAttribute('aria-label', 'Carte en plein écran');
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#071318" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
+    L.DomEvent.disableClickPropagation(d); b.onclick = e => { e.preventDefault(); ouvrirPlein(); }; return d;
+  };
+  C.addTo(map);
+}
+// affichage compact : d'office sur les petits écrans, ou choisi dans ⋮
+let compact = false;
+const legK = () => compact ? 'fiche.legReduiteC' : 'fiche.legReduite';   // légende repliée : choix propre à chaque affichage, repliée d'office en compact
+function majCompact() {
+  const p = Seances.pref('fiche.compact', 'auto'); compact = p === 'oui' || p === 'auto' && innerWidth < 600 && innerHeight < 720;
+  document.documentElement.classList.toggle('compact', compact);
+}
+majCompact();
+{ let w = innerWidth; addEventListener('resize', () => { if (innerWidth !== w) { w = innerWidth; changerCompact(); } }); }   // pas au passage du clavier, qui ne change que la hauteur
+function changerCompact() { majCompact(); majLegendeC(); if (pts.length) rendre(); map.invalidateSize(); resizeRadar(); dessinerMed(); }
+// plein écran : le retour du téléphone en sort. Trace entière à l'écran : elle est recadrée sur la surface gagnée, et l'ancien cadrage revient en sortant ; carte déjà zoomée : rien ne bouge
+let avantPlein = null;
+function basculerPlein(on) {
+  const T = pts.length ? L.latLngBounds(pts.map(p => [p.lat, p.lon])) : null, tout = on && T && map.getBounds().contains(T);
+  if (on) avantPlein = tout ? { c: map.getCenter(), z: map.getZoom() } : null;
+  document.documentElement.classList.toggle('plein', on); if (on) $('scene').classList.remove('choix');
+  requestAnimationFrame(() => { map.invalidateSize({ pan: true, animate: false });
+    if (tout) map.fitBounds(T, { paddingTopLeft: [16, 20], paddingBottomRight: [16, 84], animate: false }); else if (!on && avantPlein) { map.setView(avantPlein.c, avantPlein.z, { animate: false }); avantPlein = null; }
+    if (pts.length) rendre(); resizeRadar(); dessinerMed(); dessinerBords(); });
+}
+function ouvrirPlein() { if (!pts.length || document.documentElement.classList.contains('plein')) return; history.pushState({ plein: 1 }, ''); basculerPlein(true); }
+addEventListener('popstate', () => { if (document.documentElement.classList.contains('plein')) basculerPlein(false); });
+$('bSortir').onclick = () => history.back();
+$('playP').onclick = () => togglePlay();
+$('temps').oninput = () => { const [a, b] = bornes(); seek(a + (b - a) * $('temps').value / 1000); };
+function majTemps() { const [a, b] = bornes(), p = (cur - a) / Math.max(1, b - a), e = $('temps'); if (Math.abs(e.value - p * 1000) >= 1) e.value = Math.round(p * 1000); e.style.setProperty('--p', p * 100 + '%'); e.setAttribute('aria-valuetext', heure(cur)); }
+$('medPlus').onclick = () => $('scene').classList.toggle('choix');
 
 // Dangers Litto3D à la hauteur d'eau courante (zoom ≥ 15)
 let Wmap = null;
@@ -743,6 +799,7 @@ function series() {
   return serieF = { pts, vent: ventCourant, cap, ang, vmg };
 }
 function dessinerFrise() {
+  if (document.documentElement.classList.contains('plein')) return;   // frise masquée
   const k = devicePixelRatio || 1, r = tl.getBoundingClientRect();
   tl.width = r.width * k; tl.height = r.height * k;
   const g = tl.getContext('2d'), W = tl.width, H = tl.height;
@@ -984,7 +1041,7 @@ function dessinerBords() {
   }
   l.sort((x, y) => y.long - x.long);
   // jamais sous un panneau posé sur la carte (pastilles, médaillon, légende)
-  const cR = map.getContainer().getBoundingClientRect(), caches = ['ventP', 'vagP', 'ventR', 'vagR', 'medaillon', 'medChoix', 'medAfficher', 'legendeC'].map(i => $(i)).filter(Boolean).concat([...map.getContainer().querySelectorAll('.leaflet-control')]).map(e => e.getBoundingClientRect()).filter(r => r.width).map(r => [r.left - cR.left - 50, r.top - cR.top - 13, r.right - cR.left + 50, r.bottom - cR.top + 13]);
+  const cR = map.getContainer().getBoundingClientRect(), caches = ['ventP', 'vagP', 'ventR', 'vagR', 'medaillon', 'medChoix', 'medAfficher', 'legendeC', 'barrePlein', 'bSortir'].map(i => $(i)).filter(Boolean).concat([...map.getContainer().querySelectorAll('.leaflet-control')]).map(e => e.getBoundingClientRect()).filter(r => r.width).map(r => [r.left - cR.left - 50, r.top - cR.top - 13, r.right - cR.left + 50, r.bottom - cR.top + 13]);
   for (const { b } of l) for (const f of [.5, .35, .65, .2, .8]) {
     const p = b.q[Math.floor((b.q.length - 1) * f)], c = P0(p); if (c.x < 50 || c.y < 14 || c.x > Z.x - 50 || c.y > Z.y - 14 || caches.some(r => c.x > r[0] && c.x < r[2] && c.y > r[1] && c.y < r[3])) continue;
     if (pris.some(o => Math.abs(o.x - c.x) < (Seances.pref('fiche.bordsC', 'vitesse') === 'vitesse' ? 104 : 132) && Math.abs(o.y - c.y) < 25)) continue; pris.push(c);
@@ -1413,7 +1470,7 @@ function rendre(sonner = false) {
   $('apercu').firstChild.textContent = g ? g.titre : 'montre'; $('apercu').lastChild.textContent = g ? (g.lignes ? g.texte.replace(/ /g, '\n') : g.texte) : '–';
   if (playing && relais.actif && +$('speed').value === 1) relaisPas(cur, analysis, fix.course, armed, tt => hauteurAt({ lon: fix.lon, t: tt }));
   $('sH').textContent = W.toFixed(1); { const vv = Seances.vit(fix.speed, 0); $('sV').textContent = vv.n; $('sVu').textContent = vv.u; } $('sCap').textContent = enCap(Magnetique.mag(fix.course, fix));
-  $('clock').textContent = `${heure(cur)}  (+${fmtDuree(cur - pts[0].t)})`;
+  $('clock').textContent = compact ? heure(cur) : `${heure(cur)}  (+${fmtDuree(cur - pts[0].t)})`; majTemps();
   majPastilleVent();
   boat.setLatLng([fix.lat, fix.lon]);
   if ($('follow').checked && !map.getBounds().pad(-0.2).contains(boat.getLatLng())) map.panTo(boat.getLatLng(), { animate: false });
@@ -1432,7 +1489,7 @@ function tickLecture() {
 }
 let playTimer = null;
 function togglePlay(on = !playing) {
-  playing = on; $('play').textContent = on ? '⏸' : '▶';
+  playing = on; $('play').textContent = $('playP').textContent = on ? '⏸' : '▶'; $('playP').setAttribute('aria-label', on ? 'Pause' : 'Lecture');
   clearInterval(playTimer); lastTick = null;
   if (on) {
     audio(); if (cur >= pts[pts.length - 1].t) cur = pts[0].t; playTimer = setInterval(tickLecture, 100);
@@ -1578,7 +1635,7 @@ function placerVues() {
     const el = $(id), cible = v === vuePrinc ? $('principal') : v === vueMed && medVisible ? $('medContenu') : $('reserve');
     if (el.parentNode !== cible) cible.append(el);
   }
-  $('medaillon').hidden = !medVisible; $('medChoix').hidden = !medVisible; $('medAfficher').hidden = medVisible;
+  $('medaillon').hidden = !medVisible; $('medChoix').hidden = $('medPlus').hidden = !medVisible; $('scene').classList.remove('choix'); $('medAfficher').hidden = medVisible;
   $('medLab').textContent = NOMS_VUES[vueMed];
   // les boutons choisissent ce qui n'est pas la carte (dans le médaillon, ou en grand si la carte est dans le médaillon)
   const autre = vuePrinc === 'carte' ? vueMed : vuePrinc;
@@ -1640,11 +1697,11 @@ function echelleTrace() {
 function majLegendeC() {
   document.querySelectorAll('#legendeC .modes button').forEach(b => b.classList.toggle('sel', b.dataset.v === modeTrace));
   const e = echelleTrace(); $('legendeGrad').hidden = !e || e.categ; $('legendeAll').hidden = !(e && e.categ) || modeTrace === 'vagues'; $('legendeVag').hidden = !(e && modeTrace === 'vagues'); $('legendeRec').hidden = !surfR || !surfR.foil;
-  const red = Seances.pref('fiche.legReduite', false); $('legendeC').classList.toggle('red', red); $('legV').hidden = !red || !!e;
+  const red = Seances.pref(legK(), compact); $('legendeC').classList.toggle('red', red); $('legV').hidden = !red || !!e;
   $('legR').textContent = red ? '▴' : '▾'; $('legR').title = red ? 'Afficher les réglages de couleur' : 'Réduire à l\'échelle'; $('legR').setAttribute('aria-label', $('legR').title);
   if (e && !e.categ) { $('gradC').style.background = `linear-gradient(90deg,${RAMPE[modeTrace].join(',')})`; [$('gradMin').textContent, $('gradMil').textContent, $('gradMax').textContent] = e.lib; }
 }
-$('legendeC').addEventListener('click', e => { const red = Seances.pref('fiche.legReduite', false); if (red || e.target === $('legR')) { Seances.setPref('fiche.legReduite', !red); majLegendeC(); } });
+$('legendeC').addEventListener('click', e => { const red = Seances.pref(legK(), compact); if (red || e.target === $('legR')) { Seances.setPref(legK(), !red); majLegendeC(); } });
 document.querySelectorAll('#legendeC .modes button').forEach(b => b.onclick = () => { modeTrace = b.dataset.v; Seances.setPref('fiche.couleur', modeTrace); if (pts.length) { dessinerTrace(); dessinerBords(); } majLegendeC(); });
 
 // =====================================================================
@@ -1885,6 +1942,13 @@ $('bMenu').onclick = () => {
     if (Seances.aVent(s.sport)) l.append(menuAction('⚑', 'Parcours de régate', 'manches, bouées et VMG de chaque bord', () => { location.href = 'regate.html?id=' + encodeURIComponent(s.id); }));
     l.append(menuAction('⚡', 'Corriger une vitesse', 'retirer une pointe fausse du GPS', corrige('vitesse')), menuAction('✂', 'Rogner la séance', "retirer le trajet en voiture, l'attente à terre…", corrige('rogner')));
   }
+  if (compact && pts.length) {   // commandes que l'affichage compact ne montre pas
+    l.append(menuAction('📊', 'Stats détaillées', 'tous les chiffres de la séance (ou glisse le bandeau vers le haut)', () => ouvrirResume()));
+    l.append(menuAction('◎', 'Suivre le rider : ' + ($('follow').checked ? 'oui' : 'non'), 'la carte se déplace avec le curseur', () => $('follow').click()));
+    l.append(menuAction('↕', tl.classList.contains('haute') ? 'Frise basse' : 'Frise haute', 'hauteur des courbes sous la carte', () => $('zHaut').click()));
+  }
+  { const p = Seances.pref('fiche.compact', 'auto'), N = { auto: 'automatique', oui: 'oui', non: 'non' }, s = { auto: 'oui', oui: 'non', non: 'auto' };
+    l.append(menuAction('⛶', 'Affichage compact : ' + N[p], `plus de place pour la carte ; automatique : petits écrans. Touche pour passer à « ${N[s[p]]} »`, () => { Seances.setPref('fiche.compact', s[p]); changerCompact(); })); }
   l.append(menuAction('⚙', 'Réglages du rejeu', 'marée, eau minimale, angles, sons, montre', () => { $('fReglages').hidden = false; }));
   $('fMenu').hidden = false;
 };
@@ -1959,8 +2023,7 @@ function majVent() {
   if (sansAll && modeTrace === 'allure') modeTrace = 'vitesse';
   majPastilleVent(); if (pts.length && pts[0].W != null) dessinerTrace(); majLegendeC(); majResume(); dessinerFrise();
 }
-const roseSVG = (deg, taille = 38, houle) => `<svg viewBox="0 0 38 38" width="${taille}" height="${taille}"><circle cx="19" cy="19" r="17" fill="#0b2024" stroke="#1f5a57"/><text x="19" y="8" fill="#7fb8b2" font-size="6" text-anchor="middle">N</text>
-  <g transform="rotate(${deg} 19 19)">${houle ? '<path d="M19 7 q4.5 2.7 0 5.4 t0 5.4 t0 5.4" fill="none" stroke="#8fb4ff" stroke-width="2.4" stroke-linecap="round"/>' : '<line x1="19" y1="8" x2="19" y2="30" stroke="#5ee6d6" stroke-width="2.4"/>'}<path d="M19 31 L14 23 L24 23Z" fill="${houle ? '#8fb4ff' : '#5ee6d6'}"/></g></svg>`; // flèche : où va le vent ; ondulée et bleue : où vont les vagues
+const roseSVG = Vent.rose;
 function majPastilleVent() {
   const el = $('ventP'), rond = $('ventR');
   if (!pts.length || !idVent || (!ventCourant && ventCherche)) { el.hidden = rond.hidden = true; return; }
