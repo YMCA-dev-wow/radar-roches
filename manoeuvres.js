@@ -2,15 +2,17 @@
 // Une manœuvre se lit entre deux bords stables. Son type vient de la trajectoire AU DÉBUT, tant que le rider avance encore :
 //   il abat (s'éloigne du vent) → jibe ; il lofe (vient vers le vent) → tack ;
 //   il tombe en fin de virage et met plus de 2 min à repartir, ou ne repart pas → jibe ou tack raté, si l'axe du vent était passé ;
+//   il s'arrête dans le virage et ne navigue presque plus ensuite → fin de session, pas comptée ;
 //   il s'arrête sans avoir tourné, puis repart de l'autre côté → « droit » : chute en ligne droite, comptée ni l'un ni l'autre.
 // Deux vitesses mini par manœuvre, comparées au seuil du sport (Plus → Sports) à l'affichage, pas ici :
 //   vir  : jusqu'à ce que le nouveau bord soit pris (cap à 60° au-delà du vent arrière en jibe, à 40° du vent en tack) → « réussi » ;
 //   vmin : relance comprise, jusqu'au bord stable suivant → « enchaîné ». Une chute au changement de pied ne fait donc pas rater le jibe.
 'use strict';
 const Manoeuvres = (() => {
-  const VERSION = 4;            // à augmenter quand la détection change (résultats en cache recalculés)
+  const VERSION = 5;            // à augmenter quand la détection change (résultats en cache recalculés)
   const ROT_MIN = 30;           // virage (°) à partir duquel la manœuvre est engagée
   const TROU_MAX = 120;         // s entre les deux bords ; au-delà c'est une pause (la fin du premier est quand même examinée : chutes)
+  const FIN = 30;               // s : arrêté dans le virage, puis moins que ça de navigation jusqu'à la fin de la trace → descente de la planche, pas une manœuvre
   const AXE = 25;               // ° : bord presque face au vent ou plein vent arrière, amure incertaine
   const rad = Math.PI / 180, d180 = x => ((x % 360) + 540) % 360 - 180;
   const cap = (a, b) => (Math.atan2((b.lon - a.lon) * Math.cos(a.lat * rad), b.lat - a.lat) / rad + 360) % 360;
@@ -161,7 +163,8 @@ const Manoeuvres = (() => {
       let vsr = 0; for (let s = y.a; s < y.a + 10; s++) vsr += at[Math.min(n, s)].v / 10;
       R.push({ t: at[e].t, type, ve, vmin, vir: Math.max(vmin, virage(x.b, fin, type, rx)), vs: vsr, rot: Math.round(rot), amure: rx > 0 ? 'tribord' : 'babord', arret, lat: at[e].lat, lon: at[e].lon, t0: at[x.b].t, t1: at[fin].t });
     }
-    return R;
+    const navApres = t => G.reduce((z, g) => z + Math.max(0, g.b + 10 - Math.max(g.a, (t - at[0].t) / 1000)), 0);
+    return R.filter(m => m.vmin >= 1 || navApres(m.t) >= FIN);
   }
 
   // Pointe du virage : point de la manœuvre le plus loin en travers du vent, côté du bord d'entrée (la trace y est dans l'axe du vent).

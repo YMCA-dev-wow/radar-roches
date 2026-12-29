@@ -830,7 +830,7 @@ function dessinerFrise() {
   const zHaut = Math.min(Math.max(wmax, ...cs), wmax + 6) + 0.6,   // terre : coupée à 6 m au-dessus de l'eau, un passage à terre n'écrase plus le reste
     zBas = Math.min(wmin - seuil - 1, Math.max(wmin - 15, Math.min(...cs, wmin - 4) - 0.8)); // fond jusqu'à 15 m sous la surface
   const yZ = z => yC + hC - (Math.max(zBas, Math.min(zHaut, z)) - zBas) / (zHaut - zBas) * hC;
-  const pas = zHaut - zBas > 14 ? 5 : 2;
+  const pas = zHaut - zBas > 14 || (zHaut - zBas) / 2 * 13 * k > hC ? 5 : 2;   // graduations à 13 px au moins
   g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = k; g.fillStyle = '#5d6b7a';
   const eauOn = !!courbes.eau, fondOn = !!courbes.fond; $('valEau').hidden = !eauOn; $('valFond').hidden = !fondOn;
   if (eauOn || fondOn) for (let z = Math.ceil(zBas / pas) * pas; z < zHaut; z += pas) { g.beginPath(); g.moveTo(0, yZ(z)); g.lineTo(W, yZ(z)); g.stroke(); g.fillText((z === 0 ? '0 (ZH)' : z + ' m'), 3 * k, yZ(z) - 2 * k); }

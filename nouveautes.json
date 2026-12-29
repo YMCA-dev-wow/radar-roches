@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 152,
+      "date": "2026-12-29",
+      "titre": "Fin de session et bulle de profondeur",
+      "points": [
+        "Descendre de la planche en fin de session n'est plus compté comme un jibe ou un tack. Les statistiques sont recalculées à l'ouverture des séances.",
+        "Repérage : la bulle de profondeur sous la croix se masque avec ✕ et se rouvre avec le bouton rond en haut à gauche.",
+        "Frise : graduations en mètres plus espacées."
+      ]
+    },
+    {
       "id": 151,
       "date": "2026-12-29",
       "titre": "Frise en plein écran, profondeur en repérage",
