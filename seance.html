@@ -153,7 +153,7 @@ function blocMan(B) {
   const lig = (x, un, pl) => x.n ? cellule(`${x.ok}<u>sur ${x.n}</u>`, (x.n > 1 ? pl + ' réussis' : un + ' réussi') + ` · ${Math.round(100 * x.ok / x.n)} %`) + cellule(`${x.ench}<u>sur ${x.n}</u>`, 'dont enchaînés') + cellule(x.ok ? V(x.garde) : '–', 'gardés en moyenne') : '';
   return `<div class="bloc"><div class="titreB">Jibes et tacks <a href="manoeuvres.html?seance=${encodeURIComponent(ID)}">Détail ›</a></div><div class="grille">${lig(B.jibe, 'jibe', 'jibes')}${lig(B.tack, 'tack', 'tacks')}</div>` +
     Manoeuvres.barres(man, sM) +
-    `<div class="vide" style="cursor:default;font-size:11.5px">Vitesse la plus basse de chaque virage. Réussi : jamais sous ${S.vit(sM).n.replace(/,0$/, '')} ${S.vit(sM).u} dans le virage. Enchaîné : jusqu'au bord suivant (barre pâle : pas enchaîné).</div></div>`;
+    `<div class="vide" style="cursor:default;font-size:11.5px">Vitesse la plus basse de chaque virage. Réussi : jamais sous ${S.vit(sM).n.replace(/,0$/, '')} ${S.vit(sM).u} dans le virage et 8 s après. Enchaîné : jusqu'au bord suivant (barre pâle : pas enchaîné).</div></div>`;
 }
 
 // ---------- affichage ----------

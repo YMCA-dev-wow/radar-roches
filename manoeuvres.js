@@ -5,14 +5,15 @@
 //   il s'arrête dans le virage et ne navigue presque plus ensuite → fin de session, pas comptée ;
 //   il s'arrête sans avoir tourné, puis repart de l'autre côté → « droit » : chute en ligne droite, comptée ni l'un ni l'autre.
 // Deux vitesses mini par manœuvre, comparées au seuil du sport (Plus → Sports) à l'affichage, pas ici :
-//   vir  : jusqu'à ce que le nouveau bord soit pris (cap à 60° au-delà du vent arrière en jibe, à 40° du vent en tack) → « réussi » ;
-//   vmin : relance comprise, jusqu'au bord stable suivant → « enchaîné ». Une chute au changement de pied ne fait donc pas rater le jibe.
+//   vir  : jusqu'à ce que le nouveau bord soit pris (cap à 60° au-delà du vent arrière en jibe, à 40° du vent en tack), puis 8 s de plus → « réussi » ;
+//   vmin : relance comprise, jusqu'au bord stable suivant → « enchaîné ». Une chute plus de 8 s après la prise du nouveau bord ne fait donc pas rater la manœuvre.
 'use strict';
 const Manoeuvres = (() => {
-  const VERSION = 5;            // à augmenter quand la détection change (résultats en cache recalculés)
+  const VERSION = 6;            // à augmenter quand la détection change (résultats en cache recalculés)
   const ROT_MIN = 30;           // virage (°) à partir duquel la manœuvre est engagée
   const TROU_MAX = 120;         // s entre les deux bords ; au-delà c'est une pause (la fin du premier est quand même examinée : chutes)
   const FIN = 30;               // s : arrêté dans le virage, puis moins que ça de navigation jusqu'à la fin de la trace → descente de la planche, pas une manœuvre
+  const TENIR = 8;              // s après la prise du nouveau bord où la vitesse compte encore pour « réussi »
   const AXE = 25;               // ° : bord presque face au vent ou plein vent arrière, amure incertaine
   const rad = Math.PI / 180, d180 = x => ((x % 360) + 540) % 360 - 180;
   const cap = (a, b) => (Math.atan2((b.lon - a.lon) * Math.cos(a.lat * rad), b.lat - a.lat) / rad + 360) % 360;
@@ -117,7 +118,7 @@ const Manoeuvres = (() => {
     const virage = (a, fin, type, rx) => {
       let v = at[a].v, tenu = false, r0 = Math.abs(rx); for (let s = a + 1; s < fin; s++) {
         v = Math.min(v, at[s].v); if (type === 'droit') continue; const r = d180(Vent.a(W, at[s].t).dir - cap(at[s - 1], at[s + 1])) * Math.sign(rx);
-        const pris = r < 0 && (type === 'jibe' ? r >= -120 : r <= -40 && r > -120); if (pris && tenu) return v; tenu = pris && Math.abs(d180(r - r0)) < 90; r0 = r;
+        const pris = r < 0 && (type === 'jibe' ? r >= -120 : r <= -40 && r > -120); if (pris && tenu) { for (const q = Math.min(n, s + TENIR); s < q;) v = Math.min(v, at[++s].v); return v; } tenu = pris && Math.abs(d180(r - r0)) < 90; r0 = r;
       }
       return Math.min(v, at[fin].v);
     };

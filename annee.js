@@ -332,7 +332,7 @@ const Annee = (() => {
         <div class="anGrille">${T.ok ? tuile(vU(T.garde)[0], vU(T.garde)[1], 'gardés en moyenne') : ''}${tuile(T.ench || 0, '', 'dont enchaînés')}${T.serie > 1 ? tuile(T.serie, '', 'enchaînés d\'affilée, record') : ''}
         ${U.n ? tuile(U.ok + ' / ' + U.n, '', autre + ' réussis') : ''}
         ${b ? tuile(b.ok + ' / ' + b.n, '', 'meilleure séance · ' + dateC(b.s.t0), 'anLien" data-s="' + esc(b.s.id)) : ''}</div>
-        <div class="anNote">Réussi : la vitesse ne descend jamais sous ${sn.replace(/,0$/, '')} ${su} pendant le virage ; enchaîné : jusqu'au bord suivant (seuil réglable par sport dans Plus → Réglages généraux). Les chutes en ligne droite ne comptent pas.</div>` });
+        <div class="anNote">Réussi : la vitesse ne descend jamais sous ${sn.replace(/,0$/, '')} ${su} pendant le virage et 8 s après ; enchaîné : jusqu'au bord suivant (seuil réglable par sport dans Plus → Réglages généraux). Les chutes en ligne droite ne comptent pas.</div>` });
     }
     // 6. lieux
     {
