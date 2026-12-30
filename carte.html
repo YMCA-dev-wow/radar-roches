@@ -109,12 +109,19 @@
   .msgRep { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 500; pointer-events: none; background: rgba(7, 19, 24, .88);
     border: 1px solid var(--ln); border-radius: 999px; padding: 5px 12px; font-size: 13px; white-space: nowrap; }
   .msgRep:empty { display: none; }
+  #bSpots { display: none; } body.rep #bSpots { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; margin: -6px 0; font-size: 14px; color: var(--ac); }
+  .ligneS { display: flex; align-items: center; border-top: 1px solid var(--ln); } .ligneS button { background: none; border: 0; border-radius: 0; color: var(--tx); }
+  .ligneS .va { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 4px; text-align: left; } .ligneS .va svg { flex: none; color: var(--ac); } .ligneS .va span { min-width: 0; }
+  .ligneS b { display: block; font-size: 15.5px; font-weight: 600; overflow-wrap: anywhere; } .ligneS small { color: var(--mu); font-size: 12.5px; } .ligneS .pl { flex: none; width: 44px; height: 48px; padding: 0; justify-content: center; font-size: 20px; color: var(--mu); }
+  .menuS { position: fixed; z-index: 60; min-width: 220px; background: var(--p2); border: 1px solid var(--ln2); border-radius: 12px; padding: 4px; box-shadow: 0 8px 24px rgba(0, 0, 0, .6); }
+  .menuS button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 11px 12px; font-size: 14.5px; color: var(--tx); } .menuS .sup { color: #ff6b5b; }
+  .piedS { display: flex; gap: 10px; margin-top: 14px; } .piedS button { flex: 1; justify-content: center; text-align: center; }
   .legRep { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--mu); margin-top: 6px; }
   .legRep i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 </style>
 </head>
 <body data-onglet="plus">
-<header><a class="retour" href="index.html" id="retour">‹</a><h1 id="titreP">Carte et téléchargements</h1></header>
+<header><a class="retour" href="index.html" id="retour">‹</a><h1 id="titreP">Carte et téléchargements</h1><button type="button" id="bSpots"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-6.500-6-6.500-11a6.500 6.500 0 0 1 13 0c0 5-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.300"/></svg>Spots</button></header>
 <script>if (location.hash === '#reperage') { document.body.classList.add('rep'); document.getElementById('titreP').textContent = document.title = 'Repérage'; }   // dès l'affichage : pas d'aperçu de l'autre page</script>
 <div class="carteBloc"><div id="map"></div><div class="astuce" id="astuce">Touche une zone pour la télécharger</div>
   <div class="pillH" id="pillH"><small id="pillHt">hauteur d'eau</small><b id="pillHv">–</b> <small id="pillHs" style="display:inline"></small></div>
@@ -217,6 +224,11 @@
     Outil de préparation : il ne remplace ni les cartes marines ni la vigilance sur l'eau.</p>
 </section>
 
+<div class="feuille" id="fSpots" role="dialog" aria-label="Mes spots"><div class="in"><h2 style="margin:0 0 8px;font-size:18px;text-transform:none;letter-spacing:0;color:var(--tx)">Mes spots</h2><div id="listeS"></div>
+  <div class="piedS"><button type="button" class="primary" id="ajoutS">＋ Enregistrer la vue actuelle</button></div></div></div>
+<dialog id="dlgSpot"><form method="dialog" id="formSpot"><h2 id="titreS" style="margin:0 0 10px;font-size:18px;text-transform:none;letter-spacing:0;color:var(--tx)">Nouveau spot</h2>
+  <input type="text" id="nomS" maxlength="60" autocomplete="off" enterkeyhint="done" aria-label="Nom du spot"><div class="sub" id="aideS" style="margin-top:8px">Cadrage et zoom de la carte affichée.</div>
+  <div class="piedS"><button type="button" id="annulS">Annuler</button><button type="submit" class="primary">Enregistrer</button></div></form></dialog>
 <dialog id="dlgPartage">
   <form method="dialog" id="formPartage">
     <h3 style="margin-top:0">Partager mes roches</h3>
@@ -1066,6 +1078,55 @@ function appliquerCalques() {
   }
   majRelief();
 }
+// ---------- Spots : cadrages nommés, carte.spots = [{ id, nom, lat, lon, z, u (dernière utilisation, ms) }] ----------
+const spots = () => { const l = lireLS('carte.spots', []); return (Array.isArray(l) ? l : []).filter(s => s && isFinite(s.lat) && isFinite(s.lon) && isFinite(s.z)).sort((a, b) => (b.u || 0) - (a.u || 0)); };
+const garderS = l => { try { localStorage.setItem('carte.spots', JSON.stringify(l)); return true; } catch { alert('Mémoire pleine : spot non enregistré.'); return false; } };
+const vueS = () => { const c = map.getCenter(); return { lat: +c.lat.toFixed(6), lon: +c.lng.toFixed(6), z: map.getZoom() }; };
+let menuS = null, spotEdite = null;
+const fermerMenuS = () => { if (menuS) { menuS.remove(); menuS = null; } };
+const masquerSpots = () => { fermerMenuS(); $('dlgSpot').close(); $('fSpots').classList.remove('on'); };
+// le geste retour ferme la liste sans quitter le repérage
+const fermerSpots = () => { const h = history.state && history.state.spots; masquerSpots(); if (h) history.back(); };
+window.addEventListener('popstate', () => { if (!(history.state && history.state.spots)) masquerSpots(); });
+$('bSpots').onclick = () => { listeSpots(); $('fSpots').classList.add('on'); if (!(history.state && history.state.spots)) history.pushState({ spots: 1 }, ''); };
+$('fSpots').onclick = e => { if (e.target === $('fSpots')) fermerSpots(); };
+document.addEventListener('pointerdown', e => { if (menuS && !menuS.contains(e.target) && !e.target.closest('.pl')) fermerMenuS(); });
+$('fSpots').querySelector('.in').addEventListener('scroll', fermerMenuS);
+const nb3 = v => v.toFixed(3).replace('.', ',').replace('-', '−');
+function listeSpots() {
+  fermerMenuS(); const z = $('listeS'), l = spots(); z.innerHTML = '';
+  if (!l.length) z.append(texte('div', 'Aucun spot pour l\'instant. Cadre la carte comme tu veux la retrouver, puis enregistre la vue.', 'sub'));
+  for (const s of l) {
+    const d = texte('div', '', 'ligneS'), va = texte('button', '', 'va'), t = document.createElement('span'), pl = texte('button', '⋮', 'pl'); va.type = pl.type = 'button';
+    va.append($('bSpots').querySelector('svg').cloneNode(true), t); t.append(texte('b', s.nom), texte('small', `${nb3(s.lat)} · ${nb3(s.lon)} · zoom ${s.z}`));
+    va.onclick = () => { garderS(spots().map(x => x.id === s.id ? { ...x, u: Date.now() } : x)); fermerSpots(); scrollTo(0, 0); map.setView([s.lat, s.lon], s.z, { animate: false }); };
+    pl.setAttribute('aria-label', 'Options de ' + s.nom); pl.onclick = () => ouvrirMenuS(s, pl);
+    d.append(va, pl); z.append(d);
+  }
+}
+function ouvrirMenuS(s, pl) {
+  const deja = menuS && menuS.dataset.id === s.id; fermerMenuS(); if (deja) return;
+  menuS = texte('div', '', 'menuS'); menuS.dataset.id = s.id;
+  const b = (t, f, c) => { const x = texte('button', t, c); x.type = 'button'; x.onclick = () => { fermerMenuS(); f(); }; menuS.append(x); };
+  b('Renommer', () => nommerSpot(s));
+  b('Remplacer par la vue actuelle', () => { if (confirm(`Remplacer le cadrage de « ${s.nom} » par la carte affichée ?`)) { garderS(spots().map(x => x.id === s.id ? { ...x, ...vueS() } : x)); listeSpots(); } });
+  b('Supprimer', () => { if (confirm(`Supprimer le spot « ${s.nom} » ?`)) { garderS(spots().filter(x => x.id !== s.id)); listeSpots(); } }, 'sup');
+  document.body.append(menuS); const r = pl.getBoundingClientRect(), h = menuS.offsetHeight;
+  menuS.style.right = Math.max(8, innerWidth - r.right) + 'px'; menuS.style.top = (r.bottom + h + 8 > innerHeight ? Math.max(8, r.top - h) : r.bottom) + 'px';
+}
+// s : spot à renommer ; sans s, nouveau spot (nom proposé : plage ou localité la plus proche du centre)
+function nommerSpot(s) {
+  spotEdite = s || null; const c = $('nomS'), v = vueS(); c.value = s ? s.nom : ''; $('titreS').textContent = s ? 'Renommer le spot' : 'Nouveau spot'; $('aideS').hidden = !!s;
+  $('dlgSpot').showModal(); c.focus(); c.select();
+  if (!s) Seances.nomAuto([v.lat, v.lon]).then(n => { if (n && !c.value && $('dlgSpot').open && !spotEdite) { c.value = n; c.select(); } }).catch(() => {});
+}
+$('ajoutS').onclick = () => nommerSpot(); $('annulS').onclick = () => $('dlgSpot').close();
+$('formSpot').onsubmit = e => {
+  const nom = $('nomS').value.trim(); if (!nom) { e.preventDefault(); $('nomS').focus(); return; }
+  if (spotEdite) garderS(spots().map(x => x.id === spotEdite.id ? { ...x, nom } : x));
+  else garderS([{ id: 's' + Date.now().toString(36), nom, ...vueS(), u: Date.now() }, ...spots()]);
+  listeSpots();
+};
 async function ouvrirReperage() {
   if (DEPUIS_RADAR) $('retour').href = 'radar.html';
   vueRep = true; document.body.classList.add('rep'); $('titreP').textContent = document.title = 'Repérage';

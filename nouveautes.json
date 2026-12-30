@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 159,
+      "date": "2026-12-30",
+      "titre": "Repérage : tes spots",
+      "points": [
+        "Le bouton Spots, en haut à droite, enregistre la vue de la carte (cadrage et zoom) sous le nom de ton choix.",
+        "Toucher un spot y ramène la carte ; le jour et l'heure choisis ne changent pas.",
+        "Le menu ⋮ d'un spot permet de le renommer, de le recadrer ou de le supprimer. Les spots sont inclus dans la sauvegarde."
+      ]
+    },
+    {
       "id": 158,
       "date": "2026-12-30",
       "titre": "Repérage : ouverture sur la carte",

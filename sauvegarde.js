@@ -182,7 +182,7 @@ const Sauvegarde = (() => {
         const supB = (b.supprimes || []).map(id2), sup = new Set([...supB, ...(m.supprimes || []).filter(x => !venus.has(x))]);
         poser(k, JSON.stringify({ ...b, ...m, seances: fondre(m.seances || {}, cles(b.seances)), corr: fondre(m.corr || {}, cles(b.corr)), groupes: g, supprimes: [...sup] }));
       } else if (k === 'radar.terre' && b) poser(k, JSON.stringify({ ...cles(b), ...(a || {}) }));
-      else if (k === 'radar.sports' && Array.isArray(a) && Array.isArray(b)) poser(k, JSON.stringify(parId(a, b)));
+      else if ((k === 'radar.sports' || k === 'carte.spots') && Array.isArray(a) && Array.isArray(b)) poser(k, JSON.stringify(parId(a, b)));
       else if (k === 'radar.quiver' && a && b && a.categories && b.categories) {
         const c = parId(a.categories, b.categories).map(x => { const p = a.categories.find(q => q.id === x.id), q = b.categories.find(y => y.id === x.id); return p && q ? { ...x, items: parId(p.items || [], q.items || []) } : x; });
         poser(k, JSON.stringify({ ...(remplacer ? b : a), categories: c }));
