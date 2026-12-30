@@ -67,14 +67,29 @@ const Manoeuvres = (() => {
     return { at, n, G: L };
   }
 
+  // Changement de cap durable sans changer d'amure (abattée à la bouée au vent, lofée à la bouée sous le vent) : le virage est trop progressif pour
+  // arrêter un bord stable. Bord coupé là où deux caps tenus 15 s au moins sont écartés de VIRAGE_BORD au moins ; le virage n'est dans aucun des deux.
+  const VIRAGE_BORD = 35;
+  function couper(at, l) {
+    const N = l.b - l.a - 10; if (N < 30) return [l];
+    const C = []; for (let s = l.a; s <= l.b - 10; s++) { const c = cap(at[s], at[s + 10]), p = C[C.length - 1]; C.push(p == null ? c : p + d180(c - p)); }   // cap continu
+    const S = [0], S2 = [0]; for (const c of C) { S.push(S[S.length - 1] + c); S2.push(S2[S2.length - 1] + c * c); }
+    const err = (i, j) => S2[j] - S2[i] - (S[j] - S[i]) ** 2 / (j - i); let k = 0, mx = Infinity;
+    for (let i = 15; i <= C.length - 15; i++) { const x = err(0, i) + err(i, C.length); if (x < mx) { mx = x; k = i; } }
+    const c1 = capMed(C.slice(Math.max(0, k - 60), k)), c2 = capMed(C.slice(k, k + 60)); if (Math.abs(d180(c2 - c1)) < VIRAGE_BORD) return [l];
+    let e = k - 1, d = k; while (e > 0 && Math.abs(d180(C[e] - c1)) > 15) e--; while (d < C.length - 1 && Math.abs(d180(C[d] - c2)) > 15) d++;
+    const f = Math.min(e + 10, Math.max(e, (e + 10 + d) >> 1)), g = Math.max(d, f);   // caps mesurés sur 10 s : les deux morceaux ne se recouvrent pas
+    return [...(e >= 5 ? couper(at, { a: l.a, b: l.a + f }) : []), ...(C.length - 1 - d >= 5 ? couper(at, { a: l.a + g, b: l.b }) : [])];
+  }
+
   // Bords pour l'affichage → [{ t0, t1, lat, lon (milieu), cap (de bout en bout, °), ang (au vent, 0-180), v (moyenne, m/s) }]
   // entiers : bords non coupés aux empannages en douceur (direction du vent d'après la trace : le vent n'y est pas encore sûr).
-  // Deux bords stables qui se suivent sans virage n'en font qu'un.
+  // Deux bords stables qui se suivent sans virage n'en font qu'un ; un bord qui change durablement de cap en fait plusieurs (couper).
   function bords(pts, W, entiers) {
     const z = W && pts && pts.length >= 30 ? stables(pts) : null; if (!z) return [];
     const { at, n, G } = entiers ? z : separer(z, W), capB = l => cap(at[l.a], at[l.b]), L = [];
     for (const g of G) { const l = { a: g.a, b: Math.min(n, g.b + 10) }, p = L[L.length - 1]; if (p && l.a - p.b < 5 && Math.abs(d180(capB(l) - capB(p))) < 25) p.b = l.b; else L.push(l); }
-    return L.map(l => {
+    return (entiers ? L : L.flatMap(l => couper(at, l))).map(l => {
       let v = 0; for (let s = l.a; s <= l.b; s++) v += at[s].v; const m = at[(l.a + l.b) >> 1], c = capB(l);
       return { t0: at[l.a].t, t1: at[l.b].t, t: m.t, lat: m.lat, lon: m.lon, cap: c, ang: Math.abs(d180(Vent.a(W, m.t).dir - c)), v: v / (l.b - l.a + 1) };
     });

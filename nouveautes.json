@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 157,
+      "date": "2026-12-30",
+      "titre": "Bords coupés aux bouées, Repérage plus direct",
+      "points": [
+        "Un bord s'arrête maintenant quand le cap change durablement, même en douceur : le près et le portant ne sont plus mélangés à la bouée au vent.",
+        "Repérage : les fonds lisses (sable, vase) sont affichés par défaut, et ton choix est gardé.",
+        "Repérage s'ouvre directement, sans passer par la page des téléchargements."
+      ]
+    },
+    {
       "id": 156,
       "date": "2026-12-30",
       "titre": "Repérage : défilement corrigé",
