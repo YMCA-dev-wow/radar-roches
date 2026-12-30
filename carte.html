@@ -66,7 +66,7 @@
   .legendeCarte { background: rgba(7, 19, 24, .85); color: var(--tx); border: 1px solid var(--ln); border-radius: 10px; padding: 6px 9px; font-size: 12px; line-height: 1.7; }
   .legendeCarte i { display: inline-block; width: 16px; height: 0; border-top: 3px dashed; margin-right: 6px; vertical-align: middle; }
   /* deux pages : carte.html (zones, applis montre, jeux partagés) et carte.html#reperage (marée du jour, roches à la hauteur d'eau choisie) */
-  body.rep #map { height: calc(100dvh - 440px); min-height: 260px; }
+  body.rep #map { height: calc(100dvh - 440px); min-height: 280px; }
   body.rep .couches, body.rep main, body.rep #astuce, body.rep .legendeCarte { display: none; }
   body:not(.rep) #reperage, body:not(.rep) .pillH, body:not(.rep) .msgRep { display: none; }
   #reperage { padding: 10px 16px 96px; max-width: 760px; margin: 0 auto; }
@@ -81,9 +81,14 @@
   .rl input[type=date] { width: auto; flex: 1; }
   .rl input[type=checkbox] { width: auto; }
   .rl b { font-variant-numeric: tabular-nums; min-width: 58px; text-align: right; }
-  .bloc h4 .jourM { margin-left: auto; display: flex; align-items: center; gap: 2px; } .bloc h4 .jourM button { margin: 0; font-size: 20px; line-height: 1; width: 38px; height: 34px; padding: 0; justify-content: center; border: 0; background: none; color: var(--ac); }
-  .bloc h4 .jourM input { width: auto; font-size: 13px; padding: 5px 6px; }
-  #mCourbe { touch-action: pan-y; cursor: ew-resize; user-select: none; } #mCourbe svg { display: block; width: 100%; overflow: visible; }
+  .jourM { display: flex; align-items: center; gap: 4px; } .jourM button { padding: 0; height: 34px; justify-content: center; } #mAvant, #mApres { font-size: 22px; line-height: 1; width: 34px; border: 0; background: none; color: var(--ac); flex: none; }
+  .jourM input { width: auto; flex: 0 1 auto; min-width: 0; font-size: 13px; padding: 5px 6px; } .jourM b { flex: 1; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #bNuit { font-size: 12.5px; padding: 0 9px; border-radius: 9px; border: 1px solid var(--ln2); background: none; color: var(--mu); flex: none; } #bNuit.on { border-color: var(--ac); color: var(--ac); }
+  .gra { padding: 6px 12px; } .titG { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 0; border: 0; background: none; border-radius: 0; text-align: left; } .titG i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .titG .n { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--mu); } .titG .v { flex: 1; min-width: 0; text-align: right; font-size: 13px; color: var(--mu); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .titG .v b { font-size: 16px; color: var(--tx); font-variant-numeric: tabular-nums; }
+  .titG .c { width: 18px; text-align: center; color: var(--ac); } .titG .c::after { content: '▴'; } .gra.red .titG .c::after { content: '▾'; } .gra.red .corpsG { display: none; }
+  .svgG { touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; } .svgG svg { display: block; width: 100%; overflow: visible; margin: 2px 0 4px; } .legG { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 11.5px; color: var(--mu); } .legG i { display: inline-block; width: 14px; border-top: 2.5px solid; vertical-align: middle; margin-right: 5px; } .legG i.d { border-top-style: dashed; }
+  .courC { position: absolute; z-index: 450; pointer-events: none; }
   .extM { display: flex; gap: 6px; margin: 8px 0; text-align: center; } .extM button { flex: 1; min-width: 0; display: block; background: var(--bg); border: 1px solid var(--ln); border-radius: 10px; padding: 6px 2px; color: var(--tx); font-size: 12px; line-height: 1.45; } .extM small { color: var(--mu); display: block; } .extM b { font-size: 15px; min-width: 0; text-align: center; font-variant-numeric: tabular-nums; } .extM em { font-style: normal; color: #ffd15c; display: block; min-height: 1.45em; }
   .lieuM { font-size: 12.5px; color: var(--mu); line-height: 1.4; margin: 0 0 6px; } .lieuM b { color: var(--tx); font-weight: 600; min-width: 0; }
   .croixC, #pastR { display: none; } body.rep .croixC { display: block; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; z-index: 480; pointer-events: none; background: linear-gradient(#071318, #071318) center/22px 4px no-repeat, linear-gradient(#071318, #071318) center/4px 22px no-repeat; } body.rep .croixC::after { content: ''; position: absolute; inset: 1px; background: linear-gradient(#fff, #fff) center/20px 2px no-repeat, linear-gradient(#fff, #fff) center/2px 20px no-repeat; }
@@ -94,7 +99,6 @@
   .past .mas { align-self: stretch; width: 30px; margin: -5px 0; padding: 0; background: none; border: 0; color: var(--mu); font-size: 13px; justify-content: center; } .rondM { width: 42px; height: 42px; padding: 0; border-radius: 50%; justify-content: center; background: rgba(7, 19, 24, .92); border: 1px solid var(--ln2); }
   .srcV { font-size: 9px; border-radius: 6px; padding: 0 5px; background: var(--p2); border: 1px solid var(--ln); margin-left: 3px; }
   body.rep .leaflet-top.leaflet-left { top: auto; bottom: 26px; }
-  .hEau { font-size: 20px; color: #5ac8fa; }
   details.repReg > summary { cursor: pointer; padding: 10px 4px; color: var(--ac); font-size: 14px; }
   #reperage input[type=range] { accent-color: var(--ac); }
   .pillH { position: absolute; right: 10px; top: 10px; z-index: 500; background: rgba(7, 19, 24, .92); border: 1px solid var(--ln2); border-radius: 12px;
@@ -168,18 +172,24 @@
 <!-- Repérage : préparer une session sur un spot (roches à la hauteur d'eau choisie) -->
 <section id="reperage">
   <div class="bloc">
-    <h4><span id="mTitre">Marée</span><span class="jourM"><button type="button" id="mAvant" aria-label="Jour précédent">‹</button><input type="date" id="rDate" aria-label="Jour"><button type="button" id="mApres" aria-label="Jour suivant">›</button></span></h4>
-    <div class="lieuM" id="mLieu"></div>
-    <div id="mCourbe" role="slider" tabindex="0" aria-label="Heure" aria-valuemin="0" aria-valuemax="1430"></div>
-    <div class="extM" id="mExt"></div>
-    <div class="rl"><span><span id="mQuand"></span><br><small id="mSens"></small></span><b class="hEau" id="mH">–</b></div>
+    <div class="jourM"><button type="button" id="mAvant" aria-label="Jour précédent">‹</button><input type="date" id="rDate" aria-label="Jour"><b id="mQuand"></b><button type="button" id="mApres" aria-label="Jour suivant">›</button><button type="button" id="bNuit" aria-pressed="true" title="Afficher ou masquer la nuit sur les graphes">☾ Nuit</button></div>
+    <div class="lieuM" id="mSoleil"></div>
     <div class="seg" id="modeEau"><button data-m="now">Maintenant</button><button data-m="date">Heure choisie</button><button data-m="force">Hauteur forcée</button></div>
     <div id="eauForce">
       <div class="rl"><span>Au-dessus du zéro des cartes</span><b id="rForceTxt">5,0 m</b></div>
       <input type="range" id="rForce" min="0" max="14" step="0.1" value="5" aria-label="Hauteur d'eau forcée">
       <div class="rl"><small>Basse mer de vives-eaux ≈ 1 m · pleine mer de vives-eaux ≈ 12 m (Saint-Malo)</small></div>
     </div>
+    <div class="lieuM" id="mLieu"></div>
   </div>
+  <div class="bloc gra" data-g="maree"><button type="button" class="titG"><i style="background:#5ac8fa"></i><span class="n">Marée</span><span class="v" id="vMaree"></span><span class="c"></span></button>
+    <div class="corpsG"><div class="svgG" id="mCourbe" role="slider" tabindex="0" aria-label="Heure" aria-valuemin="0" aria-valuemax="1430"></div><div class="extM" id="mExt"></div></div></div>
+  <div class="bloc gra" data-g="vent"><button type="button" class="titG"><i style="background:#9be15d"></i><span class="n">Vent</span><span class="v" id="vVent"></span><span class="c"></span></button>
+    <div class="corpsG"><div class="svgG" id="gVent"></div></div></div>
+  <div class="bloc gra" data-g="vagues"><button type="button" class="titG"><i style="background:#b79bff"></i><span class="n">Vagues</span><span class="v" id="vVagues"></span><span class="c"></span></button>
+    <div class="corpsG"><div class="svgG" id="gVagues"></div></div></div>
+  <div class="bloc gra" data-g="courant"><button type="button" class="titG"><i style="background:#ff8fb1"></i><span class="n">Courant</span><span class="v" id="vCourant"></span><span class="c"></span></button>
+    <div class="corpsG"><div class="svgG" id="gCourant"></div><label class="rl"><span>Flèches sur la carte</span><input type="checkbox" id="rCourant"></label></div></div>
   <details class="repReg"><summary>Couleurs des roches, fond de carte et calques</summary>
   <div class="bloc">
     <h4>Couleurs des roches<button type="button" id="rProfil">Valeurs du profil</button></h4>
@@ -202,7 +212,7 @@
     <div class="rl"><span>Limites des zones (téléphone, montre)</span><input type="checkbox" id="rLimites"></div>
   </div>
   </details>
-  <p class="sub">Relief Litto3D® Shom – IGN : celui des zones téléchargées, sinon lu en ligne. Marée prédite, sans l'effet de la météo. Vent : AROME (2 jours environ) puis ARPEGE, Météo-France ; vagues : Météo-France ; par Open-Meteo. Coefficients calculés d'après la marée de Brest, à 3 points près environ.
+  <p class="sub">Relief Litto3D® Shom – IGN : celui des zones téléchargées, sinon lu en ligne. Marée prédite, sans l'effet de la météo. Vent : AROME (2 jours environ) puis ARPEGE, Météo-France ; vagues au large : Météo-France ; par Open-Meteo. Courant de marée de surface : atlas 2D du Shom (doi 10.17183/ATLASCOURANTS2D_NETCDF, Licence Ouverte 2.0), modifié : interpolé selon l'heure et le coefficient, sans l'effet du vent ni des crues ; à utiliser en complément des cartes et ouvrages nautiques officiels. Coefficients calculés d'après la marée de Brest, à 3 points près environ.
     Outil de préparation : il ne remplace ni les cartes marines ni la vigilance sur l'eau.</p>
 </section>
 
@@ -250,6 +260,7 @@
 <script src="seances.js"></script>
 <script src="vent.js"></script>
 <script src="meteo_seances.js"></script>
+<script src="courants.js"></script>
 <script>
 'use strict';
 // Dépôt partagé (Supabase) : adresse du projet et clé publique « anon » (faites pour être publiques ; les règles de la base
@@ -829,11 +840,10 @@ function calculerRep() {
     $('pillHt').textContent = 'hauteur d\'eau · ' + (RP.mode === 'now' ? 'maintenant' : d.toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' ' + hmRep(d.getHours() * 60 + d.getMinutes()));
   }
   $('pillHv').textContent = fr1(W) + ' m'; $('pillHs').textContent = sens ? 'marée ' + sens : '';
-  $('mH').textContent = fr1(W) + ' m'; $('mSens').textContent = sens ? 'marée ' + sens + (RP.mode === 'date' ? ' · glisse le doigt sur la courbe' : ', mise à jour chaque minute') : 'au-dessus du zéro des cartes';
-  $('mQuand').textContent = RP.mode === 'force' ? 'Hauteur forcée' : `Hauteur d'eau ${RP.mode === 'now' ? 'maintenant' : 'à ' + hhmm(t)}`;
+  $('vMaree').innerHTML = `<b>${fr1(W)} m</b> ${sens || 'forcée'}`; $('mQuand').textContent = RP.mode === 'force' ? '' : hhmm(t);
   Wcroix = W; fondCroix(true);
   $('mLieu').innerHTML = lieuMaree(c);
-  dessinerMaree(c, t, W); majMeteoRep(c, t);
+  majNuit(c, t); dessinerMaree(c, t, W); majMeteoRep(c, t); majCourant(c, t);
   if (Wrep == null || Math.abs(W - Wrep) > 0.05) { Wrep = W; dangerRep.redraw(); }
 }
 // marée du jour au centre de la carte : courbe (pas de 10 min), pleines et basses mers, coefficients
@@ -864,15 +874,16 @@ function lieuMaree(c) {
 const metR = { cle: '', vent: null, vag: null, essai: 0 }, bulR = Object.assign({ vent: true, vag: true, fond: true }, lireLS('carte.bulles', {})), brutR = new Map();
 let minuteurMet = 0;
 function majMeteoRep(c, t) {
-  if (RP.mode === 'force') { metR.cle = ''; clearTimeout(minuteurMet); for (const k of ['ventB', 'ventO', 'vagB', 'vagO']) $(k).hidden = true; return; }
+  if (RP.mode === 'force') { metR.cle = ''; clearTimeout(minuteurMet); for (const k of ['ventB', 'ventO', 'vagB', 'vagO']) $(k).hidden = true; blocsG(['vent', 'vagues'], false); return; }
+  blocsG(['vent', 'vagues'], true);
   const d = new Date(t), t0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), cle = [c.lat.toFixed(2), c.lng.toFixed(2), t0].join();
   if (cle !== metR.cle) {
-    metR.cle = cle; metR.vent = metR.vag = null; clearTimeout(minuteurMet);
+    metR.cle = cle; metR.vent = metR.vag = null; metR.panne = metR.panneV = false; metR.t0 = t0; clearTimeout(minuteurMet);
     const lire = async () => {
       if (!brutR.has(cle)) {
         const f = [Vent.prevision(c.lat, c.lng, t0, t0 + 864e5), MeteoSeances.prevision(c.lat, c.lng, t0, t0 + 864e5)], [v, h] = await Promise.allSettled(f);
-        const o = { v: v.status === 'fulfilled' ? v.value : null, h: h.status === 'fulfilled' ? h.value : null }; if (o.v && o.h) brutR.set(cle, o); if (metR.cle !== cle) return; metR.vent = o.v; metR.vag = o.h; metR.panne = !o.v;
-      } else { const o = brutR.get(cle); metR.vent = o.v; metR.vag = o.h; metR.panne = false; }
+        const o = { v: v.status === 'fulfilled' ? v.value : null, h: h.status === 'fulfilled' ? h.value : null }; if (o.v && o.h) brutR.set(cle, o); if (metR.cle !== cle) return; metR.vent = o.v; metR.vag = o.h; metR.panne = !o.v; metR.panneV = !o.h;
+      } else { const o = brutR.get(cle); metR.vent = o.v; metR.vag = o.h; metR.panne = metR.panneV = false; }
       dessinerBulles();
     };
     brutR.has(cle) ? lire() : minuteurMet = setTimeout(lire, 600);   // carte en mouvement, jours qui défilent : une seule demande
@@ -888,7 +899,7 @@ function dessinerBulles() {
     : V ? `<div style="padding-left:8px"><b>Vent</b><small>pas de prévision ${V.length ? 'à cette heure' : 'ce jour'}</small></div>` : metR.panne ? '<div style="padding-left:8px"><b>Vent</b><small>prévision non reçue</small></div>' : '', w ? Vent.rose(w.dir) : '🌬');
   const r = a && (a.d != null ? Vent.rose(a.d, 38, true) : M);
   pose('vag', a ? r + `<div><b>${MeteoSeances.court(a)}</b><small>${a.d != null ? Vent.cardinal(a.d) + ' ' + Math.round(a.d) + '° ' : ''}<span class="srcV">${a.nom}</span></small>${b ? `<small>${b.nom.toLowerCase()} ${MeteoSeances.court(b)}</small>` : ''}</div>` : '', r);
-  $('pastR').hidden = false;
+  $('pastR').hidden = false; dessinerVent(w); dessinerVagues(m && Math.abs(m.t - t) < 54e5 ? m : null);
 }
 { const v = x => { bulR.fond = x; try { localStorage.setItem('carte.bulles', JSON.stringify(bulR)); } catch {} fondCroix(true); }; $('fondC').onclick = e => { if (e.target.closest('.mas')) v(false); }; $('fondO').onclick = () => v(true); }
 for (const k of ['vent', 'vag']) { const v = x => { bulR[k] = x; try { localStorage.setItem('carte.bulles', JSON.stringify(bulR)); } catch {} dessinerBulles(); }; $(k + 'B').onclick = e => { if (e.target.closest('.mas')) v(false); }; $(k + 'O').onclick = () => v(true); }
@@ -913,17 +924,126 @@ function coefficient(t) {
   return Math.max(20, Math.min(120, Math.round((M[n - 1][1] + 2 * M[n][1] + M[n + 1][1]) / 4 / 6.1)));
 }
 function dessinerMaree(c, t, W) {
-  const J = mareeJour(c), v = J.h.filter(isFinite); $('mTitre').textContent = 'Marée'; $('rDate').value = J.d;
+  const J = mareeJour(c), v = J.h.filter(isFinite); $('rDate').value = J.d;
   if (!v.length) { $('mCourbe').innerHTML = '<div class="sub">Pas de marée prédite pour ce jour.</div>'; $('mExt').innerHTML = ''; return; }
-  const force = RP.mode === 'force', lo = Math.min(0, ...v, force ? W : 0), hi = Math.max(...v, force ? W : 0) * 1.06, X = k => (k / 144 * 320).toFixed(1), Y = h => (100 - (h - lo) / (hi - lo) * 92).toFixed(1), P = J.h.map((h, k) => X(k) + ' ' + Y(h)), x = X((t - J.t0) / 600000);
-  $('mCourbe').innerHTML = `<svg viewBox="0 0 320 116"><path d="M0 100L${P.join('L')}L320 100Z" fill="#5ac8fa22"/><path d="M${P.join('L')}" fill="none" stroke="#5ac8fa" stroke-width="2.2"/>` +
-    (force ? `<line x1="0" x2="320" y1="${Y(W)}" y2="${Y(W)}" stroke="#ffb340" stroke-dasharray="4 3"/>` : `<line x1="${x}" x2="${x}" y1="2" y2="100" stroke="#fff" stroke-dasharray="2 3"/><circle cx="${x}" cy="${Y(W)}" r="5.5" fill="#fff" stroke="#071318" stroke-width="1.5"/>`) +
-    `<g fill="#8fb3bb" font-size="10">${[0, 6, 12, 18, 24].map(q => `<text x="${q / 24 * 320}" y="114" text-anchor="${q ? q === 24 ? 'end' : 'middle' : 'start'}">${q} h</text>`).join('')}</g></svg>`;
+  const force = RP.mode === 'force', lo = Math.min(0, ...v, force ? W : 0), hi = Math.max(...v, force ? W : 0) * 1.06, X = k => (k / 144 * 320).toFixed(1), Y = h => (100 - (h - lo) / (hi - lo) * 92).toFixed(1), P = J.h.map((h, k) => X(k) + ' ' + Y(h));
+  $('mCourbe').innerHTML = cadreG(116, 100, `<path d="M0 100L${P.join('L')}L320 100Z" fill="#5ac8fa22"/><path d="M${P.join('L')}" fill="none" stroke="#5ac8fa" stroke-width="2.2"/>` +
+    (force ? `<line x1="0" x2="320" y1="${Y(W)}" y2="${Y(W)}" stroke="#ffb340" stroke-dasharray="4 3"/>` : ''), force ? null : (t - J.t0) / 36e5, force ? null : Y(W));
   $('mCourbe').setAttribute('aria-valuenow', RP.minutes); $('mCourbe').setAttribute('aria-valuetext', `${hhmm(t)}, ${fr1(W)} mètres`);
   $('mExt').innerHTML = J.E.map((e, i) => `<button type="button" data-e="${i}"><small>${e.pm ? 'PM' : 'BM'}</small><b>${hhmm(e.t)}</b><small>${fr1(e.h)} m</small><em>${e.coef ? 'coef. ' + e.coef : ''}</em></button>`).join('');
   $('mExt').querySelectorAll('button').forEach(b => b.onclick = () => heureRep(J.d, Math.round((J.E[+b.dataset.e].t - J.t0) / 60000)));
 }
-// heure choisie sur la courbe (ou sur une pleine ou basse mer)
+// ---------- graphes du jour : marée, vent, vagues, courant ; même axe (0 à 24 h), même heure choisie, réductibles un à un ----------
+const GR = Object.assign({ maree: true, vent: true, vagues: true, courant: true, nuit: true, fleches: true }, lireLS('carte.graphes', {})), garderG = () => { try { localStorage.setItem('carte.graphes', JSON.stringify(GR)); } catch {} };
+const blocG = k => document.querySelector(`.gra[data-g=${k}]`), blocsG = (l, on) => l.forEach(k => { blocG(k).hidden = !on; });
+let soleil = null;   // [lever, coucher] en heures depuis minuit
+// cadre commun : nuit, courbe, heure choisie (x en heures, y du point), repères des heures
+function cadreG(h, bas, corps, x, y) {
+  const n = GR.nuit && soleil, X = q => (Math.max(0, Math.min(24, q)) / 24 * 320).toFixed(1), a = n && X(soleil[0]), b = n && X(soleil[1]);
+  return `<svg viewBox="0 0 320 ${h}">${n ? `<g fill="#000" fill-opacity=".38"><rect width="${a}" height="${bas}"/><rect x="${b}" width="${(320 - b).toFixed(1)}" height="${bas}"/></g><path d="M${a} 0V${bas}M${b} 0V${bas}" stroke="#ffd15c" stroke-opacity=".55" stroke-dasharray="2 3"/>` : ''}${corps}` +
+    (x == null ? '' : `<line x1="${X(x)}" x2="${X(x)}" y1="0" y2="${bas}" stroke="#fff" stroke-dasharray="2 3"/>${y == null ? '' : `<circle cx="${X(x)}" cy="${y}" r="5" fill="#fff" stroke="#071318" stroke-width="1.5"/>`}`) +
+    `<g fill="#8fb3bb" font-size="10">${[0, 6, 12, 18, 24].map(q => `<text x="${q / 24 * 320}" y="${h - 2}" text-anchor="${q ? q === 24 ? 'end' : 'middle' : 'start'}">${q} h</text>`).join('')}</g></svg>`;
+}
+const flecheG = (h, y, vers) => `<path d="M0-6L4 5L0 2.5L-4 5Z" fill="#d6f3f1" transform="translate(${(h / 24 * 320).toFixed(1)} ${y}) rotate(${Math.round(vers)})"/>`;
+// courbes d'une grandeur : l = [[heure, valeur]…] ; repères horizontaux arrondis ; max : plus grande valeur à montrer
+function echelleG(max, bas, u) {
+  const p = [.1, .2, .5, 1, 2, 5, 10, 20, 50].find(p => max / p <= 3.6) || 100, hi = Math.max(max * 1.08, p * 1.15), y = v => +(bas - v / hi * (bas - 5)).toFixed(1); let r = '';
+  for (let v = p; v < hi * .97; v += p) r += `<path d="M0 ${y(v)}H320" stroke="#7fb8b2" stroke-opacity=".22"/><text x="2" y="${y(v) - 2}" font-size="9" fill="#a9c9c6" stroke="#0b2024" stroke-width="3" paint-order="stroke">${String(+v.toFixed(1)).replace('.', ',')}${v === p ? ' ' + u : ''}</text>`;
+  return { y, r };
+}
+const traceG = (l, y) => l.map(([h, v], i) => `${i ? 'L' : 'M'}${(h / 24 * 320).toFixed(1)} ${y(v)}`).join('');
+// valeurs heure par heure du jour, prolongées aux deux bords : [[heure, ligne]…]
+const duJour = (L, t0, f) => L.map(x => [(f(x) - t0) / 36e5, x]).filter(([h]) => h >= 0 && h <= 24);
+const vitG = v => { const q = Seances.unites().v; return v * (q === 'kmh' ? 3.6 : q === 'ms' ? 1 : 1.94384); }, uV = () => Seances.vit(1).u;
+const heureG = () => (metR.t - metR.t0) / 36e5, msgG = (id, m) => { $(id).innerHTML = `<div class="sub" style="padding:4px 0 8px">${m}</div>`; };
+function dessinerVent(w) {
+  const V = metR.vent, l = V ? duJour(V, metR.t0, x => x[0]) : [];
+  $('vVent').innerHTML = w ? `<b>${Math.round(vitG(w.v))} ${uV()}</b> ${w.raf ? 'raf. ' + Math.round(vitG(w.raf)) + ' · ' : ''}${Vent.cardinal(w.dir)} ${Math.round(w.dir)}°` : '–';
+  if (l.length < 2) return msgG('gVent', V ? 'Pas de prévision de vent pour ce jour.' : metR.panne ? 'Prévision non reçue.' : 'Lecture de la prévision…');
+  const m = l.map(([h, x]) => [h, vitG(x[1])]), r = l.filter(([, x]) => x[2] != null).map(([h, x]) => [h, vitG(x[2])]), E = echelleG(Math.max(...m.map(x => x[1]), ...r.map(x => x[1])), 86, uV()), src = [...new Set(l.map(([, x]) => x[4]))].join(' puis ');
+  $('gVent').innerHTML = cadreG(120, 106, (r.length > 1 ? `<path d="${traceG(r, E.y)}${traceG([...m].reverse(), E.y).replace('M', 'L')}Z" fill="#9be15d" fill-opacity=".16"/><path d="${traceG(r, E.y)}" fill="none" stroke="#9be15d" stroke-width="1.4" stroke-dasharray="4 3"/>` : '') + `<path d="${traceG(m, E.y)}" fill="none" stroke="#9be15d" stroke-width="2.4"/>` +
+    l.filter(([h]) => h % 3 === 1).map(([h, x]) => flecheG(h, 97, x[3] + 180)).join('') + E.r, heureG(), w ? E.y(vitG(w.v)) : null) + `<div class="legG"><span><i style="color:#9be15d"></i>vent moyen</span><span><i class="d" style="color:#9be15d"></i>rafales</span><span>${src}</span></div>`;
+}
+function dessinerVagues(m) {
+  const H = metR.vag, l = H ? duJour(H, metR.t0, x => x.t) : [], tot = x => Math.hypot(x.mv ? x.mv.h : 0, x.ho ? x.ho.h : 0), b = m && (m.ho && m.ho.h >= .05 ? m.ho : m.mv);
+  $('vVagues').innerHTML = m ? `<b>${fr1(tot(m))} m</b> ${b ? `${b === m.ho ? 'houle ' + fr1(b.h) + ' m' : 'mer du vent'}${b.p ? ' · ' + Math.round(b.p) + ' s' : ''}${b.d != null ? ' · ' + Vent.cardinal(b.d) : ''}` : ''}` : '–';
+  if (l.length < 2) return msgG('gVagues', H ? 'Pas de prévision de vagues ici pour ce jour.' : metR.panneV ? 'Prévision non reçue.' : 'Lecture de la prévision…');
+  const T = l.map(([h, x]) => [h, tot(x)]), O = l.filter(([, x]) => x.ho).map(([h, x]) => [h, x.ho.h]), E = echelleG(Math.max(.3, ...T.map(x => x[1])), 76, 'm'), p = traceG(T, E.y), h = heureG(), i = T.findIndex(x => x[0] >= h), c = i < 0 ? null : i ? T[i - 1][1] + (h - T[i - 1][0]) / (T[i][0] - T[i - 1][0]) * (T[i][1] - T[i - 1][1]) : T[0][1];
+  $('gVagues').innerHTML = cadreG(120, 106, `<path d="${p}L${(T[T.length - 1][0] / 24 * 320).toFixed(1)} 76L${(T[0][0] / 24 * 320).toFixed(1)} 76Z" fill="#b79bff22"/><path d="${p}" fill="none" stroke="#b79bff" stroke-width="2.4"/>` + (O.length > 1 ? `<path d="${traceG(O, E.y)}" fill="none" stroke="#b79bff" stroke-width="1.4" stroke-dasharray="4 3"/>` : '') +
+    l.filter(([h, x]) => h % 3 === 1 && x.ho && x.ho.d != null && x.ho.h >= .05).map(([h, x]) => flecheG(h, 86, x.ho.d + 180) + `<text x="${(h / 24 * 320).toFixed(1)}" y="103" font-size="9.5" fill="#d6f3f1" text-anchor="middle">${x.ho.p ? Math.round(x.ho.p) + ' s' : ''}</text>`).join('') + E.r, h, c == null ? null : E.y(c)) +
+    '<div class="legG"><span><i style="color:#b79bff"></i>hauteur totale, au large</span><span><i class="d" style="color:#b79bff"></i>houle : hauteur, sens, période</span></div>';
+}
+// lever et coucher du soleil au centre de la carte (à 2 min près), en heures depuis minuit ; null : pas de nuit ou pas de jour
+function leverCoucher(lat, lon, t0) {
+  const R = Math.PI / 180, n = Math.floor((t0 + 432e5) / 864e5 - 10957) , midi = J => { const M = (357.5291 + .98560028 * J) % 360, C = 1.9148 * Math.sin(M * R) + .02 * Math.sin(2 * M * R), la = (M + C + 282.9372) % 360; return { t: J + .0053 * Math.sin(M * R) - .0069 * Math.sin(2 * la * R), d: Math.asin(Math.sin(la * R) * Math.sin(23.4397 * R)) }; };
+  const m = midi(n - lon / 360), c = (Math.sin(-.833 * R) - Math.sin(lat * R) * Math.sin(m.d)) / (Math.cos(lat * R) * Math.cos(m.d)); if (Math.abs(c) >= 1) return null;
+  const w = Math.acos(c) / R / 360, h = J => ((J + 10957.5) * 864e5 - t0) / 36e5; return [h(m.t - w), h(m.t + w)];
+}
+function majNuit(c, t) {
+  const d = new Date(t); d.setHours(0, 0, 0, 0); soleil = leverCoucher(c.lat, c.lng, d.getTime());
+  $('bNuit').classList.toggle('on', GR.nuit); $('bNuit').setAttribute('aria-pressed', GR.nuit); $('mSoleil').hidden = !GR.nuit || !soleil || RP.mode === 'force';
+  if (soleil) $('mSoleil').textContent = `Soleil : lever ${hhmm(d.getTime() + soleil[0] * 36e5)}, coucher ${hhmm(d.getTime() + soleil[1] * 36e5)}`;
+}
+$('bNuit').onclick = () => { GR.nuit = !GR.nuit; garderG(); calculerRep(); };
+document.querySelectorAll('.gra').forEach(b => { const k = b.dataset.g, t = b.querySelector('.titG'), maj = () => { b.classList.toggle('red', !GR[k]); t.setAttribute('aria-expanded', !!GR[k]); }; t.onclick = () => { GR[k] = !GR[k]; garderG(); maj(); }; maj(); });
+
+// ---------- courant de marée (courants.js) : graphe au centre de la carte, flèches sur la carte ----------
+const courR = { cle: '', P: null, etat: '', t: 0 }, pmR = new Map();
+// pleines mers du marégraphe de référence autour de t : [avant, après] = { t, coef }
+function pleinesMers(ref, t) {
+  const k = ref + Math.floor(t / 864e5); let L = pmR.get(k);
+  if (!L) {
+    let T = null; for (const z of ZONES) { const i = z.jauges.findIndex(j => j.fichier === ref); if (i >= 0) { T = z.tables[i]; break; } } if (!T) return null;
+    L = []; const a = Math.floor(t / 864e5) * 864e5, n = Math.round(3 * 36e5 / T.step);
+    for (let i = Math.max(n, Math.ceil((a - 54e6 - T.t0) / T.step)); i < T.h.length - n && T.t0 + i * T.step < a + 864e5 + 54e6; i++) { let m = true; for (let j = 1; j <= n && m; j++) if (T.h[i - j] >= T.h[i] || T.h[i + j] > T.h[i]) m = false; if (m) L.push({ t: T.t0 + i * T.step }); }
+    for (const p of L) p.coef = coefficient(p.t); pmR.set(k, L); if (pmR.size > 60) pmR.delete(pmR.keys().next().value);
+  }
+  const i = L.findIndex(p => p.t > t); return i > 0 && L[i - 1].coef && L[i].coef ? [L[i - 1], L[i]] : null;
+}
+function majCourant(c, t) {
+  courR.t = t; const force = RP.mode === 'force'; blocsG(['courant'], !force); if (force) { flechesCourant(); return; }
+  const cle = c.lat.toFixed(4) + ',' + c.lng.toFixed(4);
+  if (cle !== courR.cle) { courR.cle = cle; Courants.pour(c.lat, c.lng).then(P => { if (courR.cle !== cle) return; courR.P = P; courR.etat = P ? '' : 'Pas de courant connu ici : terre, rivière (la Rance en amont du barrage) ou côte hors des atlas du Shom.'; dessinerCourant(); }, () => { if (courR.cle === cle) { courR.cle = ''; courR.P = null; courR.etat = 'Atlas des courants non reçu.'; dessinerCourant(); } }); }
+  dessinerCourant();
+}
+const courantA = (P, t) => { const pm = pleinesMers(P.A.ref, t); return pm && Courants.polaire(Courants.uv(P.A, P.c, t, pm)); };
+function dessinerCourant() {
+  const P = courR.P, t = courR.t, x = P && courantA(P, t); flechesCourant();
+  $('vCourant').innerHTML = x ? `<b>${Seances.fr(vitG(x.v), 1)} ${uV()}</b> ${vitG(x.v) < .1 ? 'étale' : 'vers ' + Vent.cardinal(x.dir) + ' ' + Math.round(x.dir) + '°'}` : '–';
+  if (!P || !x) return msgG('gCourant', P ? 'Pas de marée prédite pour ce jour.' : courR.etat || 'Lecture de l’atlas…');
+  const d = new Date(t); d.setHours(0, 0, 0, 0); const t0 = d.getTime(), l = []; for (let k = 0; k <= 96; k++) { const q = courantA(P, t0 + k * 9e5); if (q) l.push([k / 4, vitG(q.v), q.dir]); }
+  const E = echelleG(Math.max(vitG(.25), ...l.map(q => q[1])), 86, uV()), p = traceG(l, E.y), X = q => (q[0] / 24 * 320).toFixed(1);
+  $('gCourant').innerHTML = cadreG(120, 106, `<path d="${p}L${X(l[l.length - 1])} 86L${X(l[0])} 86Z" fill="#ff8fb122"/><path d="${p}" fill="none" stroke="#ff8fb1" stroke-width="2.4"/>` + l.filter(q => q[0] % 2 === 1 && q[1] >= vitG(.05)).map(q => flecheG(q[0], 97, q[2])).join('') + E.r, (t - t0) / 36e5, E.y(vitG(x.v))) +
+    `<div class="legG"><span>Atlas Shom, mailles de ${P.A.maille >= 1000 ? P.A.maille / 1000 + ' km' : P.A.maille + ' m'}${P.km > .1 ? `, point le plus proche à ${P.km < 1 ? Math.round(P.km * 10) * 100 + ' m' : Seances.fr(P.km, 1) + ' km'}` : ''}. Flèche : où porte le courant. Passes étroites et contre-courants n'y sont pas.</span></div>`;
+}
+// flèches sur la carte à l'heure choisie : une par maille, éclaircies pour garder 60 px entre elles ; vitesse écrite quand elles sont peu nombreuses
+const cvC = L.DomUtil.create('canvas', 'courC', map.getPanes().overlayPane); let imgC = 0, demC = 0;
+$('rCourant').checked = GR.fleches; $('rCourant').onchange = e => { GR.fleches = e.target.checked; garderG(); flechesCourant(); };
+function flechesCourant() { if (!imgC) imgC = requestAnimationFrame(() => { imgC = 0; tracerFleches().catch(() => {}); }); }
+async function tracerFleches() {
+  const n = ++demC, on = vueRep && GR.fleches && RP.mode !== 'force' && ZONES.length && map.getZoom() >= 10; cvC.style.display = on ? '' : 'none'; if (!on) return;
+  const B = map.getBounds(), I = await Courants.index(), vus = I.atlas.filter(a => a.la0 < B.getNorth() && a.la0 + a.dla * a.ny > B.getSouth() && a.lo0 < B.getEast() && a.lo0 + a.dlo * a.nx > B.getWest()), At = await Promise.all(vus.map(a => Courants.lire(a, I.unite)));
+  if (n !== demC) return;
+  const S = map.getSize(), k = Math.min(3, devicePixelRatio || 1); L.DomUtil.setPosition(cvC, map.containerPointToLayerPoint([0, 0])); cvC.width = S.x * k; cvC.height = S.y * k; cvC.style.width = S.x + 'px'; cvC.style.height = S.y + 'px';
+  const g = cvC.getContext('2d'); g.scale(k, k); g.lineJoin = 'round'; g.font = '600 11px system-ui'; g.textAlign = 'center';
+  At.forEach((A, rang) => {
+    const pm = pleinesMers(A.ref, courR.t); if (!pm) return;
+    const c = map.getCenter(), a = map.latLngToContainerPoint(c), b = map.latLngToContainerPoint([c.lat + A.dla, c.lng + A.dlo]), py = Math.max(1, Math.ceil(60 / Math.abs(b.y - a.y))), px = Math.max(1, Math.ceil(60 / Math.abs(b.x - a.x))), ecrire = Math.min(py * Math.abs(b.y - a.y), px * Math.abs(b.x - a.x)) > 90 || map.getZoom() >= 14;
+    const j0 = Math.max(0, Math.floor((B.getSouth() - A.la0) / A.dla / py) * py), i0 = Math.max(0, Math.floor((B.getWest() - A.lo0) / A.dlo / px) * px);
+    for (let j = j0; j < A.ny; j += py) { const la = A.la0 + j * A.dla; if (la > B.getNorth()) break; for (let i = i0; i < A.nx; i += px) {
+      const lo = A.lo0 + i * A.dlo; if (lo > B.getEast()) break; const q = A.num[j * A.nx + i]; if (q < 0 || At.slice(0, rang).some(Z => Courants.dedans(Z, la, lo))) continue;
+      const v = Courants.polaire(Courants.uv(A, [[q, 1]], courR.t, pm)), nd = v.v * 1.94384, p = map.latLngToContainerPoint([la, lo]);
+      g.save(); g.translate(p.x, p.y);
+      if (nd < .1) { g.beginPath(); g.arc(0, 0, 2.5, 0, 7); g.fillStyle = '#ff8fb1'; g.strokeStyle = '#071318'; g.lineWidth = 2; g.stroke(); g.fill(); g.restore(); continue; }
+      const l = Math.min(46, 12 + 11 * nd); g.save(); g.rotate(v.dir * Math.PI / 180); g.beginPath(); g.moveTo(0, l / 2); g.lineTo(0, -l / 2 + 4); g.moveTo(-5, -l / 2 + 7); g.lineTo(0, -l / 2); g.lineTo(5, -l / 2 + 7);
+      g.lineCap = 'round'; g.strokeStyle = '#071318'; g.lineWidth = 5; g.stroke(); g.strokeStyle = '#ff8fb1'; g.lineWidth = 2.4; g.stroke(); g.restore();
+      if (ecrire) { const x = Math.abs(Math.sin(v.dir * Math.PI / 180)) > .5 ? 0 : 18, y = x ? 4 : 19; g.strokeStyle = '#071318'; g.lineWidth = 3; g.strokeText(Seances.fr(vitG(v.v), 1), x, y); g.fillStyle = '#ffd3df'; g.fillText(Seances.fr(vitG(v.v), 1), x, y); }
+      g.restore();
+    } }
+  });
+}
+map.on('zoomstart', () => { cvC.style.display = 'none'; }); map.on('moveend resize', flechesCourant);
+// heure choisie sur un graphe (ou sur une pleine ou basse mer)
 function heureRep(d, m) { RP.mode = 'date'; RP.date = d; RP.minutes = Math.max(0, Math.min(1430, Math.round(m / 10) * 10)); garderR(); majRepUI(); calculerRep(); }
 function majMsgRep() {
   let m = '';
@@ -992,12 +1112,11 @@ const jourRep = d => { if (RP.mode === 'now') { const n = new Date(); RP.mode = 
 const decaleJour = n => { const [a, m, j] = (RP.mode === 'now' ? jourLocal(new Date()) : RP.date).split('-').map(Number); jourRep(jourLocal(new Date(a, m - 1, j + n))); };
 $('rDate').onchange = e => { if (e.target.value) jourRep(e.target.value); };
 $('mAvant').onclick = () => decaleJour(-1); $('mApres').onclick = () => decaleJour(1);
-{
-  const z = $('mCourbe'); let actif = false;
-  const pose = e => { if (!jourMar) return; const r = z.getBoundingClientRect(); heureRep(jourMar.d, (e.clientX - r.left) / r.width * 1440); };
-  z.onpointerdown = e => { actif = true; z.setPointerCapture(e.pointerId); pose(e); }; z.onpointermove = e => { if (actif) pose(e); }; z.onpointerup = z.onpointercancel = () => { actif = false; };
-  z.onkeydown = e => { const n = { ArrowLeft: -10, ArrowDown: -10, ArrowRight: 10, ArrowUp: 10 }[e.key]; if (!n || !jourMar) return; e.preventDefault(); const d = new Date(instantRep()); heureRep(jourMar.d, (RP.mode === 'date' ? RP.minutes : d.getHours() * 60 + d.getMinutes()) + n); };
-}
+document.querySelectorAll('.svgG').forEach(z => {
+  let actif = false; const pose = e => { if (!jourMar || (e.type === 'pointerdown' && !e.target.closest('svg'))) return false; const r = z.getBoundingClientRect(); heureRep(jourMar.d, (e.clientX - r.left) / r.width * 1440); return true; };
+  z.onpointerdown = e => { if (RP.mode === 'force' || !pose(e)) return; actif = true; try { z.setPointerCapture(e.pointerId); } catch {} }; z.onpointermove = e => { if (actif) pose(e); }; z.onpointerup = z.onpointercancel = () => { actif = false; };
+});
+$('mCourbe').onkeydown = e => { const n = { ArrowLeft: -10, ArrowDown: -10, ArrowRight: 10, ArrowUp: 10 }[e.key]; if (!n || !jourMar) return; e.preventDefault(); const d = new Date(instantRep()); heureRep(jourMar.d, (RP.mode === 'date' ? RP.minutes : d.getHours() * 60 + d.getMinutes()) + n); };
 $('rForce').oninput = e => { RP.force = +e.target.value; $('rForceTxt').textContent = fr1(RP.force) + ' m'; garderR(); calculerRep(); };
 const majSeuils = () => { majRepUI(); dangerRep.redraw(); };
 $('rRouge').oninput = e => { SEUILS.rouge = +e.target.value; if (SEUILS.orange < SEUILS.rouge) SEUILS.orange = SEUILS.rouge; majSeuils(); };

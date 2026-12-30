@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 155,
+      "date": "2026-12-30",
+      "titre": "Repérage : vent, vagues et courant de la journée",
+      "points": [
+        "Quatre graphes pour la journée : marée, vent, vagues et courant. Toucher un titre réduit le graphe ; glisser le doigt sur l'un change l'heure partout.",
+        "Courant de marée de surface, d'après les atlas du Shom : au centre de la carte, et en flèches sur la carte (à couper dans le graphe).",
+        "Le bouton ☾ affiche ou masque la nuit sur les graphes, avec les heures de lever et de coucher du soleil."
+      ]
+    },
+    {
       "id": 154,
       "date": "2026-12-29",
       "titre": "Seuil de réussite propre à une séance",
