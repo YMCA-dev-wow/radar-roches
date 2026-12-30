@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 160,
+      "date": "2026-12-30",
+      "titre": "Repérage : carte en plein écran",
+      "points": [
+        "Le bouton aux quatre coins, en bas à droite de la carte, l'ouvre en plein écran avec un graphe flottant.",
+        "Marée, vent, vagues ou courant : le graphe affiché se choisit dans le panneau, et ton choix est gardé.",
+        "Toucher « Zoome pour voir les roches » amène la carte au premier zoom qui les affiche."
+      ]
+    },
+    {
       "id": 159,
       "date": "2026-12-30",
       "titre": "Repérage : tes spots",

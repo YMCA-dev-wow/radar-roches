@@ -108,7 +108,16 @@
   .pillH.force b { color: var(--warn); }
   .msgRep { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 500; pointer-events: none; background: rgba(7, 19, 24, .88);
     border: 1px solid var(--ln); border-radius: 999px; padding: 5px 12px; font-size: 13px; white-space: nowrap; }
-  .msgRep:empty { display: none; }
+  .msgRep:empty { display: none; } .msgRep.act { pointer-events: auto; cursor: pointer; padding: 9px 16px; border-color: var(--ac); color: var(--ac); }
+  /* plein écran du repérage : la carte, et un graphe au choix dans un panneau flottant (le graphe et sa valeur y sont déplacés), comme dans le détail d'une séance */
+  .ctrlPlein, #barreP, #sortirP { display: none; } body.rep .ctrlPlein { display: block; }
+  html.plein, html.plein body { overflow: hidden; } .plein .carteBloc { position: fixed; inset: 0; z-index: 45; } .plein body.rep #map { height: 100%; }
+  .plein .pillH, .plein body.rep #pastR:not([hidden]), .plein .leaflet-control-zoom, .plein .leaflet-control-scale, .plein body.rep .ctrlPlein { display: none; }
+  .plein .msgRep { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); }
+  .plein #sortirP { display: flex; align-items: center; justify-content: center; position: absolute; right: 10px; top: calc(10px + env(safe-area-inset-top, 0px)); z-index: 960; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: rgba(7, 19, 24, .88); }
+  .plein #barreP { display: block; position: absolute; left: 8px; right: 8px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 960; max-width: 460px; margin: 0 auto; padding: 8px 10px 4px; border-radius: 16px; background: rgba(7, 19, 24, .87); border: 1px solid var(--ln); user-select: none; -webkit-user-select: none; }
+  #barreP .seg { margin-bottom: 6px; } #barreP .legG { display: none; } .ligP { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--mu); white-space: nowrap; min-height: 22px; }
+  .ligP b { color: var(--tx); font-size: 15px; font-variant-numeric: tabular-nums; } .ligP .v { flex: 1; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; }
   #bSpots { display: none; } body.rep #bSpots { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; margin: -6px 0; font-size: 14px; color: var(--ac); }
   .ligneS { display: flex; align-items: center; border-top: 1px solid var(--ln); } .ligneS button { background: none; border: 0; border-radius: 0; color: var(--tx); }
   .ligneS .va { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 4px; text-align: left; } .ligneS .va svg { flex: none; color: var(--ac); } .ligneS .va span { min-width: 0; }
@@ -127,7 +136,10 @@
   <div class="pillH" id="pillH"><small id="pillHt">hauteur d'eau</small><b id="pillHv">–</b> <small id="pillHs" style="display:inline"></small></div>
   <div class="croixC" aria-hidden="true"></div><div class="fondC" id="fondC"></div>
   <div id="pastR" hidden><div id="ventB" class="past" hidden></div><button id="ventO" class="rondM" aria-label="Afficher le vent" hidden></button><div id="vagB" class="past" hidden></div><button id="vagO" class="rondM" aria-label="Afficher les vagues" hidden></button><button id="fondO" class="rondM" aria-label="Afficher la profondeur" title="Afficher la profondeur sous la croix" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#5ac8fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5q2.25-2 4.5 0t4.500 0t4.500 0t4.500 0M12 9v8M9 14l3 3l3-3"/><path d="M4 21h16" stroke="#c2a46b"/></svg></button></div>
-  <div class="msgRep" id="msgRep"></div></div>
+  <div class="msgRep" id="msgRep"></div>
+  <button type="button" id="sortirP" aria-label="Quitter le plein écran" title="Quitter le plein écran">✕</button>
+  <div id="barreP"><div class="seg" id="choixP"><button type="button" data-g="maree">Marée</button><button type="button" data-g="vent">Vent</button><button type="button" data-g="vagues">Vagues</button><button type="button" data-g="courant">Courant</button></div>
+    <div class="ligP" id="ligP"><span id="quandP"></span></div><div id="graP"></div></div></div>
 <div class="couches">
   <label><input type="checkbox" id="cCouv" checked><span class="pastille" style="border:2px dashed #30d158"></span>Zones téléphone</label>
   <label><input type="checkbox" id="cMontre"><span class="pastille" style="border:2px solid var(--montre)"></span>Limites des applis montre</label>
@@ -834,7 +846,7 @@ const DangerRep = L.GridLayer.extend({
     return tile;
   },
 });
-const dangerRep = new DangerRep({ zIndex: 8, minZoom: 15 });
+const Z_ROCHES = 15, dangerRep = new DangerRep({ zIndex: 8, minZoom: Z_ROCHES });   // premier zoom où les roches s'affichent
 // zone du centre de la carte : marée, ports et relief (une zone active à la fois, comme le rejeu)
 function zoneRep() {
   if (!ZONES.length) return false;
@@ -856,6 +868,7 @@ function calculerRep() {
   $('vMaree').innerHTML = `<b>${fr1(W)} m</b> ${sens || 'forcée'}`; $('mQuand').textContent = RP.mode === 'force' ? '' : hhmm(t);
   Wcroix = W; fondCroix(true);
   $('mLieu').innerHTML = lieuMaree(c);
+  $('quandP').innerHTML = RP.mode === 'force' ? `Eau forcée <b>${fr1(W)} m</b>` : `${new Date(t).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' })} <b>${hhmm(t)}</b>${GR.plein === 'maree' ? '' : ` · eau <b>${fr1(W)} m</b>`}`; majPlein();
   majNuit(c, t); dessinerMaree(c, t, W); majMeteoRep(c, t); majCourant(c, t);
   if (Wrep == null || Math.abs(W - Wrep) > 0.05) { Wrep = W; dangerRep.redraw(); }
 }
@@ -947,7 +960,7 @@ function dessinerMaree(c, t, W) {
   $('mExt').querySelectorAll('button').forEach(b => b.onclick = () => heureRep(J.d, Math.round((J.E[+b.dataset.e].t - J.t0) / 60000)));
 }
 // ---------- graphes du jour : marée, vent, vagues, courant ; même axe (0 à 24 h), même heure choisie, réductibles un à un ----------
-const GR = Object.assign({ maree: true, vent: true, vagues: true, courant: true, nuit: true, fleches: true }, lireLS('carte.graphes', {})), garderG = () => { try { localStorage.setItem('carte.graphes', JSON.stringify(GR)); } catch {} };
+const GR = Object.assign({ maree: true, vent: true, vagues: true, courant: true, nuit: true, fleches: true, plein: 'maree' }, lireLS('carte.graphes', {})), garderG = () => { try { localStorage.setItem('carte.graphes', JSON.stringify(GR)); } catch {} };
 const blocG = k => document.querySelector(`.gra[data-g=${k}]`), blocsG = (l, on) => l.forEach(k => { blocG(k).hidden = !on; });
 let soleil = null;   // [lever, coucher] en heures depuis minuit
 // cadre commun : nuit, courbe, heure choisie (x en heures, y du point), repères des heures
@@ -1062,9 +1075,29 @@ function majMsgRep() {
   let m = '';
   if (!donneesRep) m = 'Chargement des zones…';
   else if (!zone) m = 'Données des zones indisponibles';
-  else if (RP.roches && map.getZoom() < 15) m = 'Zoome pour voir les roches';
-  $('msgRep').textContent = m;
+  const act = !m && RP.roches && map.getZoom() < Z_ROCHES; if (act) m = 'Zoome pour voir les roches';
+  $('msgRep').textContent = m; $('msgRep').classList.toggle('act', act); act ? $('msgRep').setAttribute('role', 'button') : $('msgRep').removeAttribute('role');
 }
+$('msgRep').onclick = () => { if ($('msgRep').classList.contains('act')) map.setZoom(Z_ROCHES); };
+// ---------- plein écran : la carte et un graphe au choix (GR.plein, gardé) ; le retour du téléphone en sort ----------
+const enPlein = () => document.documentElement.classList.contains('plein'); let plP = '';
+{ const C = L.control({ position: 'bottomright' });
+  C.onAdd = () => { const d = L.DomUtil.create('div', 'leaflet-bar ctrlPlein'), b = L.DomUtil.create('a', '', d); b.href = '#'; b.title = 'Plein écran'; b.setAttribute('role', 'button'); b.setAttribute('aria-label', 'Carte en plein écran');
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#071318" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
+    L.DomEvent.disableClickPropagation(d); b.onclick = e => { e.preventDefault(); if (enPlein()) return; history.pushState({ plein: 1 }, ''); basculerPlein(true); }; return d; };
+  C.addTo(map); }
+// graphe et valeur choisis déplacés dans le panneau (ou le réglage de hauteur forcée), les autres à leur place
+function majPlein() {
+  const k = !enPlein() ? '' : RP.mode === 'force' ? 'force' : blocG(GR.plein) ? GR.plein : 'maree'; $('choixP').hidden = k === 'force'; $('choixP').style.display = k === 'force' ? 'none' : '';
+  for (const b of $('choixP').children) b.classList.toggle('on', b.dataset.g === k); if (k === plP) return;
+  if (plP === 'force') $('mLieu').before($('eauForce')); else if (plP) { blocG(plP).querySelector('.corpsG').prepend($('graP').firstElementChild); blocG(plP).querySelector('.c').before($('ligP').querySelector('.v')); }
+  if (k === 'force') $('graP').append($('eauForce')); else if (k) { $('graP').append(blocG(k).querySelector('.svgG')); $('ligP').append(blocG(k).querySelector('.v')); }
+  plP = k;
+}
+$('choixP').onclick = e => { const b = e.target.closest('button'); if (!b) return; GR.plein = b.dataset.g; garderG(); calculerRep(); };
+function basculerPlein(on) { document.documentElement.classList.toggle('plein', on); calculerRep(); requestAnimationFrame(() => map.invalidateSize({ pan: true, animate: false })); }
+window.addEventListener('popstate', () => { if (enPlein()) basculerPlein(false); });
+$('sortirP').onclick = () => history.back();
 // calques selon la vue : en repérage, ceux du bloc Calques ; sinon les cases sous la carte
 function appliquerCalques() {
   const v = k => map.hasLayer(couches[k]);
