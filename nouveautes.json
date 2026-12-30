@@ -2,6 +2,14 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 158,
+      "date": "2026-12-30",
+      "titre": "Repérage : ouverture sur la carte",
+      "points": [
+        "Le Repérage s'ouvre en haut de page, sur la carte : il descendait tout seul jusqu'aux graphes."
+      ]
+    },
+    {
       "id": 157,
       "date": "2026-12-30",
       "titre": "Bords coupés aux bouées, Repérage plus direct",
