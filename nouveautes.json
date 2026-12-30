@@ -2,6 +2,14 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 156,
+      "date": "2026-12-30",
+      "titre": "Repérage : défilement corrigé",
+      "points": [
+        "Faire défiler la page en partant d'un graphe ne change plus l'heure : il faut glisser sur le côté, ou toucher le graphe."
+      ]
+    },
+    {
       "id": 155,
       "date": "2026-12-30",
       "titre": "Repérage : vent, vagues et courant de la journée",

@@ -1113,8 +1113,11 @@ const decaleJour = n => { const [a, m, j] = (RP.mode === 'now' ? jourLocal(new D
 $('rDate').onchange = e => { if (e.target.value) jourRep(e.target.value); };
 $('mAvant').onclick = () => decaleJour(-1); $('mApres').onclick = () => decaleJour(1);
 document.querySelectorAll('.svgG').forEach(z => {
-  let actif = false; const pose = e => { if (!jourMar || (e.type === 'pointerdown' && !e.target.closest('svg'))) return false; const r = z.getBoundingClientRect(); heureRep(jourMar.d, (e.clientX - r.left) / r.width * 1440); return true; };
-  z.onpointerdown = e => { if (RP.mode === 'force' || !pose(e)) return; actif = true; try { z.setPointerCapture(e.pointerId); } catch {} }; z.onpointermove = e => { if (actif) pose(e); }; z.onpointerup = z.onpointercancel = () => { actif = false; };
+  // au doigt : l'heure suit un glissement horizontal ou un toucher ; un geste vertical fait seulement défiler la page
+  let dep = null, actif = false; const pose = e => { const r = z.getBoundingClientRect(); heureRep(jourMar.d, (e.clientX - r.left) / r.width * 1440); };
+  z.onpointerdown = e => { if (!jourMar || RP.mode === 'force' || !e.target.closest('svg')) return; dep = [e.clientX, e.clientY]; actif = e.pointerType === 'mouse'; if (actif) { try { z.setPointerCapture(e.pointerId); } catch {} pose(e); } };
+  z.onpointermove = e => { if (!dep) return; const dx = Math.abs(e.clientX - dep[0]), dy = Math.abs(e.clientY - dep[1]); if (!actif && dx > 6 && dx > dy) { actif = true; try { z.setPointerCapture(e.pointerId); } catch {} } if (actif) pose(e); };
+  z.onpointerup = e => { if (dep && (actif || Math.hypot(e.clientX - dep[0], e.clientY - dep[1]) < 8)) pose(e); dep = null; actif = false; }; z.onpointercancel = () => { dep = null; actif = false; };
 });
 $('mCourbe').onkeydown = e => { const n = { ArrowLeft: -10, ArrowDown: -10, ArrowRight: 10, ArrowUp: 10 }[e.key]; if (!n || !jourMar) return; e.preventDefault(); const d = new Date(instantRep()); heureRep(jourMar.d, (RP.mode === 'date' ? RP.minutes : d.getHours() * 60 + d.getMinutes()) + n); };
 $('rForce').oninput = e => { RP.force = +e.target.value; $('rForceTxt').textContent = fr1(RP.force) + ' m'; garderR(); calculerRep(); };
