@@ -42,7 +42,9 @@ const Relief = (() => {
   // Pixels RVBA (Uint8ClampedArray 256×256×4) d'une tuile ; null si absente
   async function pixels(dossier, zoom, k) {
     const b = await blob(dossier, zoom, k);
-    if (!b) return null;
+    return b ? decoder(b) : null;
+  }
+  async function decoder(b) {
     if (typeof createImageBitmap === 'function' && typeof OffscreenCanvas === 'function') {
       // fonctionne page cachée (écran éteint), contrairement à <img>
       const bmp = await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
@@ -58,5 +60,31 @@ const Relief = (() => {
       return g.getImageData(0, 0, 256, 256).data;
     } finally { URL.revokeObjectURL(url); }
   }
-  return { base, appli, lireIndex, blob, pixels };
+  // Vue large (Repérage, zooms 12 à 14) : versions allégées préparées par outils/relief_large.py, <dossier>/large.json et large.pack.
+  // Lues en ligne à la demande, gardées dans le cache du téléphone (« radar-tuiles »), appli comprise. Erreur si rien n'est joignable.
+  const baseL = local ? 'site_relief/' : RELIEF, larges = new Map(), garde = () => ('caches' in window ? caches.open('radar-tuiles').catch(() => null) : Promise.resolve(null));
+  function indexLarge(dossier) {
+    if (!larges.has(dossier)) {
+      const u = new URL(baseL + dossier + '/large.json', location.href).href, p = (async () => {
+        const c = await garde();
+        try { const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); if (c) c.put(u, r.clone()).catch(() => {}); return await r.json(); }
+        catch (e) { const h = c && await c.match(u).catch(() => null); if (h) return h.json(); throw e; }
+      })();
+      larges.set(dossier, p); p.catch(() => larges.delete(dossier));
+    }
+    return larges.get(dossier);
+  }
+  // { d: pixels RVBA, idx } de la tuile « z/x/y » ; null si la zone n'a rien à cet endroit
+  async function large(dossier, k) {
+    const idx = await indexLarge(dossier), e = idx.tuiles[k]; if (!e) return null;
+    const cle = new URL(baseL + dossier + '/large/' + k + '.png?v=' + idx.version, location.href).href, c = await garde(), h = c && await c.match(cle).catch(() => null);
+    let b = h && await h.blob();
+    if (!b) {
+      const r = await fetch(baseL + dossier + '/large.pack?v=' + idx.version, { headers: { Range: `bytes=${e[0]}-${e[0] + e[1] - 1}` } }); if (!r.ok) throw new Error('HTTP ' + r.status);
+      b = await r.blob(); if (r.status !== 206) b = b.slice(e[0], e[0] + e[1]);
+      b = new Blob([b], { type: 'image/png' }); if (c) c.put(cle, new Response(b, { headers: { 'Content-Type': 'image/png' } })).catch(() => {});
+    }
+    return { d: await decoder(b), idx };
+  }
+  return { base, appli, lireIndex, blob, pixels, large };
 })();

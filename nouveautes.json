@@ -2,6 +2,16 @@
   "_lisezmoi": "Journal des nouveautés, le plus récent en premier. À chaque publication : ajouter une entrée en tête avec id = précédent + 1. L'appli montre une seule fois les entrées qu'elle n'a pas encore montrées.",
   "entrees": [
     {
+      "id": 161,
+      "date": "2026-12-30",
+      "titre": "Repérage : les roches de plus loin",
+      "points": [
+        "Les roches s'affichent dès le zoom 12, au lieu de 15 : toute une côte d'un coup d'œil, à la hauteur d'eau choisie.",
+        "En vue large, chaque point montre la roche la plus haute de sa case : zoome pour voir sa vraie taille.",
+        "L'icône du bouton plein écran se voit bien."
+      ]
+    },
+    {
       "id": 160,
       "date": "2026-12-30",
       "titre": "Repérage : carte en plein écran",

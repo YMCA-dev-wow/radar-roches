@@ -795,7 +795,7 @@ $('pEnvoyer').onclick = async () => {
 // ---------- Repérage : roches à la hauteur d'eau choisie (marée d'un jour, maintenant, ou forcée) ----------
 // Même calcul et mêmes couleurs que le radar et le rejeu (noyau.js) : relief de la zone téléchargée, sinon lu en ligne.
 // Seuils : par défaut ceux du dernier profil actif du radar (radar.seuil = eau minimale), réglables ici sans toucher aux profils.
-let vueRep = false, donneesRep = null, Wrep = null;
+let vueRep = false, donneesRep = null, Wrep = null, cleRep = null;
 const lireLS = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const RP = Object.assign({ mode: 'date', date: null, minutes: null, force: 5, roches: true, mes: true, limites: false, lisse: true }, lireLS('carte.reperage', {}));
 if (DEPUIS_RADAR) RP.mode = 'now';
@@ -815,7 +815,8 @@ const DangerRep = L.GridLayer.extend({
   createTile(coords, done) {
     const tile = document.createElement('canvas'); tile.width = tile.height = 256;
     const Z = 16, z = coords.z;
-    if (z < 15 || Wrep == null || !meta) { setTimeout(() => done(null, tile), 0); return tile; }
+    if (z < Z_DETAIL) { if (ZONES.length) tuileLarge(tile, coords).then(() => done(null, tile)); else setTimeout(() => done(null, tile), 0); return tile; }
+    if (Wrep == null || !meta) { setTimeout(() => done(null, tile), 0); return tile; }
     const f = 2 ** (z - Z), W = Wrep, rouge = SEUILS.rouge, orange = Math.max(SEUILS.orange, rouge), lisse = RP.lisse;
     const srcs = z >= Z ? [[Math.floor(coords.x / f), Math.floor(coords.y / f)]] : [[coords.x * 2, coords.y * 2], [coords.x * 2 + 1, coords.y * 2], [coords.x * 2, coords.y * 2 + 1], [coords.x * 2 + 1, coords.y * 2 + 1]];
     Promise.all(srcs.map(([x, y]) => loadTile(x, y))).then(() => {
@@ -846,7 +847,27 @@ const DangerRep = L.GridLayer.extend({
     return tile;
   },
 });
-const Z_ROCHES = 15, dangerRep = new DangerRep({ zIndex: 8, minZoom: Z_ROCHES });   // premier zoom où les roches s'affichent
+// vue large (zooms 12 à 14) : relief allégé (relief.js, large) ; chaque point porte la roche ou le fond le plus haut de sa case. La hauteur
+// d'eau est celle de chaque carreau, d'après les ports de sa zone : d'un bout à l'autre de la carte la marée n'est pas la même
+const Z_DETAIL = 15; let largeKO = false;
+function eauZone(z, lat, lon, t) {
+  if (z === zone) return niveauEau(lon, t, undefined, lat); if (!z.tables) return NaN;
+  const s = [zone, PORTS, jauges, tide, surge]; try { zone = z; PORTS = z.ports; jauges = z.tables; tide = jauges[0]; surge = 0; return niveauEau(lon, t, undefined, lat); } finally { [zone, PORTS, jauges, tide, surge] = s; }
+}
+async function tuileLarge(tile, c) {
+  const t = instantRep(), force = RP.mode === 'force' ? RP.force : null, k = c.z + '/' + c.x + '/' + c.y, n = 2 ** c.z, lon = (c.x + .5) / n * 360 - 180, lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (c.y + .5) / n))) * 180 / Math.PI, demi = 360 / n;
+  const rouge = SEUILS.rouge, orange = Math.max(SEUILS.orange, rouge), can = RP.lisse ? 1 : 0, N = new Uint8Array(65536); let ko = false, vu = false;
+  await Promise.all(ZONES.filter(z => z.bornes[0] < lat + demi && z.bornes[2] > lat - demi && z.bornes[1] < lon + demi && z.bornes[3] > lon - demi).map(async z => {
+    try {
+      const L = await Relief.large(z.dossier, k); if (!L) return; const W = force ?? eauZone(z, lat, lon, t); if (!isFinite(W)) return; vu = true;
+      const niv = new Uint8Array(256); for (let r = 1; r < 254; r++) { const eau = W - (L.idx.cote_min + (r - 1) * L.idx.pas_cote); niv[r] = eau < 0 ? 3 : eau < rouge ? 2 : eau < orange ? 1 : 0; }
+      for (let i = 0; i < 65536; i++) { const l = niv[L.d[i * 4 + can]]; if (l > N[i]) N[i] = l; }
+    } catch { ko = true; }
+  }));
+  if (ko || vu) { if (largeKO !== ko) { largeKO = ko; majMsgRep(); } }
+  const g = tile.getContext('2d'), img = g.createImageData(256, 256), o = new Uint32Array(img.data.buffer), C = [0, 0xaa0a9fff, 0xaa303bff, 0xaa000000]; for (let i = 0; i < 65536; i++) o[i] = C[N[i]]; g.putImageData(img, 0, 0);
+}
+const Z_ROCHES = 12, dangerRep = new DangerRep({ zIndex: 8, minZoom: Z_ROCHES });   // premier zoom où les roches s'affichent
 // zone du centre de la carte : marée, ports et relief (une zone active à la fois, comme le rejeu)
 function zoneRep() {
   if (!ZONES.length) return false;
@@ -870,7 +891,9 @@ function calculerRep() {
   $('mLieu').innerHTML = lieuMaree(c);
   $('quandP').innerHTML = RP.mode === 'force' ? `Eau forcée <b>${fr1(W)} m</b>` : `${new Date(t).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' })} <b>${hhmm(t)}</b>${GR.plein === 'maree' ? '' : ` · eau <b>${fr1(W)} m</b>`}`; majPlein();
   majNuit(c, t); dessinerMaree(c, t, W); majMeteoRep(c, t); majCourant(c, t);
-  if (Wrep == null || Math.abs(W - Wrep) > 0.05) { Wrep = W; dangerRep.redraw(); }
+  // vue large : redessiner quand l'heure change (5 min), pas quand la carte bouge
+  const cle = RP.mode === 'force' ? 'f' + W : Math.round(t / 3e5), large = map.getZoom() < Z_DETAIL;
+  if (large ? cle !== cleRep : Wrep == null || Math.abs(W - Wrep) > 0.05) { Wrep = W; dangerRep.redraw(); } else if (large) Wrep = W; cleRep = cle;
 }
 // marée du jour au centre de la carte : courbe (pas de 10 min), pleines et basses mers, coefficients
 let jourMar = null;
@@ -1075,15 +1098,15 @@ function majMsgRep() {
   let m = '';
   if (!donneesRep) m = 'Chargement des zones…';
   else if (!zone) m = 'Données des zones indisponibles';
-  const act = !m && RP.roches && map.getZoom() < Z_ROCHES; if (act) m = 'Zoome pour voir les roches';
+  const zm = map.getZoom(), panne = largeKO && zm >= Z_ROCHES && zm < Z_DETAIL, act = !m && RP.roches && (zm < Z_ROCHES || panne); if (act) m = panne ? 'Roches non reçues en vue large : zoome' : 'Zoome pour voir les roches';
   $('msgRep').textContent = m; $('msgRep').classList.toggle('act', act); act ? $('msgRep').setAttribute('role', 'button') : $('msgRep').removeAttribute('role');
 }
-$('msgRep').onclick = () => { if ($('msgRep').classList.contains('act')) map.setZoom(Z_ROCHES); };
+$('msgRep').onclick = () => { if ($('msgRep').classList.contains('act')) map.setZoom(map.getZoom() < Z_ROCHES ? Z_ROCHES : Z_DETAIL); };
 // ---------- plein écran : la carte et un graphe au choix (GR.plein, gardé) ; le retour du téléphone en sort ----------
 const enPlein = () => document.documentElement.classList.contains('plein'); let plP = '';
 { const C = L.control({ position: 'bottomright' });
   C.onAdd = () => { const d = L.DomUtil.create('div', 'leaflet-bar ctrlPlein'), b = L.DomUtil.create('a', '', d); b.href = '#'; b.title = 'Plein écran'; b.setAttribute('role', 'button'); b.setAttribute('aria-label', 'Carte en plein écran');
-    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#071318" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
     L.DomEvent.disableClickPropagation(d); b.onclick = e => { e.preventDefault(); if (enPlein()) return; history.pushState({ plein: 1 }, ''); basculerPlein(true); }; return d; };
   C.addTo(map); }
 // graphe et valeur choisis déplacés dans le panneau (ou le réglage de hauteur forcée), les autres à leur place
@@ -1171,7 +1194,7 @@ async function ouvrirReperage() {
   zoneRep(); calculerRep(); majMsgRep();
 }
 window.addEventListener('hashchange', () => { if ((location.hash === '#reperage') !== vueRep) location.reload(); });
-window.addEventListener('zone', () => { if (vueRep) { Wrep = null; calculerRep(); dangerRep.redraw(); } });
+window.addEventListener('zone', () => { if (vueRep) { Wrep = null; calculerRep(); if (map.getZoom() >= Z_DETAIL) dangerRep.redraw(); } });
 map.on('moveend', () => { if (vueRep && ZONES.length) { if (!zoneRep()) calculerRep(); majMsgRep(); } });
 setInterval(() => { if (vueRep && RP.mode === 'now' && zone) calculerRep(); }, 60000);
 // toucher la carte en repérage : fond et hauteur d'eau à cet endroit
